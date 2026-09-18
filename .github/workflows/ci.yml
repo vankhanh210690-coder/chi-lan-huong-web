@@ -1,16 +1,12 @@
-# CI workflow — kích hoạt khi có remote GitHub.
+# CI workflow — chạy khi có remote GitHub.
 #
-# TRẠNG THÁI S0 (2026-09-18): "đã cấu hình, chưa chạy trên GitHub".
-# Chưa có remote → workflow này chưa từng thực thi trên runner thật.
-# Cả job `quality` và job `secret-scan` (gitleaks) CHƯA được kiểm chứng.
-# Không suy diễn kết quả từ việc lệnh local chạy pass.
+# GITLEAKS: gitleaks-action open-source, không thêm token/license vào source.
+# `secrets.GITHUB_TOKEN` là biến GitHub Actions tự cấp cho runner — không phải
+# giá trị hard-coded, không commit gì.
 #
-# GITLEAKS: dự án dùng gitleaks-action open-source, không thêm token/license
-# vào source. `secrets.GITHUB_TOKEN` là biến do GitHub Actions tự cấp cho
-# runner — không phải giá trị hard-coded và không cần commit gì.
-#
-# ACTION PINNING: tag ổn định (@v5, @v2) ở S0 để dễ đọc; TRƯỚC KHI push
-# repository sẽ chuyển sang commit SHA theo Codex vòng 3.
+# ACTION PINNING (S0.5, 2026-09-18): tất cả action được pin theo commit SHA
+# 40 ký tự lấy trực tiếp từ repository chính chủ qua `git ls-remote`. Comment
+# `# vX` cuối dòng giữ để dễ đọc phiên bản; không thay đổi nghĩa an toàn.
 #
 # THỨ TỰ BƯỚC (Codex vòng 5):
 # 1) checkout → 2) setup-node → 3) corepack enable → 4) verify pnpm version
@@ -38,10 +34,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Setup Node.js 24 LTS
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .nvmrc
 
@@ -81,11 +77,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
       - name: Run gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
