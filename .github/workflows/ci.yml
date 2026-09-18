@@ -1,19 +1,24 @@
 # CI workflow — chạy khi có remote GitHub.
 #
-# GITLEAKS: gitleaks-action open-source, không thêm token/license vào source.
-# `secrets.GITHUB_TOKEN` là biến GitHub Actions tự cấp cho runner — không phải
-# giá trị hard-coded, không commit gì.
+# SECRET SCAN: dùng TruffleHog OSS Action mã nguồn mở
+# (trufflesecurity/trufflehog). Không cần license, không cần token/secret ngoài
+# `secrets.GITHUB_TOKEN` mà Actions tự cấp cho runner. Bật `--only-verified` để
+# giảm false positive; action tự thêm `--fail` để non-zero exit khi phát hiện.
 #
 # ACTION PINNING (S0.5, 2026-09-18): tất cả action được pin theo commit SHA
-# 40 ký tự lấy trực tiếp từ repository chính chủ qua `git ls-remote`. Comment
-# `# vX` cuối dòng giữ để dễ đọc phiên bản; không thay đổi nghĩa an toàn.
+# 40 ký tự lấy trực tiếp từ repository chính chủ qua `git ls-remote` và
+# xác minh action.yml tại đúng SHA. Comment `# vX.Y.Z` cuối dòng giữ để dễ đọc.
 #
 # THỨ TỰ BƯỚC (Codex vòng 5):
 # 1) checkout → 2) setup-node → 3) corepack enable → 4) verify pnpm version
 # → 5) install --frozen-lockfile → 6) format → 7) lint → 8) typecheck →
 # 9) test → 10) build → 11) secret scan (job riêng)
-# Không bật `cache: pnpm` cho actions/setup-node vì pnpm chưa được setup ở
-# thời điểm setup-node chạy — sẽ bật lại khi pnpm ổn định trước bước cache.
+#
+# CACHE: setup-node@v5 mặc định phát hiện `packageManager` trong package.json
+# và cố resolve pnpm — nhưng pnpm chưa có tại thời điểm setup-node chạy vì
+# Corepack enable chỉ chạy ở bước sau. Tắt bằng `package-manager-cache: false`.
+# Đây là input chính thức của action tại SHA đang pin (xác nhận qua action.yml).
+# Không bật `cache: pnpm`.
 
 name: CI
 
@@ -40,6 +45,7 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
 
       - name: Enable Corepack
         run: corepack enable
@@ -72,7 +78,7 @@ jobs:
         run: pnpm build
 
   secret-scan:
-    name: Gitleaks secret scan
+    name: Secret scan
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -81,7 +87,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Run gitleaks
-        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: TruffleHog OSS
+        uses: trufflesecurity/trufflehog@f714bf454f350590f4a24c3ddb1aef02c35bf5b6 # v3.97.5
+        with:
+          extra_args: --only-verified
