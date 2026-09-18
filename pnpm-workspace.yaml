@@ -1,0 +1,14 @@
+# pnpm 12+ chặn postinstall script mặc định (supply-chain safety).
+# Ba package dưới đây LÀ dependency hợp pháp của Next.js/Vitest/ESLint —
+# cho phép postinstall của chúng để build native binary chính thức từ vendor.
+#
+# - esbuild        : Vitest cần (vite → esbuild). Postinstall copy binary theo platform.
+# - sharp          : Next.js image optimization. Postinstall build native binding từ libvips.
+# - unrs-resolver  : eslint-config-next → eslint-import-resolver-typescript. Postinstall build native resolver.
+#
+# Nếu Codex muốn siết chặt hơn, chuyển từng dòng thành false; Next.js/ESLint có
+# fallback JavaScript nhưng chậm hơn và có warning khi install.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true

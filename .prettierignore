@@ -1,0 +1,11 @@
+.next
+node_modules
+pnpm-lock.yaml
+public
+coverage
+.turbo
+next-env.d.ts
+
+# Tài liệu (viết tay, có bảng phức tạp — không để Prettier reflow)
+docs/
+*.md

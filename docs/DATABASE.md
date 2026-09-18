@@ -1,0 +1,758 @@
+# DATABASE — Lược đồ cơ sở dữ liệu
+
+**Phiên bản:** 0.1 (Bước 2 — chờ Codex duyệt)
+**Cập nhật:** 2026-09-17
+**Hệ quản trị:** PostgreSQL (Supabase). Row Level Security bật cho **mọi** bảng.
+
+## 1. Quy ước chung
+
+- Tên bảng: số nhiều, snake_case (`classes`, `submissions`).
+- Khóa chính: `id UUID DEFAULT gen_random_uuid()`.
+- Mọi bảng có: `created_at TIMESTAMPTZ DEFAULT now()`, `updated_at TIMESTAMPTZ` (trigger auto-update).
+- Không dùng `DELETE` cứng cho bảng nghiệp vụ — dùng `deleted_at TIMESTAMPTZ` (soft delete). Ngoại lệ: bảng log kỹ thuật.
+- Immutable table (không cho UPDATE/DELETE): `ai_evaluations`, `audit_logs`, `ai_usage_logs`, `consent_records`, `prompt_version_history`. Enforce bằng RLS + trigger.
+- Timestamp ở UTC; UI đổi sang Asia/Ho_Chi_Minh.
+
+## 2. Bản đồ bảng
+
+```
+Auth & Người dùng
+├── auth.users               (Supabase quản lý)
+├── profiles                 (thông tin bổ sung + role — Codex A3 khoá quyền)
+├── consent_records          (NĐ 13/2023, immutable)
+├── data_deletion_requests   (Codex A14 — MVP)
+└── audit_logs               (mọi thao tác nhạy cảm, immutable)
+
+Lớp & Quyền
+├── classes
+├── class_members            (nhiều-nhiều student ↔ class + teacher chủ nhiệm)
+├── lesson_class_permissions (bài giảng ↔ class — Codex A6 tách bảng)
+└── lesson_user_permissions  (bài giảng ↔ user cá nhân — Codex A6 tách bảng)
+
+Bài giảng & Lỗi
+├── lessons                  (link GitHub Pages + metadata)
+├── error_categories         (loại lỗi — dùng trong MVP)
+└── lesson_error_links       (Post-MVP, Q043 — MVP không tạo bảng này)
+
+Đề bài & Giao bài
+├── exam_prompts             (ngân hàng đề)
+├── assignments              (giao bài cho lớp/cá nhân)
+├── assignment_class_targets (Codex A6 tách bảng)
+└── assignment_user_targets  (Codex A6 tách bảng)
+
+Nộp bài & Chấm
+├── criteria_sets            (định nghĩa bộ tiêu chí + trỏ prompt hiện dùng)
+├── prompt_versions          (versioning prompt)
+├── prompt_test_cases        (test case bắt buộc pass trước approve)
+├── submissions              (bài học viên nộp)
+├── ai_evaluations           (kết quả AI, immutable)
+├── teacher_reviews          (bản teacher đã sửa)
+└── job_queue                (hàng đợi chấm async)
+
+Kiểm soát chi phí
+├── quotas                   (quota theo user)
+├── cost_limits              (trần chi phí toàn hệ thống)
+└── ai_usage_logs            (mọi lần gọi AI, immutable)
+```
+
+## 3. Chi tiết bảng chính
+
+### 3.1 `profiles`
+
+```sql
+CREATE TABLE profiles (
+  id            UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  full_name     TEXT NOT NULL,
+  role          TEXT NOT NULL CHECK (role IN ('student', 'teacher', 'admin')),
+  phone         TEXT,
+  is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+  mfa_enrolled  BOOLEAN NOT NULL DEFAULT FALSE,
+  metadata      JSONB DEFAULT '{}'::jsonb,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+**RLS — cấm học viên/giáo viên tự đổi trường nhạy cảm (Codex A3):**
+
+- Học viên/giáo viên **KHÔNG được UPDATE trực tiếp** vào `profiles`.
+- Việc đổi `full_name`, `phone` phải qua RPC `update_own_profile(new_full_name, new_phone)` — hàm này chạy `SECURITY DEFINER` và chỉ SET đúng 2 cột đó.
+- Đổi `role`, `is_active`, `mfa_enrolled`, `metadata` chỉ qua admin API server-side dùng `service_role` key.
+- Trigger bảo vệ: nếu `NEW.role != OLD.role` hoặc `NEW.is_active != OLD.is_active` hoặc `NEW.mfa_enrolled != OLD.mfa_enrolled` mà `session_user` không phải service role → RAISE EXCEPTION.
+
+```sql
+-- RLS policies mẫu (viết đầy đủ ở migration)
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY profiles_select_self       ON profiles FOR SELECT USING (id = auth.uid());
+CREATE POLICY profiles_select_teacher    ON profiles FOR SELECT USING (
+  EXISTS (
+    SELECT 1 FROM class_members cm_student
+    JOIN   class_members cm_teacher ON cm_teacher.class_id = cm_student.class_id
+    WHERE  cm_student.user_id = profiles.id AND cm_student.role_in_class = 'student'
+      AND  cm_teacher.user_id = auth.uid() AND cm_teacher.role_in_class = 'teacher'
+  )
+);
+CREATE POLICY profiles_select_admin      ON profiles FOR SELECT USING (
+  (SELECT role FROM profiles WHERE id = auth.uid()) = 'admin'
+);
+
+-- KHÔNG có policy UPDATE cho student/teacher; mọi UPDATE phải qua RPC / service role.
+-- Nếu cần allow UPDATE trực tiếp qua Supabase client cho `full_name`/`phone`,
+-- dùng SECURITY DEFINER function thay vì policy WITH CHECK vì Postgres policy
+-- không hạn chế được ở cấp cột.
+
+CREATE OR REPLACE FUNCTION update_own_profile(p_full_name TEXT, p_phone TEXT)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE profiles
+     SET full_name  = COALESCE(p_full_name, full_name),
+         phone      = COALESCE(p_phone, phone),
+         updated_at = now()
+   WHERE id = auth.uid();
+END;
+$$;
+
+-- Trigger phụ đề phòng bypass
+CREATE OR REPLACE FUNCTION guard_profiles_sensitive() RETURNS trigger AS $$
+BEGIN
+  IF current_setting('request.jwt.claims', TRUE) IS NOT NULL
+     AND coalesce((current_setting('request.jwt.claims', TRUE)::jsonb ->> 'role'), '') <> 'service_role'
+  THEN
+    IF NEW.role IS DISTINCT FROM OLD.role
+       OR NEW.is_active IS DISTINCT FROM OLD.is_active
+       OR NEW.mfa_enrolled IS DISTINCT FROM OLD.mfa_enrolled
+    THEN
+      RAISE EXCEPTION 'Không được đổi role/is_active/mfa_enrolled ngoài kênh admin';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_profiles_sensitive
+BEFORE UPDATE ON profiles
+FOR EACH ROW EXECUTE FUNCTION guard_profiles_sensitive();
+```
+
+**Test bắt buộc (Codex A3):**
+- Học viên gọi `UPDATE profiles SET role='admin' WHERE id=auth.uid()` → policy hoặc trigger phải reject.
+- Học viên gọi RPC `update_own_profile('New Name', '0900...')` → SUCCESS chỉ đổi 2 cột.
+- `SUPABASE_SERVICE_ROLE_KEY` **chỉ** được import trong `lib/supabase/admin.ts` (server-only module); kiểm bundle client không chứa string này.
+
+### 3.2 `classes` + `class_members`
+
+```sql
+CREATE TABLE classes (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name           TEXT NOT NULL,
+  description    TEXT,
+  level          TEXT,             -- B1 | B2 | IELTS 5.0-6.5 | ...
+  status         TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
+  created_by     UUID NOT NULL REFERENCES profiles(id),
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at     TIMESTAMPTZ
+);
+
+CREATE TABLE class_members (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  class_id     UUID NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  user_id      UUID NOT NULL REFERENCES profiles(id),
+  role_in_class TEXT NOT NULL CHECK (role_in_class IN ('teacher','student')),
+  joined_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  removed_at   TIMESTAMPTZ,
+  UNIQUE (class_id, user_id, role_in_class)
+);
+```
+
+### 3.3 `lessons` + `lesson_class_permissions` + `lesson_user_permissions`
+
+```sql
+CREATE TABLE lessons (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title          TEXT NOT NULL,
+  slug           TEXT UNIQUE NOT NULL,
+  program        TEXT,             -- "B1 Handbook" | "B2 CH" | "IELTS Prep" | ...
+  level          TEXT,             -- B1 | B2 | ...
+  skill          TEXT,             -- writing | vocabulary | grammar | listening | reading (KHÔNG speaking — xem Q002)
+  topic          TEXT,
+  order_no       INT,
+  source_type    TEXT NOT NULL DEFAULT 'external_link' CHECK (source_type IN ('external_link','internal_html','packaged')),
+  source_url     TEXT,             -- dùng khi source_type = external_link (GH Pages)
+  content_ref    TEXT,             -- storage path khi internal_html/packaged (G2)
+  is_public_warning BOOLEAN NOT NULL DEFAULT TRUE,  -- bật badge cảnh báo nếu external_link
+  created_by     UUID NOT NULL REFERENCES profiles(id),
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at     TIMESTAMPTZ
+);
+
+-- Codex A6: Tách bảng thay vì polymorphic để có FK đầy đủ.
+CREATE TABLE lesson_class_permissions (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  lesson_id     UUID NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  class_id      UUID NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  granted_by    UUID NOT NULL REFERENCES profiles(id),
+  granted_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  revoked_at    TIMESTAMPTZ,
+  UNIQUE (lesson_id, class_id)
+);
+
+CREATE TABLE lesson_user_permissions (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  lesson_id     UUID NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  user_id       UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  granted_by    UUID NOT NULL REFERENCES profiles(id),
+  granted_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  revoked_at    TIMESTAMPTZ,
+  UNIQUE (lesson_id, user_id)
+);
+```
+
+**Ngăn** (Codex A6): FK CASCADE + UNIQUE đảm bảo không cấp quyền cho class/user không tồn tại và không có bản ghi trùng.
+
+### 3.4 `error_categories` (MVP) + `lesson_error_links` (**Post-MVP — Q043**)
+
+`error_categories` **là bảng MVP** — AI chấm gán `errors[].category_key` khớp `error_categories.key`.
+
+```sql
+CREATE TABLE error_categories (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  key           TEXT UNIQUE NOT NULL,     -- 'cohesion', 'subject_verb_agreement', ...
+  label_vi      TEXT NOT NULL,
+  description   TEXT,
+  applies_to    TEXT[] NOT NULL DEFAULT ARRAY['ielts_writing_task2'],
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+`lesson_error_links` **KHÔNG thuộc MVP** (Codex Q043 / vòng 5). Thiết kế dự kiến để tham khảo Post-MVP:
+
+```sql
+-- POST-MVP — KHÔNG tạo trong migration MVP, chỉ giữ ở đây làm tham chiếu G2-M.
+-- CREATE TABLE lesson_error_links (
+--   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+--   lesson_id      UUID NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+--   category_id    UUID NOT NULL REFERENCES error_categories(id) ON DELETE CASCADE,
+--   weight         NUMERIC(3,2) NOT NULL DEFAULT 0.5 CHECK (weight >= 0 AND weight <= 1),
+--   configured_by  UUID NOT NULL REFERENCES profiles(id),
+--   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+--   UNIQUE (lesson_id, category_id)
+-- );
+```
+
+### 3.5 `exam_prompts` (ngân hàng đề)
+
+```sql
+CREATE TABLE exam_prompts (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title           TEXT NOT NULL,
+  type            TEXT NOT NULL CHECK (type IN (
+                    'ielts_t1_academic','ielts_t1_general','ielts_t2',
+                    'vstep_p1','vstep_p2'
+                  )),
+  level_tag       TEXT,
+  topic_tag       TEXT,
+  prompt_text     TEXT NOT NULL,
+  image_url       TEXT,           -- Task 1 Academic có biểu đồ
+  word_limit_min  INT,
+  time_limit_min  INT,
+  is_shared       BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by      UUID NOT NULL REFERENCES profiles(id),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  deleted_at      TIMESTAMPTZ
+);
+```
+
+### 3.6 `assignments` + `assignment_class_targets` + `assignment_user_targets`
+
+```sql
+CREATE TABLE assignments (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  exam_prompt_id UUID NOT NULL REFERENCES exam_prompts(id),
+  title          TEXT,
+  instructions   TEXT,
+  due_at         TIMESTAMPTZ,
+  created_by     UUID NOT NULL REFERENCES profiles(id),
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Codex A6: Tách bảng thay vì polymorphic.
+CREATE TABLE assignment_class_targets (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  assignment_id  UUID NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+  class_id       UUID NOT NULL REFERENCES classes(id)     ON DELETE CASCADE,
+  UNIQUE (assignment_id, class_id)
+);
+
+CREATE TABLE assignment_user_targets (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  assignment_id  UUID NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+  user_id        UUID NOT NULL REFERENCES profiles(id)    ON DELETE CASCADE,
+  UNIQUE (assignment_id, user_id)
+);
+```
+
+**Ngăn** (Codex A6):
+- Không thể giao bài cho class/user không tồn tại (FK).
+- Không có bản ghi mồ côi khi xoá class/user (CASCADE).
+- Ứng dụng phải kiểm quyền teacher chủ nhiệm lớp trước khi INSERT `assignment_class_targets` (RLS policy).
+
+### 3.7 `criteria_sets` + `prompt_versions` + `prompt_test_cases`
+
+```sql
+CREATE TABLE criteria_sets (
+  id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  key                       TEXT UNIQUE NOT NULL,   -- 'ielts_writing_task2', ...
+  label_vi                  TEXT NOT NULL,
+  scale_min                 NUMERIC(4,2) NOT NULL,
+  scale_max                 NUMERIC(4,2) NOT NULL,
+  scale_step                NUMERIC(3,2) NOT NULL,
+  active_prompt_version_id  UUID,   -- FK ràng buộc bổ sung bên dưới
+  criteria_definition       JSONB NOT NULL,  -- danh sách tiêu chí + label_vi
+  created_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at                TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE prompt_versions (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  criteria_set_id   UUID NOT NULL REFERENCES criteria_sets(id),
+  version_no        INT NOT NULL,
+  status            TEXT NOT NULL DEFAULT 'draft'
+                    CHECK (status IN ('draft','testing','approved','retired')),
+  system_prompt     TEXT NOT NULL,
+  user_prompt_template TEXT NOT NULL,     -- có placeholder {{prompt_text}}, {{student_text}}
+  output_schema     JSONB NOT NULL,       -- copy của EvaluationResult v1 (freeze theo phiên bản)
+  test_pass_summary JSONB,                -- summary chạy test case
+  created_by        UUID NOT NULL REFERENCES profiles(id),
+  approved_by       UUID REFERENCES profiles(id),
+  activated_at      TIMESTAMPTZ,
+  retired_at        TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (criteria_set_id, version_no)
+);
+
+ALTER TABLE criteria_sets
+  ADD CONSTRAINT fk_active_prompt
+  FOREIGN KEY (active_prompt_version_id) REFERENCES prompt_versions(id);
+
+-- Codex A4: Trigger đầy đủ — verify tồn tại, approved, thuộc chính criteria_set,
+-- xử lý NULL không cho lọt qua, ngăn sửa nội dung prompt approved/retired.
+CREATE OR REPLACE FUNCTION check_active_prompt_status() RETURNS trigger AS $$
+DECLARE
+  v_status TEXT;
+  v_owner  UUID;
+BEGIN
+  IF NEW.active_prompt_version_id IS NULL THEN
+    RETURN NEW; -- cho phép chưa active
+  END IF;
+
+  SELECT status, criteria_set_id
+    INTO v_status, v_owner
+    FROM prompt_versions
+   WHERE id = NEW.active_prompt_version_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'active_prompt_version_id % không tồn tại', NEW.active_prompt_version_id;
+  END IF;
+
+  IF v_status IS DISTINCT FROM 'approved' THEN
+    RAISE EXCEPTION 'active_prompt_version_id % có status=% (yêu cầu approved)',
+      NEW.active_prompt_version_id, v_status;
+  END IF;
+
+  IF v_owner IS DISTINCT FROM NEW.id THEN
+    RAISE EXCEPTION 'active_prompt_version_id % không thuộc criteria_set % (thuộc %)',
+      NEW.active_prompt_version_id, NEW.id, v_owner;
+  END IF;
+
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_check_active_prompt
+BEFORE INSERT OR UPDATE ON criteria_sets
+FOR EACH ROW EXECUTE FUNCTION check_active_prompt_status();
+
+-- Codex A4: Chống sửa prompt đã approved / retired
+CREATE OR REPLACE FUNCTION guard_prompt_immutable_after_approve() RETURNS trigger AS $$
+BEGIN
+  IF OLD.status IN ('approved','retired') THEN
+    -- Cho phép chỉ chuyển status approved -> retired hoặc gán retired_at.
+    IF NEW.system_prompt       IS DISTINCT FROM OLD.system_prompt
+       OR NEW.user_prompt_template IS DISTINCT FROM OLD.user_prompt_template
+       OR NEW.output_schema    IS DISTINCT FROM OLD.output_schema
+       OR NEW.version_no       IS DISTINCT FROM OLD.version_no
+       OR NEW.criteria_set_id  IS DISTINCT FROM OLD.criteria_set_id
+    THEN
+      RAISE EXCEPTION 'Không được sửa nội dung prompt đã approved/retired (id=%)', OLD.id;
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_prompt_immutable
+BEFORE UPDATE ON prompt_versions
+FOR EACH ROW EXECUTE FUNCTION guard_prompt_immutable_after_approve();
+
+-- Codex A4: Đảm bảo cùng lúc chỉ 1 prompt approved / criteria_set
+CREATE UNIQUE INDEX uniq_one_approved_per_criteria
+  ON prompt_versions(criteria_set_id)
+  WHERE status = 'approved';
+
+-- Codex A4: RPC kích hoạt-retire trong 1 transaction
+CREATE OR REPLACE FUNCTION activate_prompt_version(p_new_version_id UUID)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_criteria_set_id UUID;
+BEGIN
+  SELECT criteria_set_id INTO v_criteria_set_id
+    FROM prompt_versions WHERE id = p_new_version_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'prompt % không tồn tại', p_new_version_id; END IF;
+
+  -- Retire prompt approved cũ (nếu có)
+  UPDATE prompt_versions
+     SET status = 'retired', retired_at = now()
+   WHERE criteria_set_id = v_criteria_set_id
+     AND status = 'approved'
+     AND id <> p_new_version_id;
+
+  -- Đưa prompt mới lên approved (nếu đang testing/draft)
+  UPDATE prompt_versions
+     SET status = 'approved', activated_at = now()
+   WHERE id = p_new_version_id
+     AND status IN ('draft','testing');
+
+  -- Cập nhật criteria_sets
+  UPDATE criteria_sets
+     SET active_prompt_version_id = p_new_version_id,
+         updated_at = now()
+   WHERE id = v_criteria_set_id;
+END;
+$$;
+
+CREATE TABLE prompt_test_cases (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  criteria_set_id UUID NOT NULL REFERENCES criteria_sets(id),
+  label           TEXT NOT NULL,
+  student_text    TEXT NOT NULL,
+  expected_notes  TEXT,          -- ghi chú của admin về kết quả kỳ vọng
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+### 3.8 `submissions`
+
+```sql
+CREATE TABLE submissions (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  assignment_id   UUID REFERENCES assignments(id),   -- có thể null nếu tự luyện
+  student_id      UUID NOT NULL REFERENCES profiles(id),
+  exam_prompt_id  UUID NOT NULL REFERENCES exam_prompts(id),
+  criteria_set_id UUID NOT NULL REFERENCES criteria_sets(id),
+  source_type     TEXT NOT NULL CHECK (source_type IN ('text','handwriting')),   -- MVP chỉ 'text'
+  student_text    TEXT NOT NULL,
+  word_count      INT NOT NULL,
+  cache_key       TEXT NOT NULL,   -- Codex A1: SHA256(student_id || student_text || exam_prompt_text_hash || criteria_set_id || prompt_version_id || schema_version). Chuẩn hoá KHÔNG lowercase; chỉ đồng nhất line ending (\r\n → \n) và trim whitespace cuối dòng.
+  status          TEXT NOT NULL DEFAULT 'pending'
+                  CHECK (status IN ('pending','ai_scored','teacher_reviewed','teacher_edited','blocked','error')),
+  submitted_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_submissions_student ON submissions(student_id, submitted_at DESC);
+CREATE INDEX idx_submissions_status  ON submissions(status);
+CREATE INDEX idx_submissions_cache   ON submissions(cache_key);
+```
+
+### 3.9 `ai_evaluations` — IMMUTABLE
+
+```sql
+CREATE TABLE ai_evaluations (
+  id                     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id          UUID NOT NULL REFERENCES submissions(id) ON DELETE RESTRICT,
+  prompt_version_id      UUID NOT NULL REFERENCES prompt_versions(id),
+  result_json            JSONB NOT NULL,            -- EvaluationResult v1, đã validate schema
+  raw_response           TEXT,                      -- Codex A7: mặc định NULL. Chỉ ghi khi env AI_DEBUG_RAW=true (dev/staging), không dùng dữ liệu học viên thật, TTL 7 ngày (job cron xoá)
+  provider               TEXT NOT NULL,             -- server ghi
+  model                  TEXT NOT NULL,             -- server ghi
+  input_tokens           INT,                       -- server ghi
+  output_tokens          INT,                       -- server ghi
+  cost_usd               NUMERIC(10,6),             -- server ghi
+  cache_hit              BOOLEAN NOT NULL DEFAULT FALSE,
+  generated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Codex A7: cột operational metadata (provider, model, tokens, cost, generated_at)
+-- do server thêm khi INSERT — KHÔNG lấy từ output AI. Ứng dụng phải strip các
+-- key này khỏi result_json trước khi lưu (nếu AI tự thêm vào output, xem như bất
+-- thường và log warning).
+
+-- Immutability
+REVOKE UPDATE, DELETE ON ai_evaluations FROM PUBLIC;
+CREATE OR REPLACE FUNCTION forbid_modification() RETURNS trigger AS $$
+BEGIN RAISE EXCEPTION 'Bảng % là immutable', TG_TABLE_NAME; END $$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_ai_evaluations_immutable
+BEFORE UPDATE OR DELETE ON ai_evaluations
+FOR EACH ROW EXECUTE FUNCTION forbid_modification();
+```
+
+### 3.10 `teacher_reviews`
+
+```sql
+CREATE TABLE teacher_reviews (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id     UUID NOT NULL REFERENCES submissions(id) ON DELETE RESTRICT,
+  based_on_ai_id    UUID NOT NULL REFERENCES ai_evaluations(id),
+  edited_by         UUID NOT NULL REFERENCES profiles(id),
+  result_json       JSONB NOT NULL,     -- EvaluationResult v1 (đã sửa)
+  diff_json         JSONB NOT NULL,     -- JSON Patch RFC 6902 giữa AI và teacher
+  notes             TEXT,
+  is_final          BOOLEAN NOT NULL DEFAULT TRUE,
+  edited_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Codex A5: unique partial index thay cho EXCLUDE (tránh yêu cầu extension btree_gist).
+CREATE UNIQUE INDEX uniq_one_final_review_per_submission
+  ON teacher_reviews(submission_id)
+  WHERE is_final = TRUE;
+```
+
+**Quy trình sửa lại (Codex A5) — bắt buộc chạy trong 1 transaction:**
+
+```sql
+CREATE OR REPLACE FUNCTION submit_teacher_review(
+  p_submission_id UUID,
+  p_based_on_ai   UUID,
+  p_result        JSONB,
+  p_diff          JSONB,
+  p_notes         TEXT
+) RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_new_id UUID;
+  v_editor UUID := auth.uid();
+BEGIN
+  -- Đảm bảo editor là teacher chủ nhiệm lớp của student hoặc admin (check ở app layer + RLS phụ)
+  -- (giả định app đã kiểm; RPC vẫn có thể check thêm nếu cần)
+
+  -- Chuyển bản final cũ (nếu có) sang false
+  UPDATE teacher_reviews
+     SET is_final = FALSE
+   WHERE submission_id = p_submission_id AND is_final = TRUE;
+
+  -- Insert bản mới
+  INSERT INTO teacher_reviews(submission_id, based_on_ai_id, edited_by, result_json, diff_json, notes, is_final)
+  VALUES (p_submission_id, p_based_on_ai, v_editor, p_result, p_diff, p_notes, TRUE)
+  RETURNING id INTO v_new_id;
+
+  -- Cập nhật submissions
+  UPDATE submissions
+     SET status = CASE WHEN p_diff = '[]'::jsonb THEN 'teacher_reviewed' ELSE 'teacher_edited' END,
+         updated_at = now()
+   WHERE id = p_submission_id;
+
+  -- Audit log
+  INSERT INTO audit_logs(actor_id, action, target_type, target_id, meta)
+  VALUES (v_editor, 'edit_review', 'submission', p_submission_id,
+          jsonb_build_object('new_review_id', v_new_id, 'has_diff', p_diff <> '[]'::jsonb));
+
+  RETURN v_new_id;
+END;
+$$;
+```
+
+**Nếu transaction lỗi:** rollback tự động → submission giữ bản final cũ (không bao giờ mồ côi).
+
+**Ghi chú:**
+- Cùng 1 submission có thể có nhiều `teacher_reviews` (giáo viên sửa nhiều lần). Chỉ 1 bản `is_final = TRUE` tại 1 thời điểm nhờ unique partial index.
+
+### 3.11 `job_queue`
+
+**Ghi chú Q016:** công nghệ hàng đợi thực tế (Postgres+Vercel Cron / Supabase Edge Functions+pg_cron / QStash) sẽ chốt ở spike S4. Bảng dưới đây là **contract dữ liệu tối thiểu** cho phương án nội bộ Postgres; nếu chọn ngoài, cần bảng này để trace lịch sử job.
+
+```sql
+CREATE TABLE job_queue (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  job_type          TEXT NOT NULL,              -- 'grade_writing'
+  payload           JSONB NOT NULL,
+  idempotency_key   TEXT NOT NULL,              -- Q015: dedupe gọi AI
+  status            TEXT NOT NULL DEFAULT 'queued'
+                    CHECK (status IN ('queued','processing','completed','failed')),
+  attempts          INT NOT NULL DEFAULT 0,
+  max_attempts      INT NOT NULL DEFAULT 3,     -- 1 lần chính + 2 retry transient
+  timeout_ms        INT NOT NULL DEFAULT 90000, -- Q015: 90 giây/lần gọi AI
+  last_error        TEXT,
+  last_error_code   TEXT,                       -- 'timeout' | 'rate_limit' | 'provider_5xx' | 'schema' | 'unknown'
+  scheduled_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  started_at        TIMESTAMPTZ,
+  finished_at       TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (idempotency_key)
+);
+CREATE INDEX idx_job_queue_ready ON job_queue(status, scheduled_at) WHERE status = 'queued';
+CREATE INDEX idx_job_queue_stuck ON job_queue(started_at) WHERE status = 'processing';
+```
+
+**Trạng thái công việc (Q015):** `queued` → `processing` → `completed` | `failed`.
+- `queued`: đã enqueue, chờ worker.
+- `processing`: worker đã claim, đang chạy.
+- `completed`: hoàn thành, `ai_evaluations` đã ghi.
+- `failed`: đã đạt `max_attempts` hoặc gặp lỗi không retry được.
+
+**Ràng buộc:**
+- `UNIQUE(idempotency_key)`: chèn trùng key sẽ bị DB reject; ứng dụng phải catch conflict và trả kết quả cũ (từ `ai_evaluations` có cùng key).
+- Job stuck (đang `processing` quá `timeout_ms × 2`) → cron dọn: chuyển về `queued` với `attempts += 1` hoặc `failed` nếu quá `max_attempts`.
+
+### 3.12 Kiểm soát chi phí
+
+```sql
+CREATE TABLE quotas (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id        UUID NOT NULL REFERENCES profiles(id),
+  period         TEXT NOT NULL CHECK (period IN ('week','month')),
+  max_calls      INT NOT NULL,
+  active_from    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  active_to      TIMESTAMPTZ,
+  UNIQUE (user_id, period, active_from)
+);
+
+CREATE TABLE cost_limits (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  scope          TEXT NOT NULL CHECK (scope IN ('daily','monthly')),
+  limit_usd      NUMERIC(10,2) NOT NULL,
+  active_from    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  active_to      TIMESTAMPTZ,
+  set_by         UUID NOT NULL REFERENCES profiles(id)
+);
+
+CREATE TABLE ai_usage_logs (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id     UUID REFERENCES submissions(id),
+  ai_evaluation_id  UUID REFERENCES ai_evaluations(id),
+  provider          TEXT NOT NULL,
+  model             TEXT NOT NULL,
+  prompt_version_id UUID REFERENCES prompt_versions(id),
+  idempotency_key   TEXT,                              -- Q015: trace mọi lần gọi có key
+  input_tokens      INT,
+  output_tokens     INT,
+  cost_usd          NUMERIC(10,6),
+  cache_hit         BOOLEAN NOT NULL DEFAULT FALSE,
+  called_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_usage_logs_time ON ai_usage_logs(called_at);
+```
+
+Immutability trên `ai_usage_logs`: cùng cách với `ai_evaluations`.
+
+### 3.13 `consent_records` — IMMUTABLE
+
+```sql
+CREATE TABLE consent_records (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID NOT NULL REFERENCES profiles(id),
+  policy_version  TEXT NOT NULL,
+  ip_address      INET,
+  user_agent      TEXT,
+  accepted_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+### 3.14a `data_deletion_requests` (Codex A14 — NĐ 13/2023)
+
+```sql
+CREATE TABLE data_deletion_requests (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES profiles(id),
+  status            TEXT NOT NULL DEFAULT 'received'
+                    CHECK (status IN ('received','in_review','executing','completed','rejected','withdrawn')),
+  reason            TEXT,               -- ghi chú của user khi gửi
+  requested_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  handled_by        UUID REFERENCES profiles(id),
+  handled_at        TIMESTAMPTZ,
+  resolution_note   TEXT,
+  metadata          JSONB DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX idx_deletion_status ON data_deletion_requests(status, requested_at DESC);
+```
+
+**Ràng buộc:**
+- Học viên INSERT được (RLS: `user_id = auth.uid()`).
+- Học viên SELECT được request của mình.
+- Chỉ admin UPDATE `status`, `handled_by`, `handled_at`, `resolution_note`.
+- Mỗi transition status ghi `audit_logs` (`action = 'update_deletion_status'`).
+- Xoá/anonymize thực tế theo chính sách lưu trữ đã được duyệt pháp lý (Codex A10), **không tự động chạy** cho đến khi có SOP.
+
+### 3.14b `audit_logs` — IMMUTABLE
+
+```sql
+CREATE TABLE audit_logs (
+  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id     UUID NOT NULL REFERENCES profiles(id),
+  action       TEXT NOT NULL,          -- 'grant_account','edit_review','override_quota',...
+  target_type  TEXT,
+  target_id    UUID,
+  meta         JSONB,
+  ip_address   INET,
+  user_agent   TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_audit_actor  ON audit_logs(actor_id, created_at DESC);
+CREATE INDEX idx_audit_action ON audit_logs(action, created_at DESC);
+```
+
+## 4. RLS — quy tắc chính (tổng quan, chi tiết viết theo migration)
+
+- **profiles**: SELECT/UPDATE của mình; teacher SELECT của học viên trong lớp mình; admin all + audit log.
+- **classes / class_members**: student SELECT chỉ lớp mình. Teacher CRUD lớp mình chủ nhiệm. Admin all.
+- **lessons**: student SELECT lessons có `lesson_class_permissions` khớp class mình (qua `class_members`) hoặc `lesson_user_permissions` khớp user. Teacher CRUD lessons mình tạo (hoặc admin gán). Admin all.
+- **exam_prompts**: student **KHÔNG** SELECT trực tiếp (chỉ qua assignment). Teacher SELECT của mình + shared. Admin all.
+- **assignments**: student SELECT khi có bản ghi `assignment_class_targets` khớp class mình hoặc `assignment_user_targets` khớp user. Teacher CRUD của mình + WITH CHECK lớp thuộc quyền chủ nhiệm. Admin all.
+- **submissions**: student CRUD của mình (soft delete không cho); teacher SELECT trong lớp mình; admin all.
+- **ai_evaluations / teacher_reviews**: student SELECT chỉ của submission mình + khi status = teacher_reviewed hoặc là snapshot đầu tiên (nếu Q013 cho phép). Teacher SELECT + INSERT teacher_review. Admin all.
+- **prompt_versions, criteria_sets**: **CHỈ admin** SELECT/CRUD.
+- **quotas, cost_limits, ai_usage_logs**: **CHỈ admin** SELECT.
+- **audit_logs, consent_records**: append-only cho mọi role; SELECT chỉ admin.
+
+## 5. Migration & seed
+
+- Thư mục: `supabase/migrations/YYYYMMDDHHMM_<name>.sql`
+- Seed cơ bản (không dùng dữ liệu thật):
+  - 1 admin `admin@example.local`
+  - 1 teacher `teacher@example.local`
+  - 3 student `student{1..3}@example.local`
+  - `criteria_sets` 5 bản ghi (IELTS T1 Academic, T1 General, T2, VSTEP P1, P2)
+  - `error_categories` 10-15 loại lỗi phổ biến
+  - `prompt_versions` khởi tạo bản `draft` v1 cho mỗi criteria_set
+  - `exam_prompts` 5 đề Task 2 + 3 đề VSTEP (nếu Chị Hương cấp)
+
+**Không** import dữ liệu học viên thật vào seed.
+
+## 6. Ràng buộc bổ sung phải thi hành ở tầng ứng dụng
+
+- Kiểm tra `submissions.word_count` ≥ ngưỡng của `exam_prompts.word_limit_min` trước khi chấm; nếu thiếu, vẫn cho nộp nhưng đánh cờ `metadata.under_word_limit = true` gửi cho AI.
+- Không cho tạo mới `submissions` khi:
+  - Đã vượt `quotas.max_calls` của user trong kỳ hiện tại.
+  - Đã vượt `cost_limits` hôm nay/tháng nay.
+- Chỉ cho `teacher_reviews.edited_by` khi user là teacher của lớp chứa `submissions.student_id`, hoặc admin.
+
+## 7. Điểm còn mở
+
+- Chưa quyết định bảng `notifications` (thông báo học viên khi bài đã chấm) — đề xuất dùng Supabase Realtime channel + client toast; nếu cần persistence, thêm sau.
+- `error_categories.applies_to` là mảng — nếu cần chuẩn hoá hơn, có thể chuẩn hoá thành bảng phụ; hiện nay mảng đủ cho MVP.
+- Bảng `data_deletion_requests` đã đưa vào MVP (Codex A14). SOP xoá/anonymize thực tế chờ pháp lý duyệt (Codex A10).

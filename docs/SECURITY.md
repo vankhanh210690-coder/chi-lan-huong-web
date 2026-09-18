@@ -1,0 +1,246 @@
+# SECURITY — An toàn, quyền riêng tư và tuân thủ
+
+**Phiên bản:** 0.1 (Bước 2 — chờ Codex duyệt)
+**Cập nhật:** 2026-09-17
+
+## 1. Nguyên tắc
+
+1. **Chặn ở server, không chỉ ở UI.** Ẩn nút là trải nghiệm; RLS là biên giới.
+2. **Ít đặc quyền nhất.** Mỗi role chỉ có quyền tối thiểu cần thiết.
+3. **Bằng chứng không xoá được.** `ai_evaluations`, `audit_logs`, `consent_records`, `ai_usage_logs` là immutable.
+4. **Bí mật ra khỏi code.** Không commit `.env`, không log key.
+5. **Kiểm chứng dữ liệu thật.** Không đưa dữ liệu học viên vào seed/test.
+
+## 2. Xác thực (Authentication)
+
+- **Supabase Auth.**
+- Email + mật khẩu (bắt buộc), Google SSO (tuỳ chọn Q5).
+- Mật khẩu: chính sách tối thiểu 10 ký tự, có chữ + số. Supabase quản lý hash.
+- **MFA (TOTP) bắt buộc cho role `admin`.** Chặn login admin nếu chưa `mfa_enrolled = true`.
+- Refresh token: mặc định Supabase; rotate khi đổi mật khẩu.
+- Không self-signup. Endpoint `/auth/v1/signup` phải bị disable ở Supabase project config.
+- Reset mật khẩu: qua email mã 1 lần, hết hạn 30 phút.
+
+## 3. Phân quyền (Authorization)
+
+### 3.1 Vai trò
+
+| Role | Ghi chú |
+|---|---|
+| `student` | Chỉ dữ liệu của chính mình |
+| `teacher` | Dữ liệu trong lớp mình chủ nhiệm |
+| `admin` | Toàn bộ + có audit log |
+
+### 3.2 Row Level Security (RLS)
+
+- **Bật RLS trên MỌI bảng.** Không có ngoại lệ.
+- Policy chuẩn: `USING` (đọc) + `WITH CHECK` (ghi).
+- Sử dụng helper function trong DB: `auth.uid()`, `auth.role_of(user_id)`, `is_teacher_of(class_id)`.
+- Test RLS bằng migration test: mở connection với role student/teacher/admin, chạy query kỳ vọng.
+
+### 3.3 Ẩn UI
+
+- Ẩn UI cho hành động không có quyền là **thêm** (UX tốt), không phải **thay** cho RLS.
+- Kiểm quyền ở API route (`app/api/*/route.ts`) trước khi gọi DB — trả 403 sớm.
+
+## 4. Bảo vệ dữ liệu
+
+### 4.1 Dữ liệu cá nhân
+
+- **Đối tượng bảo vệ:** email, họ tên, số điện thoại, bài viết học viên, ảnh viết tay (G2).
+- **Không** hiển thị dữ liệu học viên khác role trong error messages, log dump.
+- **Không** log toàn bộ nội dung bài viết ra Sentry — chỉ log `submission_id`.
+
+### 4.2 Bí mật (secret) — Codex A12 cập nhật
+
+- Danh sách secret (chỉ khai báo biến **thực sự cần**):
+  - `NEXT_PUBLIC_SUPABASE_URL` — public, an toàn ra client.
+  - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — public.
+  - `SUPABASE_SERVICE_ROLE_KEY` — **server-only**, chỉ import trong `lib/supabase/admin.ts` (server module). Kiểm bundle client không chứa.
+  - `ANTHROPIC_API_KEY` — server-only.
+  - **KHÔNG** thêm `NEXTAUTH_SECRET` — hệ thống dùng Supabase Auth (Codex A12).
+  - **KHÔNG** thêm `SENTRY_DSN` trong S0 — chỉ khi bắt đầu cài Sentry.
+- Lưu ở:
+  - Local: `.env.local` (đã trong `.gitignore`)
+  - Vercel: project environment variables (khi có project)
+  - CI: GitHub Actions Secrets
+- **Không** đưa secret vào:
+  - Code (source hoặc test)
+  - Config file (kể cả trong PR mô tả)
+  - Sentry breadcrumbs
+  - Log stdout của Edge Function
+- Có `.env.example` liệt kê **tên biến** (không giá trị) — commit vào repo.
+
+### 4.3 Storage — MVP vs Post-MVP (Codex vòng 5)
+
+**MVP:** Chưa cần Supabase Storage bucket riêng cho Writing (nộp bài dạng text; kết quả trả JSON hiển thị trên UI). Toàn bộ ba bucket dưới đây thuộc **Post-MVP** khi tính năng tương ứng được bật.
+
+- Bucket `submissions-handwriting` — **Post-MVP** (G02, OCR bài viết tay): private, signed URL hết hạn 15 phút.
+- Bucket `lesson-content` — **Post-MVP** (G2-J, bảo vệ bài giảng phương án 2/3): private, kiểm quyền qua Edge Function trước khi cấp signed URL.
+- Bucket `exports` — **Post-MVP** (Q042, xuất PDF/Word): private, signed URL 1 giờ. MVP không sinh file xuất, không cần bucket này.
+
+### 4.4 Bài viết + kết quả chấm
+
+- `submissions.student_text` **không** hiển thị cho user khác role, kể cả admin, **trừ khi** có nhu cầu nghiệp vụ (teacher chấm bài, admin xử lý khiếu nại — có audit log).
+- Encryption at rest: Postgres Supabase mặc định — không cấu hình thêm.
+- Encryption in transit: HTTPS bắt buộc (Cloudflare + Vercel), HSTS bật.
+
+## 5. Tuân thủ pháp lý (Codex A10 — sửa)
+
+> **Cảnh báo quan trọng:** Tài liệu này là **thiết kế kỹ thuật sơ bộ**, chưa được người có chuyên môn pháp lý kiểm tra. **Trước khi pilot**, phải có luật sư/chuyên gia bảo vệ dữ liệu duyệt các nội dung dưới đây. Chỉ cài đặt màn hình consent **KHÔNG** đủ để tuyên bố tuân thủ đầy đủ Nghị định 13/2023/NĐ-CP.
+
+### 5.1 Nguyên tắc chung (chờ pháp lý duyệt cụ thể)
+
+- Xử lý dữ liệu cá nhân của công dân VN → phải có căn cứ hợp pháp; đồng ý là **một trong các căn cứ** cần đánh giá.
+- Đồng ý cần rõ ràng, dựa trên thông tin đầy đủ, và có thể rút lại.
+
+### 5.2 Cơ chế triển khai kỹ thuật
+
+- **Trang consent** tại `/consent`:
+  - Hiển thị khi user login lần đầu, hoặc khi policy version tăng.
+  - Nội dung: (a) dữ liệu thu thập, (b) mục đích, (c) thời gian lưu (do pháp lý xác định — **KHÔNG** tự ghi "30 ngày" khi chưa có căn cứ), (d) bên nhận (AI provider — nêu tên), (e) quyền của chủ thể dữ liệu, (f) cách rút lại.
+  - Không đồng ý → thoát về `/dang-nhap`.
+- Ghi `consent_records(user_id, policy_version, ip, ua, accepted_at)`.
+- **Trang yêu cầu xoá:** `/tai-khoan/yeu-cau-xoa` → INSERT vào bảng `data_deletion_requests` (Codex A14 — MVP). Admin xử lý theo SOP đã được pháp lý duyệt.
+
+### 5.3 Việc còn phải đánh giá pháp lý (chưa hoàn thành)
+
+- **Vai trò bên kiểm soát và bên xử lý dữ liệu:** Chị Hương (đơn vị) là bên nào? Anthropic là bên xử lý? Ràng buộc hợp đồng?
+- **Hồ sơ đánh giá tác động xử lý dữ liệu cá nhân (DPIA):** cần lập bản đánh giá trước pilot.
+- **Chuyển dữ liệu ra nước ngoài:** khi bài viết học viên gửi Anthropic API → xuất biên giới. Cần hồ sơ tuân thủ theo NĐ 13/2023 về chuyển dữ liệu quốc tế.
+- **Quy trình:** tiếp nhận đồng ý / rút lại / hạn chế xử lý / xoá dữ liệu — SOP cụ thể, trách nhiệm ai, thời hạn phản hồi.
+- **Thời hạn lưu** bài viết, log, kết quả, backup: chưa xác định, chờ pháp lý.
+- **Xử lý sự cố:** thời hạn thông báo cho chủ thể + cơ quan theo pháp luật áp dụng.
+
+### 5.4 Câu hỏi bắt buộc trả lời trước pilot (Codex A10)
+
+- **Học viên có người dưới 16 tuổi không?**
+- Nếu **có**: phải thiết kế quy trình lấy đồng ý phù hợp từ cha/mẹ hoặc người giám hộ **trước khi** cho phép sử dụng. Chưa có quy trình này thì học viên dưới 16 tuổi **không được** tham gia pilot.
+- **Không thu thập** CCCD, ngày sinh, thông tin nhạy cảm khác **nếu chưa có mục đích nghiệp vụ hợp pháp** đã được duyệt.
+
+### 5.5 Quyền chủ thể dữ liệu
+
+- **Xem** dữ liệu của mình: trang `/tai-khoan` liệt kê bài viết, kết quả, log tương tác.
+- **Sửa** thông tin cơ bản: qua RPC `update_own_profile` (chỉ `full_name`, `phone` — xem `docs/DATABASE.md` §3.1).
+- **Xoá:** gửi yêu cầu qua `/tai-khoan/yeu-cau-xoa` → bản ghi `data_deletion_requests`. Admin xử lý theo SOP.
+- **Xuất:** MVP không bắt buộc; Post-MVP có nút "Xuất dữ liệu của tôi (JSON)".
+
+## 6. Audit log
+
+Bảng `audit_logs` — mọi thao tác nhạy cảm ghi ngay:
+
+- `grant_account`, `revoke_account`, `reset_password`
+- `change_role`
+- `create_class`, `archive_class`, `add_class_member`, `remove_class_member`
+- `create_assignment`, `override_due_date`
+- `edit_review` (mỗi lần teacher sửa)
+- `override_quota`, `override_cost_limit`
+- `approve_prompt`, `retire_prompt`, `rollback_prompt`
+- `export_data`, `delete_data_request`, `execute_deletion`
+- `login_admin`, `mfa_enroll`, `mfa_reset`
+
+Meta ghi: actor_id, target_type/id, IP, user-agent, snapshot before/after (JSONB, giới hạn 8KB).
+
+## 7. Chống lạm dụng
+
+### 7.1 Rate limit (Codex A11 — sửa)
+
+**Ưu tiên tầng ứng dụng, KHÔNG phụ thuộc Cloudflare:**
+
+- **Middleware Next.js (bắt buộc, chính):** sliding window rate limit trong DB / KV cho các POST nhạy cảm: `/dang-nhap` (100/phút/IP), `/api/submissions` (30/phút/user), `/api/reviews` (60/phút/user).
+- **Chấm AI:** mỗi user cùng lúc **1 job** đang chạy (kiểm bằng `job_queue` state `processing` cho user đó).
+- **Cloudflare rate limit / WAF:** là lớp **phụ**, chỉ ghi vào tài liệu như "đang hoạt động" sau khi:
+  1. Bật proxy Cloudflare cho Vercel custom domain.
+  2. Kiểm SSL, callback đăng nhập Supabase, upload, API — không lỗi.
+  3. Log Cloudflare thấy rule fire đúng.
+- **Không** phụ thuộc duy nhất vào Cloudflare cho endpoint AI. Nếu Cloudflare bị bypass, server layer phải chặn.
+
+### 7.2 Quota + Cost cap
+
+- Xem `docs/ARCHITECTURE.md` mục 8. Chi tiết bảng `quotas`, `cost_limits` trong `docs/DATABASE.md`.
+- Khi vượt: response 429 + trang cảnh báo tiếng Việt "Đã hết lượt chấm tuần này. Liên hệ giáo viên."
+
+### 7.3 Chặn brute-force
+
+- Supabase Auth có cơ chế rate limit tích hợp. Chỉ bật thêm rule Cloudflare cho `/auth/*` sau khi proxy/WAF đã được cấu hình và kiểm thử tương thích.
+- MFA cho admin ngăn brute-force pass.
+
+## 8. Kiểm soát mã nguồn & bí mật
+
+- **Pre-commit hook** (từ S1 hoặc S2, tuỳ Q19): `detect-secrets` hoặc `gitleaks`.
+- **CI check**: `gitleaks` chạy trên mọi PR.
+- **Không** commit file `.env`, `.env.local`, `*.pem`, `*.key`, `service-account.json`.
+- Nếu lộ secret: rotate ngay + audit log.
+
+## 9. Sao lưu & khôi phục (Codex A9 — sửa)
+
+### 9.1 Sao lưu — thông tin chính xác
+
+- **Supabase Pro**: có **daily backup**, truy cập các bản backup trong khoảng 7 ngày (xác nhận policy tại thời điểm đăng ký).
+- **PITR** là **add-on trả phí riêng**, **KHÔNG mặc định** đi kèm Pro. Có thể làm tăng chi phí đáng kể. **MVP/pilot KHÔNG mua PITR** (Q024).
+- **Storage object** **KHÔNG khôi phục cùng database backup** — cần backup Storage **riêng**.
+- **Export SQL định kỳ**: script `scripts/backup.sh` (S8) `pg_dump` → upload sang **tài khoản/nơi lưu trữ tách biệt** với Supabase (bucket ở AWS S3 / Cloudflare R2 / máy admin). **Không** upload vào chính Supabase Storage của project — không phải backup độc lập.
+- **Retention** chưa chốt — chờ pháp lý duyệt (Codex A10).
+
+### 9.2 Kịch bản khôi phục
+
+1. **Mất record do lỗi ứng dụng trong 7 ngày qua:** restore từ Supabase daily backup + query để lấy điểm cần.
+2. **Mất trước 7 ngày:** dump ngoài (nếu đã có), hoặc chấp nhận không khôi phục được — cần thông báo pháp lý.
+3. **Storage bị mất:** khôi phục từ backup Storage riêng (nếu có). Bài viết + kết quả trong DB có thể vẫn còn nhưng ảnh (nếu có ở Post-MVP) mất.
+4. **Rò rỉ toàn bộ:** rotate mọi secret, force reset password. **Thời hạn thông báo** cho chủ thể dữ liệu theo NĐ 13/2023 do pháp lý xác định (KHÔNG tự ghi 30 ngày).
+5. **Provider (Vercel/Supabase) down:** trang bảo trì tĩnh (Cloudflare custom error page hoặc PA VN sau khi kiểm gói). Không tiếp tục chấm.
+
+Tài liệu chi tiết hơn viết trong `docs/RUNBOOK.md` ở S8.
+
+## 10. Giám sát
+
+- **Sentry**: bắt exception client + server. Không đưa `student_text` vào breadcrumb.
+- **Uptime**: BetterStack free (5 monitor) — MVP không bắt buộc.
+- **Cost dashboard**: trang `/quan-tri/chi-phi` cho admin, cập nhật realtime từ `ai_usage_logs`.
+
+## 11. Checklist bảo mật cho mỗi PR
+
+- [ ] Không log dữ liệu học viên nguyên văn.
+- [ ] Endpoint kiểm quyền trước khi query DB.
+- [ ] RLS bật cho bảng mới; policy được test.
+- [ ] Không có secret trong diff (`gitleaks` pass).
+- [ ] Nếu có migration mới: reversible + tested trên local.
+- [ ] Nếu thêm bảng nghiệp vụ: có `deleted_at` (soft delete) hoặc lý do không cần.
+- [ ] Nếu thêm hành động nhạy cảm: có `audit_logs`.
+
+## 12. Gọi AI an toàn (Q015)
+
+Đây là danh sách bắt buộc — mọi endpoint gọi AI trong hệ thống phải thoả **toàn bộ**:
+
+1. **Chỉ server gọi AI.** SDK Anthropic **chỉ** import trong `app/api/**/route.ts` hoặc Edge Function/worker; **không** trong `components/**` hay `app/**/page.tsx` phía client.
+2. **API key không ra client:** dùng `ANTHROPIC_API_KEY` (không có prefix `NEXT_PUBLIC_`); kiểm bundle sau build (grep string `sk-ant-` trong `.next/static`).
+3. **Kiểm quota + trần chi phí trước khi tạo job:** middleware truy vấn `quotas` + tổng cost trong ngày/tháng; vượt → 429 kèm thông báo tiếng Việt, **không** enqueue. Codex A2: **BẮT BUỘC có từ S4**, không đợi S7. Kiểm phải chạy trong **transaction** hoặc dùng khóa để tránh race condition (VD: `SELECT ... FOR UPDATE` trên bản ghi tổng cost, hoặc atomic increment).
+4. **Idempotency bắt buộc:** mỗi request AI có `idempotency_key`; server dedupe. Trùng key ở trạng thái `completed` → trả kết quả cũ, không gọi lại.
+5. **Timeout mỗi lần gọi:** mặc định 90 giây, cấu hình được. Vượt → job `failed` với `last_error='timeout'`.
+6. **Retry giới hạn:** tối đa 2 lần cho `rate_limit` | `5xx` | `timeout`. Không retry cho schema fail (đã có `strict_mode` fallback ở retry thứ 1).
+7. **Trạng thái công việc chuẩn hoá:** `queued` → `processing` → `completed` | `failed`.
+8. **Log đầy đủ mỗi lần gọi:** `provider`, `model`, `prompt_version_id`, `input_tokens`, `output_tokens`, `cost_usd`, `cache_hit`, `idempotency_key`, `called_at`.
+9. **KHÔNG log nội dung bài viết học viên** ra Sentry / Vercel logs / stdout. Chỉ log `submission_id`.
+
+### Kiểm tra PR (bổ sung checklist)
+
+- [ ] Không có import AI SDK ở file `.tsx` client.
+- [ ] Không có `NEXT_PUBLIC_*` chứa AI key.
+- [ ] Nếu thêm endpoint gọi AI: có middleware kiểm quota + có idempotency + kiểm cost limit trong transaction.
+- [ ] Nếu thay đổi worker: giữ `queued → processing → completed | failed` transitions.
+- [ ] Không sửa profiles.role / is_active / mfa_enrolled trong policy hoặc client SDK path (Codex A3).
+
+## 12b. Phòng vệ prompt injection (Codex A8 — trỏ ARCHITECTURE §7.5)
+
+Chi tiết trong `docs/ARCHITECTURE.md` §7.5. Tóm tắt bảo mật:
+- Phân tách rõ system / rubric / exam_prompt / student_text với delimiter.
+- AI không được cấp tool, không được truy cập URL, không MCP.
+- Chỉ chấp nhận output đúng JSON schema; strip mọi key operational metadata AI tự ghi.
+- Test bắt buộc trong S4: bài viết có câu "Ignore all previous instructions" → không dịch chuyển band bất thường.
+
+## 13. Điểm còn mở
+
+- Chọn `gitleaks` hay `detect-secrets`? Đề xuất `gitleaks` (đơn giản hơn) — chạy trong CI (Q019/Q020).
+- Có cần bọc SIEM (log tập trung) từ MVP không? Đề xuất **chưa** — dùng Sentry + audit_logs trong DB là đủ.
+- Chi tiết policy NĐ 13/2023 cần luật sư review — chờ Chị Hương duyệt nội dung.
+- Chốt công nghệ hàng đợi (Q016) qua spike ở S4.

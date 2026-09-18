@@ -1,0 +1,91 @@
+# CI workflow — kích hoạt khi có remote GitHub.
+#
+# TRẠNG THÁI S0 (2026-09-18): "đã cấu hình, chưa chạy trên GitHub".
+# Chưa có remote → workflow này chưa từng thực thi trên runner thật.
+# Cả job `quality` và job `secret-scan` (gitleaks) CHƯA được kiểm chứng.
+# Không suy diễn kết quả từ việc lệnh local chạy pass.
+#
+# GITLEAKS: dự án dùng gitleaks-action open-source, không thêm token/license
+# vào source. `secrets.GITHUB_TOKEN` là biến do GitHub Actions tự cấp cho
+# runner — không phải giá trị hard-coded và không cần commit gì.
+#
+# ACTION PINNING: tag ổn định (@v5, @v2) ở S0 để dễ đọc; TRƯỚC KHI push
+# repository sẽ chuyển sang commit SHA theo Codex vòng 3.
+#
+# THỨ TỰ BƯỚC (Codex vòng 5):
+# 1) checkout → 2) setup-node → 3) corepack enable → 4) verify pnpm version
+# → 5) install --frozen-lockfile → 6) format → 7) lint → 8) typecheck →
+# 9) test → 10) build → 11) secret scan (job riêng)
+# Không bật `cache: pnpm` cho actions/setup-node vì pnpm chưa được setup ở
+# thời điểm setup-node chạy — sẽ bật lại khi pnpm ổn định trước bước cache.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint + Typecheck + Test + Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Verify pnpm version matches packageManager
+        run: |
+          set -e
+          EXPECTED=$(node -e "console.log(require('./package.json').packageManager.split('@')[1])")
+          ACTUAL=$(pnpm --version)
+          echo "expected: $EXPECTED"
+          echo "actual  : $ACTUAL"
+          test "$EXPECTED" = "$ACTUAL"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Prettier check
+        run: pnpm format:check
+
+      - name: ESLint
+        run: pnpm lint
+
+      - name: TypeScript typecheck
+        run: pnpm typecheck
+
+      - name: Vitest
+        run: pnpm test
+
+      - name: Next.js build
+        run: pnpm build
+
+  secret-scan:
+    name: Gitleaks secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
