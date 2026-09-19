@@ -31,6 +31,34 @@
 | `teacher` | Dữ liệu trong lớp mình chủ nhiệm |
 | `admin` | Toàn bộ + có audit log |
 
+### 3.1c Thực thi `is_active` ở RLS + RPC (Codex S1A vòng 4)
+
+- **`is_active = false` là cơ chế khoá tài khoản duy nhất trong S1A.** Được thực thi ở **tầng database**, không chỉ giao diện.
+- Helper `public.is_current_user_active()` (SECURITY DEFINER, không nhận UUID, `SET search_path`, `REVOKE PUBLIC`) inline vào 3 policy own → user bị khoá SELECT thấy 0 rows.
+- 3 RPC user-facing (`update_own_profile`, `record_consent`, `request_data_deletion`) RAISE `Tài khoản đã bị khóa.` (ERRCODE `42501`) nếu bị khoá.
+- `is_current_user_admin()` yêu cầu cả `role='admin'` **và** `is_active=TRUE` → admin bị khoá không thể chạy RPC admin.
+- **JWT còn hạn không phá được chặn**: user dùng access token gọi Supabase REST/RPC trực tiếp vẫn bị RLS/RPC từ chối.
+- **Service role** bypass RLS mặc định — kênh tin cậy để mở khoá (`UPDATE profiles SET is_active=true`) khi cần.
+- **Khoá ≠ xoá**: `is_active=false` chặn quyền truy cập; profile/consent/audit/deletion_request vẫn tồn tại (bằng chứng NĐ 13/2023).
+
+### 3.1b Bảng immutable + khoá ngoại RESTRICT (Codex S1A vòng 3)
+
+- 4 bảng gốc dùng `ON DELETE RESTRICT` cho khoá ngoại tới `profiles`/`auth.users` (trừ `data_deletion_requests.handled_by` = SET NULL, đã ghi lý do).
+- Tránh xung đột với trigger immutable của `consent_records` / `audit_logs`: cascade delete sẽ đụng trigger, rollback nửa chừng và có thể để lại rò rỉ nếu không rà kỹ.
+- **Xoá `auth.users` bị chặn** khi còn profile → **không** hỗ trợ hard-delete tài khoản trong S1A.
+- **Khoá tài khoản:** RPC admin đổi `is_active = false` (Auth logic sẽ kiểm ở sprint sau).
+- **Trạng thái `completed`** của `data_deletion_requests` **chỉ** đánh dấu quy trình SOP hoàn tất, **không** đồng nghĩa DB đã tự xoá bằng chứng.
+- Xoá/ẩn danh thực tế chờ pháp lý duyệt SOP + dữ liệu nào lưu, dữ liệu nào xoá, thời hạn lưu.
+
+### 3.1a Mô hình quyền bảng nghiệp vụ (Codex S1A vòng 2)
+
+- **`authenticated` chỉ có SELECT** trên `profiles`, `consent_records`, `data_deletion_requests`, `audit_logs` (theo policy hạn chế). **Không** có UPDATE/INSERT/DELETE trực tiếp.
+- **Mọi thay đổi đi qua RPC `SECURITY DEFINER`**: `update_own_profile`, `record_consent`, `request_data_deletion`, `admin_update_profile_sensitive`, `admin_handle_deletion_request`, `log_audit`.
+- **RPC tự lấy `auth.uid()`** — client không truyền được user_id.
+- **RPC tự sinh timestamp** — client không giả lập `accepted_at`, `requested_at`.
+- **RPC admin kiểm quyền từ DB** qua `is_current_user_admin()` (không nhận UUID → không cho phép enumerate role của user khác).
+- **Kiểm ROW_COUNT + RAISE** khi target không tồn tại → không ghi audit giả.
+
 ### 3.2 Row Level Security (RLS)
 
 - **Bật RLS trên MỌI bảng.** Không có ngoại lệ.

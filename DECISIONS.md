@@ -320,6 +320,31 @@ Tiêu chí chọn: chi phí, độ trễ, khả năng scale, khả năng debug.
 - Không dùng `act` chỉ để giả lập GitHub Actions nếu máy chưa có.
 **Hệ quả:** `docs/ARCHITECTURE.md` §3; `docs/SECURITY.md` §4.2; `docs/IMPLEMENTATION_PLAN.md` S0.
 
+## Q050 — Thực thi `is_active=false` ở RLS + RPC (Codex S1A vòng 4) (2026-09-19)
+
+**Người quyết:** Codex S1A vòng 4.
+**Bối cảnh:** Vòng 3 chốt khoá tài khoản = `is_active=false`, nhưng chưa thực thi ở tầng DB. JWT còn hạn của user bị khoá vẫn truy cập được Supabase REST/RPC.
+**Quyết định:**
+- Thêm helper `public.is_current_user_active()` (SECURITY DEFINER, không nhận UUID, SET search_path, REVOKE PUBLIC, GRANT authenticated).
+- Inline vào 3 policy own: `profiles_select_own`, `consent_select_own`, `deletion_select_own` (`… AND is_current_user_active()`).
+- Thêm check vào 3 RPC user-facing (`update_own_profile`, `record_consent`, `request_data_deletion`) — sau `auth.uid() IS NULL`, RAISE `Tài khoản đã bị khóa.` (ERRCODE 42501).
+- `is_current_user_admin()` giữ nguyên yêu cầu `role='admin' AND is_active=TRUE` (đã có từ vòng 2).
+- Service role vẫn bypass RLS làm kênh mở khoá tin cậy.
+- Khoá tài khoản **không đồng nghĩa** xoá dữ liệu.
+**Hệ quả:** Cập nhật migration + 12 static test mới + 10 integration test I37–I46 + docs (DATABASE.md, SECURITY.md, ARCHITECTURE.md).
+
+## Q049 — Không hard-delete tài khoản trong S1A; FK dùng ON DELETE RESTRICT (2026-09-18)
+
+**Người quyết:** Codex S1A vòng 3.
+**Bối cảnh:** Migration 001 vòng 2 có xung đột thiết kế — `profiles/consent/audit` dùng `CASCADE`/`SET NULL` trong khi `consent_records`/`audit_logs` có trigger immutable, dẫn tới rollback nửa chừng khi xoá `auth.users`.
+**Quyết định:**
+- Đổi mọi FK tới `auth.users`/`profiles` sang `ON DELETE RESTRICT` (trừ `data_deletion_requests.handled_by` giữ SET NULL vì không immutable).
+- Không hỗ trợ hard-delete tài khoản trong S1A.
+- Khoá tài khoản = `is_active = false` qua RPC admin.
+- Trạng thái `completed` của `data_deletion_requests` chỉ đánh dấu SOP tuân thủ hoàn tất, KHÔNG đồng nghĩa "database đã tự xoá dữ liệu".
+- Xoá/ẩn danh thực chờ SOP pháp lý duyệt trong sprint sau (Q010/Q032 vẫn còn mở).
+**Hệ quả:** Cập nhật migration + tests (static I36) + `docs/DATABASE.md` + `docs/SECURITY.md` + `docs/ARCHITECTURE.md` + `PROJECT_STATUS.md` + `tests/S1B_INTEGRATION_PLAN.md`.
+
 ## Q048 — Phiên bản thực tế đã cài ở S0 (2026-09-18)
 
 **Người quyết:** Kỹ sư triển khai (ghi nhận thực tế trên máy, tuân Q018/Q034).

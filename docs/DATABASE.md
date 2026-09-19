@@ -60,8 +60,9 @@ Kiểm soát chi phí
 ### 3.1 `profiles`
 
 ```sql
+-- S1A vòng 3: ON DELETE RESTRICT (không cascade — xem "Mô hình khoá ngoại" bên dưới).
 CREATE TABLE profiles (
-  id            UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  id            UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE RESTRICT,
   full_name     TEXT NOT NULL,
   role          TEXT NOT NULL CHECK (role IN ('student', 'teacher', 'admin')),
   phone         TEXT,
@@ -73,12 +74,33 @@ CREATE TABLE profiles (
 );
 ```
 
-**RLS — cấm học viên/giáo viên tự đổi trường nhạy cảm (Codex A3):**
+**Thực thi `is_active` ở tầng DB (Codex S1A vòng 4):**
 
-- Học viên/giáo viên **KHÔNG được UPDATE trực tiếp** vào `profiles`.
-- Việc đổi `full_name`, `phone` phải qua RPC `update_own_profile(new_full_name, new_phone)` — hàm này chạy `SECURITY DEFINER` và chỉ SET đúng 2 cột đó.
-- Đổi `role`, `is_active`, `mfa_enrolled`, `metadata` chỉ qua admin API server-side dùng `service_role` key.
-- Trigger bảo vệ: nếu `NEW.role != OLD.role` hoặc `NEW.is_active != OLD.is_active` hoặc `NEW.mfa_enrolled != OLD.mfa_enrolled` mà `session_user` không phải service role → RAISE EXCEPTION.
+- `is_active = false` **được enforce ở tầng database**, không chỉ giao diện hay Next.js route.
+- Helper `public.is_current_user_active()` (SECURITY DEFINER, không nhận UUID, chỉ kiểm caller) được **inline vào cả 3 policy own** (`profiles_select_own`, `consent_select_own`, `deletion_select_own`) → tài khoản khoá SELECT thấy 0 rows.
+- 3 RPC user-facing (`update_own_profile`, `record_consent`, `request_data_deletion`) kiểm `is_current_user_active()` sau `auth.uid() IS NULL` — RAISE `Tài khoản đã bị khóa.` (ERRCODE 42501) nếu bị khoá.
+- `is_current_user_admin()` yêu cầu `role='admin' AND is_active=TRUE` → admin bị khoá không còn quyền admin.
+- **JWT còn hạn cũng không vượt qua**: Supabase REST/RPC gọi trực tiếp vẫn bị chặn ở RLS/RPC.
+- **Service role** là kênh máy chủ tin cậy để mở khoá tài khoản (bypass RLS mặc định).
+- **Khoá tài khoản KHÔNG đồng nghĩa xoá dữ liệu** — profile/consent/audit/deletion_request vẫn tồn tại; chỉ chặn quyền sử dụng.
+
+**Mô hình khoá ngoại (Codex S1A vòng 3):**
+
+- `profiles.id → auth.users(id)` dùng **`ON DELETE RESTRICT`**. Không cascade — tránh trigger immutable của `consent_records`/`audit_logs` từ chối cascade và rollback dở dang.
+- `consent_records.user_id → profiles(id)` **`ON DELETE RESTRICT`** (bảng immutable, phải bảo toàn bằng chứng consent).
+- `audit_logs.actor_id → profiles(id)` **`ON DELETE RESTRICT`** (bảng immutable — SET NULL sẽ trigger UPDATE trên hàng cũ, bị trigger `tg_forbid_modification` chặn).
+- `data_deletion_requests.user_id → profiles(id)` **`ON DELETE RESTRICT`** (giữ bằng chứng NĐ 13/2023).
+- `data_deletion_requests.handled_by → profiles(id)` **`ON DELETE SET NULL`** — bảng không immutable; đây là dự phòng, thực tế RESTRICT ngoài kịch bản khiến case này khó xảy ra.
+- **Khoá tài khoản** dùng `is_active = false` qua RPC `admin_update_profile_sensitive`, **không** dùng hard-delete.
+- **Xoá/ẩn danh thực tế** chờ SOP pháp lý phê duyệt trong đợt sau. Status `completed` trong `data_deletion_requests` **KHÔNG** đồng nghĩa với "database đã tự động xoá dữ liệu" — chỉ ghi nhận quy trình hoàn tất theo SOP thủ công.
+
+**Mô hình quyền (Codex A3 + S1A vòng 2):**
+
+- `authenticated` **KHÔNG có UPDATE/INSERT/DELETE** trực tiếp trên `profiles` (đã `REVOKE ALL` + không có policy UPDATE).
+- Đổi `full_name` chỉ qua RPC `update_own_profile(p_full_name)` — SECURITY DEFINER, tự lấy `auth.uid()`, kiểm ROW_COUNT, giới hạn 150 ký tự.
+- Đổi `role`, `is_active`, `mfa_enrolled` chỉ qua RPC `admin_update_profile_sensitive(...)` — kiểm caller là admin bằng `is_current_user_admin()`, ghi audit sau UPDATE thành công.
+- `service_role` giữ mặc định (kênh máy chủ tin cậy).
+- Không dùng trigger guard theo JWT/GUC (client không thể giả lập).
 
 ```sql
 -- RLS policies mẫu (viết đầy đủ ở migration)
@@ -97,50 +119,36 @@ CREATE POLICY profiles_select_admin      ON profiles FOR SELECT USING (
   (SELECT role FROM profiles WHERE id = auth.uid()) = 'admin'
 );
 
--- KHÔNG có policy UPDATE cho student/teacher; mọi UPDATE phải qua RPC / service role.
--- Nếu cần allow UPDATE trực tiếp qua Supabase client cho `full_name`/`phone`,
--- dùng SECURITY DEFINER function thay vì policy WITH CHECK vì Postgres policy
--- không hạn chế được ở cấp cột.
+-- KHÔNG có policy UPDATE/INSERT/DELETE cho student/teacher/admin trên profiles.
+-- Mọi thay đổi đi qua RPC (SECURITY DEFINER, function owner có UPDATE).
 
-CREATE OR REPLACE FUNCTION update_own_profile(p_full_name TEXT, p_phone TEXT)
+CREATE OR REPLACE FUNCTION public.update_own_profile(p_full_name TEXT)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_catalog
 AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_trimmed TEXT;
+  v_rows INT;
 BEGIN
-  UPDATE profiles
-     SET full_name  = COALESCE(p_full_name, full_name),
-         phone      = COALESCE(p_phone, phone),
-         updated_at = now()
-   WHERE id = auth.uid();
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Chưa xác thực.' USING ERRCODE='28000'; END IF;
+  v_trimmed := btrim(COALESCE(p_full_name, ''));
+  IF char_length(v_trimmed) = 0 OR char_length(v_trimmed) > 150 THEN
+    RAISE EXCEPTION 'full_name không hợp lệ.' USING ERRCODE = '22023';
+  END IF;
+  UPDATE public.profiles SET full_name = v_trimmed, updated_at = now() WHERE id = v_uid;
+  GET DIAGNOSTICS v_rows = ROW_COUNT;
+  IF v_rows = 0 THEN RAISE EXCEPTION 'Không tìm thấy profile.' USING ERRCODE='P0002'; END IF;
 END;
 $$;
-
--- Trigger phụ đề phòng bypass
-CREATE OR REPLACE FUNCTION guard_profiles_sensitive() RETURNS trigger AS $$
-BEGIN
-  IF current_setting('request.jwt.claims', TRUE) IS NOT NULL
-     AND coalesce((current_setting('request.jwt.claims', TRUE)::jsonb ->> 'role'), '') <> 'service_role'
-  THEN
-    IF NEW.role IS DISTINCT FROM OLD.role
-       OR NEW.is_active IS DISTINCT FROM OLD.is_active
-       OR NEW.mfa_enrolled IS DISTINCT FROM OLD.mfa_enrolled
-    THEN
-      RAISE EXCEPTION 'Không được đổi role/is_active/mfa_enrolled ngoài kênh admin';
-    END IF;
-  END IF;
-  RETURN NEW;
-END $$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_profiles_sensitive
-BEFORE UPDATE ON profiles
-FOR EACH ROW EXECUTE FUNCTION guard_profiles_sensitive();
 ```
 
-**Test bắt buộc (Codex A3):**
-- Học viên gọi `UPDATE profiles SET role='admin' WHERE id=auth.uid()` → policy hoặc trigger phải reject.
-- Học viên gọi RPC `update_own_profile('New Name', '0900...')` → SUCCESS chỉ đổi 2 cột.
+**Test bắt buộc (Codex A3, S1A vòng 2):**
+- Học viên gọi trực tiếp `UPDATE profiles SET role='admin' WHERE id=auth.uid()` → **permission denied** ngay ở tầng GRANT (không có UPDATE grant), không cần trigger guard.
+- Học viên gọi RPC `update_own_profile('New Name')` → SUCCESS chỉ đổi `full_name` + `updated_at`.
+- Học viên gọi RPC `admin_update_profile_sensitive(...)` → `Chỉ admin.` (helper `is_current_user_admin()`).
 - `SUPABASE_SERVICE_ROLE_KEY` **chỉ** được import trong `lib/supabase/admin.ts` (server-only module); kiểm bundle client không chứa string này.
 
 ### 3.2 `classes` + `class_members`

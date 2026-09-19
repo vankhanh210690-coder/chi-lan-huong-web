@@ -439,6 +439,13 @@ Codex yêu cầu (Q008) phân tích rõ, chưa chốt.
   - Kiểm tra được cấu trúc HTML/CSS/JS/media/font/quiz interactivity.
 - Sẽ có quyết định Q-xxx bổ sung sau khi khảo sát bản mẫu.
 
+## 9b. Toàn vẹn tài khoản + khoá + xoá dữ liệu (Codex S1A vòng 3-4)
+
+- **Không hard-delete tài khoản trong S1A.** Toàn bộ khoá ngoại tới `profiles`/`auth.users` dùng `ON DELETE RESTRICT` để bảo toàn bằng chứng consent và audit trail (vòng 3).
+- **Khoá tài khoản** = `is_active = false` qua RPC admin (không xoá row). **Thực thi ở tầng database (vòng 4):** helper `is_current_user_active()` inline vào RLS policy own của 3 bảng; 3 RPC user-facing RAISE `Tài khoản đã bị khóa` nếu không active; `is_current_user_admin()` yêu cầu cả `role='admin'` và `is_active=TRUE`. **JWT còn hạn không phá được chặn.** Service role là kênh mở khoá tin cậy.
+- **Yêu cầu xoá dữ liệu (`data_deletion_requests`)** chỉ ghi nhận trạng thái quản lý. `completed` = SOP tuân thủ đã hoàn tất theo pháp lý, **KHÔNG** phải "database đã tự xoá".
+- Xem chi tiết ở `docs/SECURITY.md` §3.1b + §3.1c và `docs/DATABASE.md` §3.1.
+
 ## 10. Sao lưu, khôi phục, quan sát (Codex A9 — sửa)
 
 ### 10.1 Backup — thông tin chính xác

@@ -15,7 +15,11 @@
 | Bước 2 — Sửa theo phản hồi Codex (vòng 2) | Hoàn tất | 2026-09-17 |
 | Đóng gói ZIP để Codex kiểm tra (vòng 2) | Hoàn tất | 2026-09-17 |
 | Bước 2 — Sửa 14 mục theo Codex vòng 3 (A1-A14) + Phần B (Q037-Q047) | Hoàn tất | 2026-09-18 |
-| Bước 3 — S0 khởi tạo repo local | **Hoàn tất, chờ Codex nghiệm thu** — Node 24.21.0 + pnpm 12.4.2 + Next.js 16.3.5 cài xong, toàn bộ test/lint/typecheck/build pass, chưa commit | 2026-09-18 |
+| Bước 3 — S0 khởi tạo repo local | Hoàn tất | 2026-09-18 |
+| S0.5 — Push GitHub + CI xanh + pin SHA + TruffleHog | Hoàn tất | 2026-09-18 |
+| S0.6 — Tạo Supabase dev project `chi-lan-huong-web-dev` | Hoàn tất (ref `uumqymwawytbfmiryqeo`) | 2026-09-18 |
+| S1A vòng 3 — FK RESTRICT + không hard-delete + fix I36 | Hoàn tất | 2026-09-18 |
+| **S1A vòng 4 — `is_active` enforce ở RLS + RPC** | **Đang chờ Codex nghiệm thu** — Q050 thêm helper `is_current_user_active()`; inline vào 3 policy own; thêm check vào 3 RPC user-facing; JWT còn hạn không phá được chặn; service role mở khoá; S1B plan mở rộng I1–I46. | 2026-09-19 |
 
 ## Kho lưu trữ
 
