@@ -320,6 +320,32 @@ Tiêu chí chọn: chi phí, độ trễ, khả năng scale, khả năng debug.
 - Không dùng `act` chỉ để giả lập GitHub Actions nếu máy chưa có.
 **Hệ quả:** `docs/ARCHITECTURE.md` §3; `docs/SECURITY.md` §4.2; `docs/IMPLEMENTATION_PLAN.md` S0.
 
+## Q052 — Migration 003 xác minh app owner + khoá default privileges (Codex S1B vòng 3) (2026-09-19)
+
+**Người quyết:** Codex S1B vòng 3.
+**Bối cảnh:** Migration 002 vòng qua MỌI role có default privileges và nuốt `insufficient_privilege` bằng `RAISE WARNING` → có thể silent-fail với `supabase_admin`. I48 vòng 2 dùng `proacl::text ~ E'\\banon='` (regex) — Codex flag có thể false-PASS.
+**Quyết định:**
+- Migration bổ sung `20260919120000_verify_app_function_defaults.sql` (KHÔNG sửa migration 001/002).
+- Kiểm 11 function ứng dụng cùng một owner qua `pg_proc.proowner` (không dùng text). Khác owner hoặc thiếu → RAISE.
+- Guard: nếu owner = `supabase_admin` → RAISE. Role hệ thống Supabase nằm ngoài phạm vi migration ứng dụng — không tự chiếm quyền / sửa default privileges của role hệ thống.
+- `ALTER DEFAULT PRIVILEGES FOR ROLE <verified_app_owner> IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated`. Nếu runner không đủ quyền → `insufficient_privilege` bung ra, transaction rollback (KHÔNG `RAISE WARNING` nuốt lỗi).
+- Kiểm hậu kỳ bằng `aclexplode(defaclacl)` + OID của anon/authenticated/PUBLIC (grantee = 0) — không dùng text/regex trên ACL. Còn grant thừa → RAISE.
+- I48 viết lại: `SET LOCAL role TO <app_owner>`, `CREATE FUNCTION probe`, `REVOKE ALL FROM PUBLIC`, kiểm `aclexplode(COALESCE(proacl, acldefault('f', proowner)))` + OID; probe biến mất sau ROLLBACK.
+- I49 thêm: ghi nhận role hệ thống Supabase (`supabase_admin`) nằm ngoài phạm vi migration ứng dụng.
+**Hệ quả:** 49/49 integration test PASS; migration 001 SHA `d97e67d4198dc4870204852b80c23c66aa064ce117cc4c5e30a38f4bc3a61cc4` và migration 002 SHA `3f9aacef561e420871bca8a1e31f2e3a20427a58de55a8a7732a786493dfb11b` nguyên vẹn; docs SECURITY §3.1d, DATABASE, S1B_INTEGRATION_PLAN, S1B_INTEGRATION_RESULTS cập nhật rõ 3 vòng không mâu thuẫn.
+
+## Q051 — Migration 002 khoá EXECUTE function (Codex S1B vòng 2) (2026-09-19)
+
+**Người quyết:** Codex S1B vòng 2.
+**Bối cảnh:** I32 vòng 1 FAIL — Supabase mặc định cấp EXECUTE cho anon/authenticated trên tất cả function schema `public`. `REVOKE FROM PUBLIC` migration 001 không thu hồi grants riêng cho role.
+**Quyết định:**
+- Migration bổ sung `20260919090000_lockdown_function_execute.sql` (KHÔNG sửa migration 001).
+- REVOKE EXECUTE ON ALL FUNCTIONS FROM PUBLIC, anon, authenticated; GRANT lại cho `authenticated` đúng 7 function allowlist.
+- `log_audit` + trigger fn KHÔNG allowlist.
+- ALTER DEFAULT PRIVILEGES REVOKE EXECUTE FROM anon/authenticated cho MỖI role owner default privileges (vòng lặp qua pg_default_acl, không hardcode). Guard verify owner khớp; WARNING nếu insufficient_privilege sửa role khác.
+- **Giới hạn Postgres:** hardcode PUBLIC EXECUTE cho function mới không REVOKE được qua default privileges. Convention: mọi migration tạo function phải `REVOKE ALL ON FUNCTION … FROM PUBLIC` explicit.
+**Hệ quả:** 48/48 integration test PASS; docs SECURITY §3.1d, DATABASE §3.1, S1B_INTEGRATION_PLAN cập nhật.
+
 ## Q050 — Thực thi `is_active=false` ở RLS + RPC (Codex S1A vòng 4) (2026-09-19)
 
 **Người quyết:** Codex S1A vòng 4.

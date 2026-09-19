@@ -31,6 +31,25 @@
 | `teacher` | Dữ liệu trong lớp mình chủ nhiệm |
 | `admin` | Toàn bộ + có audit log |
 
+### 3.1d Khoá EXECUTE function (Codex S1B vòng 2 + vòng 3 — migration 002 + 003)
+
+- Supabase mặc định cấp EXECUTE ON FUNCTIONS cho anon/authenticated/service_role trên `public`. `REVOKE FROM PUBLIC` không thu hồi grants riêng cho role.
+
+**Migration 002 `20260919090000_lockdown_function_execute.sql`:**
+  1. `REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, anon, authenticated`.
+  2. GRANT lại cho `authenticated` đúng **7 function allowlist** (`is_current_user_active`, `is_current_user_admin`, `update_own_profile`, `record_consent`, `request_data_deletion`, `admin_update_profile_sensitive`, `admin_handle_deletion_request`).
+  3. `log_audit` + 3 trigger fn KHÔNG có trong allowlist → chỉ RPC server và trigger internal gọi.
+
+**Migration 003 `20260919120000_verify_app_function_defaults.sql` (Codex S1B vòng 3):**
+  1. Xác minh 11 function ứng dụng **cùng một owner** (đọc `pg_proc.proowner`, không dùng text) — nếu khác nhau: RAISE (không tự xử lý).
+  2. Guard: nếu owner = `supabase_admin` (role hệ thống) → RAISE. Role hệ thống Supabase nằm ngoài phạm vi migration ứng dụng.
+  3. `ALTER DEFAULT PRIVILEGES FOR ROLE <verified_app_owner> IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated` — nếu runner không đủ quyền → `insufficient_privilege` bung ra ngoài, transaction rollback (không WARNING nuốt lỗi).
+  4. Kiểm hậu kỳ bằng `aclexplode(defaclacl)` + OID của anon/authenticated/PUBLIC (grantee = 0). Nếu còn grant thừa → RAISE.
+
+- **Convention:** mọi migration mới tạo function phải kết thúc `REVOKE ALL ON FUNCTION … FROM PUBLIC` (do PostgreSQL hardcode PUBLIC EXECUTE cho function mới).
+- Kết quả `has_function_privilege`: anon KHÔNG có EXECUTE cho function nào của dự án; authenticated chỉ có EXECUTE đúng allowlist; service_role đủ quyền vận hành.
+- **Phạm vi migration 003:** CHỈ khoá owner ứng dụng đã xác minh. Role hệ thống Supabase (`supabase_admin`, `supabase_auth_admin`, …) do Supabase quản lý — function do các role đó tạo phải được đánh giá riêng, không tự chiếm quyền qua migration ứng dụng.
+
 ### 3.1c Thực thi `is_active` ở RLS + RPC (Codex S1A vòng 4)
 
 - **`is_active = false` là cơ chế khoá tài khoản duy nhất trong S1A.** Được thực thi ở **tầng database**, không chỉ giao diện.

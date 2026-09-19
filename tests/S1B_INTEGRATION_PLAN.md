@@ -11,7 +11,7 @@ Chạy migration `20260918140000_init_accounts.sql` trên môi trường Supabas
 1. **Supabase Local Dev** (Docker): `supabase init` + `supabase start` + `supabase db reset`. Cho phép reset DB giữa test — an toàn tuyệt đối với project dev/prod thật.
 2. **Ephemeral test schema trên dev project**: chạy migration vào một schema `test_s1b`, hủy sau. Tránh đụng `public`.
 
-## Các test bắt buộc thực thi (không static) — cập nhật vòng 4 (46 test)
+## Các test bắt buộc thực thi (không static) — cập nhật vòng 3 (49 test — S1B v3 fix I48 + I49)
 
 | # | Test | Kỳ vọng |
 |---|---|---|
@@ -48,7 +48,7 @@ Chạy migration `20260918140000_init_accounts.sql` trên môi trường Supabas
 | I31 | User đăng nhập nhưng chưa có profile row (trường hợp trigger fail) — gọi `update_own_profile` | RAISE `Không tìm thấy profile` |
 | I32 | Student cố gọi `log_audit` trực tiếp | permission denied (không có GRANT EXECUTE) |
 | I33 | Cross-user data: student A đọc consent/deletion của student B | 0 rows |
-| I34 | Timestamp spoofing: client PostgREST cố INSERT consent với `accepted_at` trong tương lai | permission denied (không có INSERT direct) |
+| I34 | Timestamp spoofing runtime: dưới role `authenticated`, INSERT thật vào `consent_records` với `accepted_at = now() + 30 days` | PASS chỉ khi `insufficient_privilege` (SQLSTATE 42501) VÀ số bản ghi consent của student trước/sau INSERT bằng nhau |
 | I35 | Role enumeration: student gọi RPC / query cố dò role của UUID khác | không có API — helper không nhận UUID |
 | I36 | Xoá `auth.users` khi profile vẫn còn: `DELETE FROM auth.users WHERE id='<uid>'` | RAISE `foreign key violation` (ON DELETE RESTRICT). Sau lỗi: `profiles/consent_records/audit_logs/data_deletion_requests` còn nguyên, không có xoá dở dang. Khoá tài khoản dùng RPC `admin_update_profile_sensitive(is_active=false)`. |
 
@@ -69,6 +69,16 @@ Chuẩn bị: student S đã đăng nhập, có JWT còn hạn. Admin A đặt `
 | I45 | Service role gọi `UPDATE public.profiles SET is_active=true WHERE id='<S>'` để mở khoá | ✓ update thành công (service role là kênh tin cậy, bypass RLS) |
 | I46 | Sau khi mở khoá, S dùng JWT cũ gọi `update_own_profile('X')` | ✓ đổi tên thành công; policy own trả 1 row cho profiles/consent/deletion |
 
+## Kịch bản kiểm ma trận quyền function (Codex S1B vòng 2 + vòng 3, I47–I49)
+
+Sau khi apply migrations 001 + 002 + 003:
+
+| # | Test | Kỳ vọng |
+|---|---|---|
+| I47 | `has_function_privilege` với 11 function của dự án × 3 role (anon/authenticated/service_role) | anon: 0 EXECUTE. authenticated: EXECUTE đúng 7 function allowlist (không `log_audit`, không 3 trigger fn). service_role: EXECUTE tất cả. |
+| I48 | (a) Xác minh 11 function ứng dụng cùng owner. (b) `SET LOCAL role TO <app_owner>` rồi tạo probe function trong public, REVOKE ALL FROM PUBLIC. (c) `aclexplode(COALESCE(proacl, acldefault('f', proowner)))` + OID role — probe không có grant EXECUTE cho grantee IN (0, anon, authenticated). (d) `aclexplode(defaclacl)` — default ACL của app owner cũng không cấp EXECUTE cho 3 grantee đó. Probe biến mất sau ROLLBACK. | 4 điều kiện đúng. **Không dùng regex / string matching / text cast** trên ACL. |
+| I49 | Không function ứng dụng nào thuộc `supabase_admin`; đếm default ACL của role KHÁC app owner (chỉ tham chiếu). | supabase_admin nằm ngoài phạm vi migration ứng dụng (Codex S1B vòng 3). |
+
 ## Kiểm chứng bổ sung
 
 - **Bundle scan**: `pnpm build` + `grep -R "SUPABASE_SERVICE_ROLE_KEY" .next/static` → không match.
@@ -85,7 +95,7 @@ Chuẩn bị: student S đã đăng nhập, có JWT còn hạn. Admin A đặt `
 ## Kết thúc S1B
 
 Chỉ đánh dấu S1B hoàn thành khi:
-- **Tất cả 46 test I1–I46** pass trên môi trường Supabase thật.
+- **Tất cả 49 test I1–I49** pass trên môi trường Supabase thật.
 - Log truy vấn / kết quả được lưu (đã redact) trong `docs/` cho Codex kiểm.
 - Không phát hiện service-role trong bundle.
 - Test xoá user (I36) chứng minh RESTRICT hoạt động.

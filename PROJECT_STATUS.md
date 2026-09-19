@@ -1,6 +1,6 @@
 # PROJECT_STATUS — levienlanhuong.com
 
-**Cập nhật lần cuối:** 2026-09-18 (vòng 5 — sửa cuối S0 trước khi commit)
+**Cập nhật lần cuối:** 2026-09-19 (S1B vòng 3 — migration 003 + I48 rewrite + I49)
 **Người cập nhật:** Kỹ sư triển khai chính (Claude)
 **Vai trò giám sát:** Codex
 **Chủ dự án:** Chị Lê Viên Lan Hương
@@ -19,7 +19,11 @@
 | S0.5 — Push GitHub + CI xanh + pin SHA + TruffleHog | Hoàn tất | 2026-09-18 |
 | S0.6 — Tạo Supabase dev project `chi-lan-huong-web-dev` | Hoàn tất (ref `uumqymwawytbfmiryqeo`) | 2026-09-18 |
 | S1A vòng 3 — FK RESTRICT + không hard-delete + fix I36 | Hoàn tất | 2026-09-18 |
-| **S1A vòng 4 — `is_active` enforce ở RLS + RPC** | **Đang chờ Codex nghiệm thu** — Q050 thêm helper `is_current_user_active()`; inline vào 3 policy own; thêm check vào 3 RPC user-facing; JWT còn hạn không phá được chặn; service role mở khoá; S1B plan mở rộng I1–I46. | 2026-09-19 |
+| S1A vòng 4 — `is_active` enforce ở RLS + RPC | Hoàn tất, Codex duyệt | 2026-09-18 |
+| S1A commit + push CI xanh | Hoàn tất — commit 5174387, CI run 35412970951 success | 2026-09-19 |
+| S1B — Apply migration 001 + 46 integration test | Vòng 1: 45/46 (I32 FAIL); vòng 2: 48/48 sau migration 002 (Q051) | 2026-09-19 |
+| S1B vòng 2 — Migration 002 khoá EXECUTE function | Hoàn tất — Q051; 48/48 integration test PASS; rollback sạch | 2026-09-19 |
+| **S1B vòng 3 — Migration 003 verify app owner + I48 rewrite + I49** | **Đang chờ Codex nghiệm thu** — Q052; 49/49 integration test PASS; 102/102 static test PASS; probe rollback sạch; docs cập nhật 3 vòng không mâu thuẫn | 2026-09-19 |
 
 ## Kho lưu trữ
 

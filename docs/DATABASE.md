@@ -74,6 +74,19 @@ CREATE TABLE profiles (
 );
 ```
 
+**Khoá EXECUTE function (Codex S1B vòng 2 + vòng 3 — migration 002 + 003):**
+
+- **Nguyên nhân:** Supabase project có `ALTER DEFAULT PRIVILEGES` cấp EXECUTE ON FUNCTIONS cho anon/authenticated/service_role trên schema `public`. `REVOKE ALL … FROM PUBLIC` trong migration 001 **không** thu hồi grants riêng cho anon/authenticated.
+- **Migration 002** (`20260919090000_lockdown_function_execute.sql`):
+  - `REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, anon, authenticated`.
+  - `GRANT EXECUTE` lại cho `authenticated` đúng 7 function allowlist (không `log_audit`, không 3 trigger fn).
+- **Migration 003** (`20260919120000_verify_app_function_defaults.sql`) — Codex S1B vòng 3:
+  - Xác minh 11 function ứng dụng cùng một owner (đọc `pg_proc.proowner`, không dùng text).
+  - Guard: nếu owner = `supabase_admin` → RAISE (role hệ thống nằm ngoài phạm vi migration ứng dụng — không tự chiếm quyền).
+  - `ALTER DEFAULT PRIVILEGES FOR ROLE <verified_app_owner> IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated`. Nếu runner không đủ quyền → `insufficient_privilege` bung ra, transaction rollback (không WARNING nuốt lỗi).
+  - Kiểm hậu kỳ bằng `aclexplode(defaclacl)` + OID của anon/authenticated/PUBLIC (grantee = 0). Còn grant thừa → RAISE.
+- **Giới hạn Postgres:** hardcode PUBLIC EXECUTE cho function mới không REVOKE được qua default privileges. Convention: mọi migration tạo function phải kết thúc `REVOKE ALL ON FUNCTION … FROM PUBLIC` explicit (đã áp dụng trong migration 001, verify bởi static test).
+
 **Thực thi `is_active` ở tầng DB (Codex S1A vòng 4):**
 
 - `is_active = false` **được enforce ở tầng database**, không chỉ giao diện hay Next.js route.
