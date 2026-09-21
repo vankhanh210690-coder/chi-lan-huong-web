@@ -93,6 +93,14 @@ Không.
 
 ## S1 — Tài khoản, phân quyền, consent
 
+### Trạng thái (2026-09-20)
+
+| Đợt | Nội dung | Trạng thái |
+|---|---|---|
+| S1A | Migration 001 (profiles + consent + audit + deletion), RLS, RPC user-facing, trigger, `is_active` enforce | Hoàn tất, Codex duyệt — commit `5174387` |
+| S1B | Migration 002 khoá EXECUTE + migration 003 verify app owner + 49 integration test | Hoàn tất, Codex nghiệm thu — commit `21cf3d2` |
+| S1C | Auth UI (`/login`, `/forgot`, `/reset`) + role routing server-side + 21 shell route + 4 status page + 221 static test | Đang chờ Codex nghiệm thu — 2026-09-20 |
+
 ### Mục tiêu
 Admin có thể cấp tài khoản, các role hoạt động đúng, học viên/giáo viên đăng nhập được và ký consent NĐ 13/2023.
 
@@ -103,12 +111,15 @@ Admin có thể cấp tài khoản, các role hoạt động đúng, học viên
 - RLS policies cho 4 bảng trên.
 - RPC `update_own_profile(full_name, phone)` — Codex A3.
 - Trigger `guard_profiles_sensitive` — Codex A3.
-- API + UI:
-  - `/dang-nhap` (email+pass, quên mật khẩu).
-  - `/consent` chặn mọi route nếu chưa consent.
-  - `/quan-tri/tai-khoan` — CRUD tài khoản (admin only) + kích hoạt MFA cho admin.
-- Trang tĩnh: `/tai-khoan/yeu-cau-xoa` (form gửi email admin).
-- Middleware Next.js check role.
+- API + UI (Codex S1C vòng 1 — 2026-09-20; URL English thay cho URL Việt trong vòng 3):
+  - `/login` — email + mật khẩu, hiện/ẩn mật khẩu, chống bấm lặp, thông báo lỗi trung tính.
+  - `/forgot-password` — gửi email đặt lại mật khẩu, không lộ email tồn tại hay không.
+  - `/reset-password` — cập nhật mật khẩu sau khi mở email hợp lệ.
+  - `/auth/callback` — handler Supabase code exchange.
+  - `/student/*`, `/teacher/*`, `/admin/*` — 21 shell route với layout guard role server-side.
+  - `/unauthorized`, `/account-inactive`, `/missing-profile`, `/invalid-role` — trạng thái an toàn.
+- Middleware Next.js chỉ refresh session; role guard nằm trong layout server component.
+- **CHƯA xây trong S1C:** `/consent`, `/tai-khoan/yeu-cau-xoa`, MFA UI, admin CRUD tài khoản, admin API cấp tài khoản — sẽ triển khai ở sprint quản trị tài khoản (S1D/S2 tuỳ Codex chốt sau).
 
 ### Bảng dữ liệu liên quan
 `profiles`, `consent_records`, `audit_logs`, `data_deletion_requests`

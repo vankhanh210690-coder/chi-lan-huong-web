@@ -1,6 +1,6 @@
 # PROJECT_STATUS — levienlanhuong.com
 
-**Cập nhật lần cuối:** 2026-09-19 (S1B vòng 3 — migration 003 + I48 rewrite + I49)
+**Cập nhật lần cuối:** 2026-09-21 (S1C vòng 3 — sửa 4 nhóm nghiệm thu cuối)
 **Người cập nhật:** Kỹ sư triển khai chính (Claude)
 **Vai trò giám sát:** Codex
 **Chủ dự án:** Chị Lê Viên Lan Hương
@@ -23,14 +23,132 @@
 | S1A commit + push CI xanh | Hoàn tất — commit 5174387, CI run 35412970951 success | 2026-09-19 |
 | S1B — Apply migration 001 + 46 integration test | Vòng 1: 45/46 (I32 FAIL); vòng 2: 48/48 sau migration 002 (Q051) | 2026-09-19 |
 | S1B vòng 2 — Migration 002 khoá EXECUTE function | Hoàn tất — Q051; 48/48 integration test PASS; rollback sạch | 2026-09-19 |
-| **S1B vòng 3 — Migration 003 verify app owner + I48 rewrite + I49** | **Đang chờ Codex nghiệm thu** — Q052; 49/49 integration test PASS; 102/102 static test PASS; probe rollback sạch; docs cập nhật 3 vòng không mâu thuẫn | 2026-09-19 |
+| S1B vòng 3 — Migration 003 verify app owner + I48 rewrite + I49 | Hoàn tất, Codex nghiệm thu — Q052; 49/49 integration test PASS; commit `21cf3d2` push CI xanh | 2026-09-19 |
+| S1C vòng 1 — Auth UI, role routing, dashboard shell | Codex chưa duyệt — flagged 8 nhóm cần sửa (inactive detection, cross-role redirect, UI login, site-origin, reset flow, dedup homeForRole, sign-out error, 30 phút) | 2026-09-20 |
+| S1C vòng 2 — Sửa 8 nhóm theo nghiệm thu Codex | Codex chưa duyệt — flagged 4 nhóm cuối (traversal, dedup ROLE_HOME, buildSiteUrl origin, sign-out message) | 2026-09-20 |
+| **S1C vòng 3 — Sửa traversal + siết buildSiteUrl + dedup + copy** | **Đang chờ Codex nghiệm thu** — Q055; 287/287 static test PASS (+24 test v3); safeRedirectForRole normalize qua WHATWG URL + verify origin; buildSiteUrl verify `result.origin === getSiteOrigin()`; bundle scan sạch | 2026-09-21 |
 
 ## Kho lưu trữ
 
 - **Vị trí local:** `/Users/macbook/Documents/AI/chi-lan-huong-web`
-- **Git repo:** **Đã `git init` local** (branch `main`) — 2026-09-18 sau khi Codex duyệt S0. **Chưa commit, chưa remote, chưa push** (Codex Q021/Q022).
-- **Remote GitHub:** chưa tạo — chờ Q3/Q039 (tài khoản riêng cho dự án).
+- **Git repo:** branch `main`, HEAD `21cf3d21b3b12ce5db632b87235d597611629331` (S1B commit).
+- **Remote GitHub:** `git@github.com:vankhanh210690-coder/chi-lan-huong-web.git` (deploy key).
 - **Tên miền:** `levienlanhuong.com` — chưa xác nhận trạng thái sở hữu/DNS (câu hỏi Q1).
+
+## S1C — Route map (2026-09-20)
+
+**Public / auth (`app/(auth)` group):**
+
+| Route | Vai trò | Mục đích |
+|---|---|---|
+| `/` | Public | Landing → link `/login`. Nếu đã login → redirect dashboard đúng vai trò. |
+| `/login` | Public | Đăng nhập email/mật khẩu. |
+| `/forgot-password` | Public | Gửi email đặt lại mật khẩu (không lộ tài khoản có tồn tại hay không). |
+| `/reset-password` | Recovery session | Cập nhật mật khẩu sau khi mở email hợp lệ. |
+| `/auth/callback` | System | Handler cho code exchange Supabase (magic/recovery). |
+| `/api/auth/sign-out` | Any | POST đăng xuất. |
+
+**Học viên (`app/(dashboard)/student/*`, layout guard role='student'):**
+
+| Route | Mục đích |
+|---|---|
+| `/student` | Trang chủ — placeholder "Bài cần làm" + "Kết quả mới". |
+| `/student/assignments` | Danh sách bài. |
+| `/student/lessons` | Thư viện bài giảng. |
+| `/student/progress` | Tiến bộ. |
+| `/student/account` | Thông tin cá nhân + Đăng xuất. |
+
+**Giáo viên (`app/(dashboard)/teacher/*`, layout guard role='teacher'):**
+
+| Route | Mục đích |
+|---|---|
+| `/teacher` | Tổng quan. |
+| `/teacher/classes` | Quản lý lớp. |
+| `/teacher/assignments` | Giao bài. |
+| `/teacher/review` | Hàng chờ duyệt. |
+| `/teacher/question-bank` | Thư viện đề. |
+| `/teacher/lessons` | Quản lý bài giảng lớp. |
+| `/teacher/reports` | Báo cáo. |
+
+**Quản trị (`app/(dashboard)/admin/*`, layout guard role='admin'):**
+
+| Route | Mục đích |
+|---|---|
+| `/admin` | Tổng quan hệ thống. |
+| `/admin/accounts` | CRUD tài khoản. |
+| `/admin/classes` | Toàn bộ lớp. |
+| `/admin/ai-credits` | Quản lý lượt AI. |
+| `/admin/review-routing` | Điều phối duyệt. |
+| `/admin/rubrics` | Phiên bản rubric. |
+| `/admin/reports` | Báo cáo vận hành. |
+| `/admin/audit-logs` | Nhật ký. |
+| `/admin/settings` | Cài đặt hệ thống. |
+
+**Trạng thái (`app/(status)/*`, public):**
+
+| Route | Khi nào redirect vào |
+|---|---|
+| `/unauthorized` | Role không nằm trong allowlist của layout. |
+| `/account-inactive` | `is_active = false`. |
+| `/missing-profile` | User đã login nhưng thiếu profile row. |
+| `/invalid-role` | Cột `role` không thuộc enum `student/teacher/admin`. |
+| `/not-found` (`app/not-found.tsx`) | 404 mặc định Next. |
+
+## S1C — Authorization matrix
+
+| Trạng thái session | `/login` | `/student/*` | `/teacher/*` | `/admin/*` |
+|---|---|---|---|---|
+| Chưa đăng nhập | Hiện trang | Redirect `/login?next=<path>` | Redirect `/login?next=<path>` | Redirect `/login?next=<path>` |
+| Login OK role=student | Redirect `/student` (giữ `next` nếu hợp lệ) | Cho vào | Redirect `/unauthorized` | Redirect `/unauthorized` |
+| Login OK role=teacher | Redirect `/teacher` | Redirect `/unauthorized` | Cho vào | Redirect `/unauthorized` |
+| Login OK role=admin | Redirect `/admin` | Redirect `/unauthorized` | Redirect `/unauthorized` | Cho vào |
+| Login OK nhưng `is_active=false` | Redirect dashboard → guard bắn `/account-inactive` | Redirect `/account-inactive` | Redirect `/account-inactive` | Redirect `/account-inactive` |
+| Login OK nhưng thiếu profile | Redirect `/` → guard bắn `/missing-profile` | `/missing-profile` | `/missing-profile` | `/missing-profile` |
+| Login OK nhưng role không hợp lệ | Redirect `/invalid-role` | `/invalid-role` | `/invalid-role` | `/invalid-role` |
+
+**Ghi chú:** Middleware/proxy chỉ refresh session cookie (Supabase SSR). Quyết định role và điều hướng do server component layout thực hiện qua helper `requireRole()` trong `lib/auth/require-session.ts` — đọc profile mỗi request, không tin JWT claim.
+
+**Nguồn đọc profile (S1C vòng 2):** `getSessionContext()` verify user bằng `supabase.auth.getUser()` rồi dùng `createSupabaseAdminClient()` (service role, server-only) để `SELECT id, role, is_active, full_name FROM profiles WHERE id = <verified user id>` — bypass RLS. Đây là cách duy nhất phân biệt được `inactive` khỏi `missing-profile`, vì policy RLS bảng `profiles` yêu cầu `is_current_user_active()` = TRUE. UUID lấy đúng từ Auth server, KHÔNG nhận từ URL/form/cookie/tham số client. Lỗi DB → throw `SessionContextError` → error boundary xử lý; KHÔNG rơi vào `missing-profile`.
+
+**Redirect an toàn (S1C vòng 2):** Toàn bộ redirect sau login/callback dùng `safeRedirectForRole(next, role, home)`:
+- Chấp nhận `next` chỉ nếu bằng `<home>` hoặc bắt đầu bằng `<home>/`.
+- **Chặn prefix bug**: `/student-evil` KHÔNG được nhận cho role `student`.
+- **Chặn cross-role**: học viên với `?next=/admin` bị fallback về `/student` **trước khi** trang admin từ chối.
+- Chặn tuyệt đối scheme, protocol-relative, backslash, control char, độ dài > 512.
+
+**Origin cho callback + recovery email (S1C vòng 2):** Không tin origin từ `request.url`. Dùng `getSiteOrigin()`/`buildSiteUrl()` (`lib/auth/site-origin.ts`) đọc `NEXT_PUBLIC_SITE_URL` — chỉ chấp nhận `http:`/`https:`. Production: thiếu biến → throw `SiteOriginConfigError` (fail-closed). Development/test: fallback `http://localhost:3000`.
+
+## S1C — Auth flow (vòng 2)
+
+**UI login (vòng 2):** trường là **Email** (không phải "Email hoặc tên đăng nhập"). Server action validate định dạng email cơ bản (`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`) trước khi gọi Supabase.
+
+**Reset-password flow (vòng 2):** trang `/reset-password` mô tả đúng là "đặt / đổi mật khẩu cho phiên đã xác thực" — không tuyên bố phân biệt "recovery-only" server-side. Callback route chỉ chuyển sang `/reset-password` khi `exchangeCodeForSession(code)` thành công (có code hợp lệ). `flow=recovery` **không** kèm code hợp lệ → `/login?error=callback`.
+
+**Sign-out (vòng 2):** POST `/api/auth/sign-out` trả `502 { ok: false }` khi Supabase báo lỗi hoặc exception. Client chỉ `router.replace("/login")` khi nhận `200 { ok: true }`; nếu lỗi hiển thị thông báo trong `role="alert" aria-live="polite"` (screen reader đọc được) — không lộ chi tiết kỹ thuật.
+
+**Copy thời hạn (vòng 2):** không ghi cứng "30 phút". Copy trung tính: "chỉ có hiệu lực trong một khoảng thời gian nhất định".
+
+1. User mở `/login`, nhập email + mật khẩu → server action `signInAction`:
+   - `supabase.auth.signInWithPassword`.
+   - Fetch role qua `getSessionContext`.
+   - Redirect: `safeRedirect(next, homeForRole(role))`.
+2. `/forgot-password` → `resetPasswordForEmail(email, redirectTo=SITE_URL/auth/callback?flow=recovery)`. UI luôn hiện thông báo "Nếu email hợp lệ, đã gửi liên kết" — không phân biệt tài khoản có tồn tại hay không.
+3. Người dùng nhận email, mở link → `/auth/callback?code=…&flow=recovery` → `exchangeCodeForSession` → redirect `/reset-password`.
+4. `/reset-password` → server action `updatePassword` → nếu OK, redirect dashboard đúng vai trò.
+5. Đăng xuất → POST `/api/auth/sign-out` → `supabase.auth.signOut()` → client `router.replace("/login")`.
+
+**Reset-password redirect URL cần cấu hình:**
+- Supabase Dashboard → Auth → URL Configuration → Site URL và Additional Redirect URLs: cần add `<SITE_URL>/auth/callback`.
+- **S1C chỉ triển khai code + docs.** Không tự sửa Dashboard theo Codex chỉ đạo.
+
+## Đang chờ Chị Hương xác nhận (từ đặc tả 2026-09-20)
+
+- Màu thương hiệu cá nhân (tạm dùng navy `#234E70` + teal `#2A7F7F`).
+- Ảnh chân dung dùng ở `/login` + trang giới thiệu (S1C chưa nhét).
+- Logo và tên hiển thị (S1C dùng tạm `Lê Viên Lan Hương` dạng chữ).
+- Xưng hô `Cô – Em` (S1C áp dụng cho học viên).
+- Thời hạn cảnh báo bài chờ duyệt (S1C chưa cần).
+- Mẫu báo cáo PDF (nằm ngoài S1C).
 
 ## Tài liệu đã tạo trong Bước 2
 

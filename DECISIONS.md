@@ -320,6 +320,50 @@ Tiêu chí chọn: chi phí, độ trễ, khả năng scale, khả năng debug.
 - Không dùng `act` chỉ để giả lập GitHub Actions nếu máy chưa có.
 **Hệ quả:** `docs/ARCHITECTURE.md` §3; `docs/SECURITY.md` §4.2; `docs/IMPLEMENTATION_PLAN.md` S0.
 
+## Q055 — S1C vòng 3: sửa 4 nhóm nghiệm thu cuối (2026-09-21)
+
+**Người quyết:** Codex, sau khi review vòng 2.
+**Bối cảnh:** Vòng 2 flagged 4 nhóm cuối cần siết chặt:
+1. `safeRedirectForRole` kiểm prefix trên chuỗi chưa chuẩn hoá → traversal `/student/../admin`, `/student/%2e%2e/admin` có thể vượt qua.
+2. `ROLE_HOME` vẫn còn bản sao trong `safe-redirect.ts`.
+3. `buildSiteUrl` chỉ kiểm `path.startsWith("/")`, cho phép `//evil.example` (khi nối với `new URL(path, origin)` sẽ đổi origin).
+4. Copy đăng xuất lỗi có câu "đóng trình duyệt để kết thúc phiên" — không chính xác vì cookie phiên có thể sống sau khi đóng trình duyệt.
+**Quyết định:**
+1. **safeRedirectForRole viết lại**: parse input bằng `new URL(raw, DUMMY_ORIGIN)` (dummy = `https://internal.local`), verify `normalized.origin === DUMMY_ORIGIN`, kiểm role trên `normalized.pathname` (đã được WHATWG URL normalize `..`, `.`). Reject bất kỳ percent-encoding nào trong phần path (không trong query) — route S1C không cần encoding. Trả về `pathname + search + hash` chuẩn hoá, không dùng chuỗi input trực tiếp.
+2. **Xoá `ROLE_HOME`** khỏi `safe-redirect.ts`; import `homeForRole` từ `lib/auth/redirect-role.ts` (nguồn duy nhất). Không có vòng import (`redirect-role.ts` không import `safe-redirect.ts`).
+3. **buildSiteUrl siết**: reject `//`, backslash, control char, path không bắt đầu `/`, scheme sau `/`, path rỗng. Sau khi build, verify `result.origin === getSiteOrigin(env)` — throw `SiteOriginConfigError` nếu input làm đổi origin.
+4. **Sign-out copy**: đổi thành `"Chưa thể đăng xuất. Vui lòng kiểm tra kết nối và thử lại."` (bỏ câu đóng trình duyệt).
+**Hệ quả:** +24 test (287 total). Bổ sung test traversal đủ 8 case Codex liệt kê (`/student/../admin`, `/student/%2e%2e/admin`, `/student/%2E%2E/admin`, `/student/%2e/admin`, `/student/%5c../admin`, `/student-evil`, `//evil.example`, `https://evil.example`) + test buildSiteUrl origin match. Không sửa migration, không cài dependency, không đụng Supabase.
+
+## Q054 — S1C vòng 2: sửa 8 nhóm theo nghiệm thu (2026-09-20)
+
+**Người quyết:** Codex, sau khi review vòng 1.
+**Bối cảnh:** S1C vòng 1 flagged 8 nhóm cần sửa: (1) inactive không phát hiện được do RLS chặn, (2) redirect sai vai trò, (3) label sai "Email hoặc tên đăng nhập" trong khi code chỉ nhận email, (4) origin lấy từ `request.url`, (5) reset-password luồng chưa chính xác, (6) `homeForRole` bị nhân bản, (7) sign-out không xử lý lỗi, (8) copy "30 phút" ghi cứng.
+**Quyết định:**
+1. **session-context**: đọc profile qua Admin client (`createSupabaseAdminClient`) sau khi verify user bằng `getUser()`. UUID lấy đúng từ Auth server. Phân biệt 5 trạng thái: `anonymous`/`missing-profile`/`inactive`/`invalid-role`/`active`. DB error → throw `SessionContextError`; KHÔNG rơi thành `missing-profile`.
+2. **safeRedirectForRole**: helper mới trong `lib/auth/safe-redirect.ts` — chỉ cho `next` bằng home role hoặc bắt đầu bằng `<home>/`. Fix prefix bug (`/student-evil` KHÔNG match student). Áp dụng đồng nhất tại `/login`, `signInAction`, `/auth/callback`.
+3. **UI login**: label "Email", validate format regex trước khi gọi Supabase; message lỗi tiếng Việt, không lộ tài khoản có tồn tại hay không.
+4. **site-origin helper**: `lib/auth/site-origin.ts` — server-only, đọc `NEXT_PUBLIC_SITE_URL`, chỉ `http:`/`https:`, production fail-closed nếu thiếu, dev fallback `localhost:3000`. `buildSiteUrl(path)` dùng `new URL(path, origin)`. Callback + forgot-password action gọi helper này.
+5. **Reset-password flow**: `/auth/callback` chỉ chuyển `/reset-password` khi `exchangeCodeForSession(code)` thành công. Thiếu code → `/login?error=callback`. Trang `/reset-password` mô tả đúng "đặt/đổi mật khẩu cho phiên đã xác thực" (không tuyên bố recovery-only).
+6. **Dedup homeForRole**: giữ 1 nguồn duy nhất tại `lib/auth/redirect-role.ts`; `components/shell/nav-config.ts` re-export.
+7. **Sign-out**: route handler try/catch, trả `502 { ok: false }` khi lỗi. Client `SignOutButton` chỉ redirect khi `res.ok`; lỗi hiển thị trong `role="alert" aria-live="polite"` cho screen reader.
+8. **Copy trung tính**: bỏ "30 phút" cứng; dùng "Liên kết chỉ có hiệu lực trong một khoảng thời gian nhất định".
+**Hệ quả:** +5 file test mới (`s1c-session-context`, `s1c-site-origin`, `s1c-callback`, `s1c-sign-out`, `s1c-admin-client-server-only`), +42 test (263 total). Không tạo migration, không cài dependency mới. Docs `PROJECT_STATUS.md`, `docs/SECURITY.md` cập nhật.
+
+## Q053 — S1C khung Auth UI, role routing, dashboard shell (Codex S1C vòng 1) (2026-09-20)
+
+**Người quyết:** Codex, dựa trên đặc tả bàn giao 2026-09-20 (`Dac_ta_ban_giao_san_pham_levienlanhuong_com.docx`).
+**Bối cảnh:** S1B đã hoàn thành và commit `21cf3d2` push CI xanh. Cần xây khung giao diện thật với đăng nhập Supabase và điều hướng theo vai trò để mở đường cho các sprint nghiệp vụ tiếp theo.
+**Quyết định:**
+- Route mới theo Codex prompt S1C: `/login`, `/forgot-password`, `/reset-password`, 3 nhánh dashboard `/student/*`, `/teacher/*`, `/admin/*` (21 route shell), 4 status page (`/unauthorized`, `/account-inactive`, `/missing-profile`, `/invalid-role`), `not-found` và `error` boundary. ARCHITECTURE.md tài liệu cũ dùng URL Việt (`/dang-nhap`, `/quan-tri`); Codex chốt English URL trong S1C — cập nhật ARCHITECTURE.md phản ánh URL mới.
+- Middleware/proxy chỉ refresh session (không kiểm role); role guard đặt trong `app/(dashboard)/<role>/layout.tsx` gọi helper `requireRole([...], pathname)` server-side.
+- Helper mới: `lib/auth/session-context.ts` (đọc user + profile), `lib/auth/require-session.ts` (redirect theo trạng thái), `lib/auth/safe-redirect.ts` (chống open redirect `next` param), `lib/auth/redirect-role.ts` (map role → home).
+- Design foundation: CSS variable palette theo đặc tả (`#234E70`, `#2A7F7F`, …), font stack an toàn (không `next/font/google`), 11 UI component + 5 shell component tái sử dụng.
+- Tests: 8 file test mới cho S1C — safe-redirect (10), role-routing (13), nav-config (18), no-signup (4), shell-routes (34), server-boundary (2), a11y-labels (7), no-service-role-in-client (2), login-validation (3), guard-behavior (8). Tổng 221/221 static test PASS.
+- KHÔNG tạo migration, KHÔNG cài dependency mới, KHÔNG đụng Supabase Dashboard, KHÔNG tạo tài khoản thật.
+- Reset-password redirect URL trong Supabase Dashboard chưa cấu hình — ghi rõ trong `PROJECT_STATUS.md` để chị Hương/admin cấu hình sau.
+**Hệ quả:** ~35 file mới (auth + dashboard + status + components + tests) + cập nhật `app/layout.tsx`, `app/globals.css`, `app/page.tsx`; docs `PROJECT_STATUS.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/IMPLEMENTATION_PLAN.md`.
+
 ## Q052 — Migration 003 xác minh app owner + khoá default privileges (Codex S1B vòng 3) (2026-09-19)
 
 **Người quyết:** Codex S1B vòng 3.

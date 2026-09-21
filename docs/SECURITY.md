@@ -14,12 +14,29 @@
 ## 2. Xác thực (Authentication)
 
 - **Supabase Auth.**
-- Email + mật khẩu (bắt buộc), Google SSO (tuỳ chọn Q5).
-- Mật khẩu: chính sách tối thiểu 10 ký tự, có chữ + số. Supabase quản lý hash.
-- **MFA (TOTP) bắt buộc cho role `admin`.** Chặn login admin nếu chưa `mfa_enrolled = true`.
+- Email + mật khẩu (bắt buộc). Google SSO **không** dùng trong MVP (Codex Q037).
+- Mật khẩu: chính sách tối thiểu 10 ký tự. Supabase quản lý hash.
+- **MFA (TOTP) bắt buộc cho role `admin`** — chưa triển khai UI trong S1C; sẽ bổ sung ở sprint quản trị tài khoản.
 - Refresh token: mặc định Supabase; rotate khi đổi mật khẩu.
-- Không self-signup. Endpoint `/auth/v1/signup` phải bị disable ở Supabase project config.
+- **Không self-signup.** Endpoint `/auth/v1/signup` phải bị disable ở Supabase project config.
 - Reset mật khẩu: qua email mã 1 lần, hết hạn 30 phút.
+
+### 2.1 UI Auth (Codex S1C vòng 1 + vòng 2, 2026-09-20)
+
+- Trang `/login` (server component wrap client form): trường **Email** (không tên đăng nhập), validate format email trước khi gọi Supabase. Server action `signInAction` gọi `supabase.auth.signInWithPassword`, sau đó fetch role qua `getSessionContext` và redirect qua `safeRedirectForRole(next, role, homeForRole(role))`.
+- **Session profile lookup (vòng 2):** `getSessionContext()` verify user bằng `supabase.auth.getUser()` (Auth server), rồi dùng Admin client (`createSupabaseAdminClient`, server-only) để `SELECT id, role, is_active, full_name FROM profiles WHERE id = <verified user id>`. Bypass RLS để phân biệt được `inactive` (RLS bảng profiles yêu cầu `is_current_user_active()` = TRUE). UUID lấy đúng từ Auth server — KHÔNG nhận từ URL/form/cookie/tham số client. DB error → throw `SessionContextError`; KHÔNG rơi thành `missing-profile`.
+- Query `?next=` được validate qua `safeRedirect()` + `safeRedirectForRole()`:
+  - `safeRedirect`: chặn `//`, backslash, scheme (`http:`, `javascript:`, `data:`, `mailto:`, …), control char, độ dài > 512.
+  - `safeRedirectForRole` (vòng 3 chuẩn hoá): parse qua `new URL(raw, DUMMY_ORIGIN)` với dummy internal origin; verify `normalized.origin === DUMMY_ORIGIN`; kiểm role trên `normalized.pathname` — WHATWG URL đã tự chuẩn hoá `..`/`.`, nên `/student/../admin` bị nhận diện thành `/admin` và fail check role. Reject mọi percent-encoding trong path (nhưng cho phép trong query).
+  - **Chặn traversal**: `/student/../admin`, `/student/%2e%2e/admin`, `/student/%2E%2E/admin`, `/student/%2e/admin`, `/student/%5c../admin`, `/student%2f..%2fadmin` → fallback.
+  - **Chặn prefix bug**: `/student-evil` không được nhận cho role `student` (kiểm `home === pathname` hoặc `pathname.startsWith(home + "/")`).
+  - **Chặn cross-role**: student không thể vào `/admin`/`/teacher` trong bất kỳ trường hợp nào; áp dụng tương tự teacher và admin.
+- **Origin cho callback + recovery email (vòng 3 siết):** `getSiteOrigin()`/`buildSiteUrl()` trong `lib/auth/site-origin.ts` đọc `NEXT_PUBLIC_SITE_URL`, chỉ `http:`/`https:`. `buildSiteUrl(path)` reject `//`, backslash, control char, URL tuyệt đối, path không bắt đầu `/`, scheme sau `/`; sau khi tạo URL, verify `result.origin === getSiteOrigin(env)` — throw nếu input làm đổi origin. Production: thiếu biến → throw `SiteOriginConfigError` (fail-closed). Dev/test: fallback `http://localhost:3000`.
+- Trang `/forgot-password`: server action gọi `resetPasswordForEmail(email, redirectTo=<site-origin>/auth/callback?flow=recovery)`. UI luôn hiển thị thông báo trung tính "Nếu email hợp lệ, đã gửi liên kết" — không phân biệt tài khoản có tồn tại hay không (chống user enumeration). Copy "chỉ có hiệu lực trong một khoảng thời gian nhất định" — không ghi cứng số phút.
+- Trang `/reset-password`: server action `updatePassword` gọi `supabase.auth.updateUser({ password })`. Trang mô tả đúng đây là chức năng đặt/đổi mật khẩu cho phiên đã xác thực; server KHÔNG tuyên bố phân biệt "recovery-only" nếu Supabase không cung cấp bằng chứng đáng tin cậy.
+- `/auth/callback`: chỉ chuyển sang `/reset-password` khi có `code` và `exchangeCodeForSession(code)` thành công. Thiếu code hoặc exchange lỗi → `/login?error=callback`. Không tin origin từ `request.url`; dùng `buildSiteUrl()`.
+- Sign-out: POST `/api/auth/sign-out` — try/catch server; trả `502 { ok: false }` khi lỗi (không lộ chi tiết). Client `SignOutButton` chỉ `router.replace("/login")` khi `res.ok`; lỗi hiển thị trong `role="alert" aria-live="polite"` cho screen reader.
+- **Không log** token, cookie, mật khẩu, email, code recovery trong toàn bộ auth flow.
 
 ## 3. Phân quyền (Authorization)
 
@@ -30,6 +47,20 @@
 | `student` | Chỉ dữ liệu của chính mình |
 | `teacher` | Dữ liệu trong lớp mình chủ nhiệm |
 | `admin` | Toàn bộ + có audit log |
+
+### 3.1e Role routing UI (Codex S1C vòng 1)
+
+- Middleware/proxy (`proxy.ts` + `lib/supabase/proxy.ts`) **chỉ refresh session cookie** thông qua `supabase.auth.getUser()`; không kiểm role, không redirect.
+- Role guard đặt trong `app/(dashboard)/<role>/layout.tsx` — mỗi layout gọi `requireRole(['<role>'], pathname)` (server component). Helper `requireRole` trong `lib/auth/require-session.ts`:
+  - `signed-out` → redirect `/login?next=<pathname mã hoá>`.
+  - `missing-profile` → `/missing-profile`.
+  - `inactive` → `/account-inactive`.
+  - `invalid-role` → `/invalid-role`.
+  - `role` không thuộc allowlist → `/unauthorized`.
+  - `ok` + role hợp lệ → trả `OkSession` cho layout dùng.
+- **Không tin JWT claim.** Role và `is_active` được đọc lại từ bảng `profiles` mỗi request (`getSessionContext` trong `lib/auth/session-context.ts` — có `"server-only"` guard).
+- **`safeRedirect`** validate `?next=` để chặn open redirect. Không chấp nhận `//`, backslash, scheme (`http:`, `javascript:`, `data:`, `mailto:`, …), control char, độ dài > 512.
+- Ma trận quyền test bằng `s1c-role-routing.test.ts` + `s1c-guard-behavior.test.ts` (mock `getSessionContext` + `next/navigation.redirect`).
 
 ### 3.1d Khoá EXECUTE function (Codex S1B vòng 2 + vòng 3 — migration 002 + 003)
 

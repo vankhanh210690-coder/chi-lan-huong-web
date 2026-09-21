@@ -69,32 +69,49 @@
 | Kiểm soát cost | Bảng `ai_usage_logs` + `cost_limits` + middleware chặn trước khi gọi AI (Codex A2 — bắt buộc có trong S4) | |
 | CI/CD | **GitHub Actions**: lint + typecheck + test + build + secret-scan. Vercel Preview mỗi PR khi đã có Vercel project. | |
 
-## 4. Cấu trúc URL
+## 4. Cấu trúc URL (Codex S1C vòng 1, 2026-09-20 — thay thế route Việt hoá của vòng 3)
+
+**Route S1C hiện tại** dựa trên Codex prompt S1C (căn cứ chính). ARCHITECTURE.md vòng 3 dùng URL Việt (`/dang-nhap`, `/hoc`, `/writing`, `/quan-tri`) — đã được vòng S1C thay thế bằng URL English để đồng nhất với brief mới. Bảng dưới là trạng thái sau khi merge S1C.
+
+### 4.1 S1C — Auth + shell (đã có)
 
 | URL | Đối tượng | Ghi chú |
 |---|---|---|
-| `/` | Public | Trang giới thiệu — host **trên Vercel** cùng phần còn lại (Q013) |
-| `/dang-nhap` | Public | Login |
-| `/consent` | Đã login, chưa consent | Chặn mọi route khác cho tới khi consent xong |
-| `/hoc` | student, teacher, admin | Thư viện bài giảng, phân quyền theo lớp/user |
-| `/hoc/[slug]` | | Detail bài giảng — MVP redirect ra GitHub Pages với cảnh báo |
-| `/writing` | student | Danh sách bài chờ nộp, đã nộp |
-| `/writing/lam-bai/[assignmentId]` | student | Form nộp bài |
-| `/writing/ket-qua/[submissionId]` | student, teacher, admin | Xem kết quả (bản đang active) |
-| `/writing/lich-su` | student | Lịch sử bài đã làm |
-| `/quan-tri` | teacher, admin | Layout quản trị |
-| `/quan-tri/lop` | | Quản lý lớp |
-| `/quan-tri/bai-giang` | | Quản lý bài giảng |
-| `/quan-tri/de-bai` | | Ngân hàng đề |
-| `/quan-tri/giao-bai` | | Giao bài |
-| `/quan-tri/cham` | | Danh sách bài chờ duyệt + editor sửa kết quả |
-| `/quan-tri/hoc-vien` | admin, teacher (giới hạn) | Danh sách + tiến bộ |
-| `/quan-tri/lien-ket-loi` | teacher, admin | Cấu hình loại lỗi ↔ bài giảng |
-| `/quan-tri/tai-khoan` | admin | CRUD tài khoản |
-| `/quan-tri/prompt` | admin | Quản lý phiên bản prompt + criteria_sets |
-| `/quan-tri/chi-phi` | admin | Log AI + cost |
-| `/quan-tri/audit` | admin | Audit log |
-| `/tai-khoan/yeu-cau-xoa` | Mọi user đã login | NĐ 13/2023 |
+| `/` | Public | Landing → link `/login`. Đã login → redirect dashboard đúng vai trò. |
+| `/login` | Public | Đăng nhập email/mật khẩu (không signup). |
+| `/forgot-password` | Public | Gửi email đặt lại mật khẩu; không lộ tài khoản. |
+| `/reset-password` | Recovery session | Cập nhật mật khẩu sau khi mở email hợp lệ. |
+| `/auth/callback` | System | Supabase code exchange (magic/recovery). |
+| `/api/auth/sign-out` | Any | POST đăng xuất. |
+| `/student` | student | Trang chủ học viên. |
+| `/student/assignments` | student | Danh sách bài. |
+| `/student/lessons` | student | Bài giảng. |
+| `/student/progress` | student | Tiến bộ. |
+| `/student/account` | student | Tài khoản. |
+| `/teacher` | teacher | Tổng quan. |
+| `/teacher/classes` | teacher | Lớp. |
+| `/teacher/assignments` | teacher | Bài tập. |
+| `/teacher/review` | teacher | Chờ duyệt. |
+| `/teacher/question-bank` | teacher | Thư viện đề. |
+| `/teacher/lessons` | teacher | Bài giảng lớp. |
+| `/teacher/reports` | teacher | Báo cáo. |
+| `/admin` | admin | Tổng quan hệ thống. |
+| `/admin/accounts` | admin | Tài khoản. |
+| `/admin/classes` | admin | Lớp. |
+| `/admin/ai-credits` | admin | Lượt AI. |
+| `/admin/review-routing` | admin | Điều phối duyệt. |
+| `/admin/rubrics` | admin | Rubric. |
+| `/admin/reports` | admin | Báo cáo vận hành. |
+| `/admin/audit-logs` | admin | Nhật ký. |
+| `/admin/settings` | admin | Cài đặt. |
+| `/unauthorized` | Public | Trang trạng thái an toàn. |
+| `/account-inactive` | Login OK | Tài khoản bị khoá. |
+| `/missing-profile` | Login OK | Thiếu profile row. |
+| `/invalid-role` | Login OK | Role không hợp lệ. |
+
+### 4.2 Sprint sau — route dự kiến (chưa xây)
+
+Các route nghiệp vụ chuyên sâu (viết bài, gửi ảnh, duyệt AI, xem kết quả) sẽ nằm dưới nhánh vai trò tương ứng, ví dụ `/student/assignments/[id]/write`, `/teacher/review/[id]`, `/tai-khoan/yeu-cau-xoa` (NĐ 13/2023) — chốt khi vào các sprint đó, không tuyên bố sớm.
 
 ## 5. Hợp đồng dữ liệu — JSON schema kết quả chấm
 
