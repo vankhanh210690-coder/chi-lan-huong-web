@@ -320,6 +320,91 @@ Tiêu chí chọn: chi phí, độ trễ, khả năng scale, khả năng debug.
 - Không dùng `act` chỉ để giả lập GitHub Actions nếu máy chưa có.
 **Hệ quả:** `docs/ARCHITECTURE.md` §3; `docs/SECURITY.md` §4.2; `docs/IMPLEMENTATION_PLAN.md` S0.
 
+## Q059 — S2A vòng 4: fail-closed + đính chính mô tả C1/C40 + baseline migration (2026-09-21)
+
+**Người quyết:** Codex, sau khi review S2A vòng 3.
+**Bối cảnh:** Vòng 3 flagged 3 điểm cần sửa:
+1. Test harness dùng `passed BOOLEAN` — nếu có FAIL, SELECT vẫn trả row, runner vẫn báo thành công. Không fail-closed.
+2. C16 gọi `pg_temp.rec('C16', TRUE, 'DEFERRED_...')` → công cụ tổng hợp có thể tính là PASS.
+3. C1 và C40 mô tả quá mức: "Admin A tạo lớp thành công", "Admin B UPDATE" — thực tế dùng trusted database writer (postgres), không qua phiên đăng nhập admin.
+**Quyết định:**
+1. **Fail-closed harness**: `_test_results` đổi sang cột `status TEXT CHECK IN ('PASS','FAIL','DEFERRED')`. Helper mới `pg_temp.pass/fail/defer`. Sau khi chạy hết case, khối cuối `RAISE EXCEPTION` nếu `count(*) WHERE status='FAIL' > 0` — kèm danh sách FAIL. ROLLBACK cuối vẫn chạy → fixture không leak. Đã demo fail-closed bằng test tạm inject qua Python (không lưu vào source): runner báo `successful=False`, error `'S2A integration FAILED (1 FAIL / 48 PASS / 1 DEFERRED)'`.
+2. **C16 → DEFERRED**: dùng `pg_temp.defer('C16', ...)`. Runner hiển thị `PASS=48 / FAIL=0 / DEFERRED=1` tách bạch. Thiết kế 3-way áp dụng cho mọi test deferred trong tương lai, không hard-code C16.
+3. **Đính chính C1/C40**:
+   - C1: "Trigger + constraint chấp nhận lớp có `created_by` là admin đang hoạt động, khi thao tác đi qua trusted database writer" — không kiểm phiên đăng nhập admin (thuộc S2B).
+   - C40: "Trusted database writer vẫn UPDATE được lớp sau khi người tạo lớp bị khoá; trigger UPDATE không phụ thuộc trạng thái hiện tại của người tạo cũ" — không kiểm phiên đăng nhập Admin B.
+   Cập nhật ba file: `tests/s2a-integration.sql`, `tests/S2A_INTEGRATION_PLAN.md`, `docs/S2A_INTEGRATION_RESULTS.md`.
+4. **Migration history baseline**: ghi vào `docs/DATABASE.md` §5 và `docs/S2A_INTEGRATION_RESULTS.md`: Supabase dev hiện chưa dùng `supabase_migrations.schema_migrations`; trước production/pilot phải baseline có kiểm soát. **Không tự tạo bảng migration history** trong S2A. Không apply lại migration 004.
+5. **Không đụng migration 004**: SHA `927825b4…` giữ nguyên. Không apply lại.
+**Hệ quả:**
+- Số test/case runtime không đổi (49 case).
+- Test/quality gate local: 350/350 PASS (không giảm).
+- `tests/s2a-integration.sql` rewrite với harness fail-closed 3-way.
+- `docs/S2A_INTEGRATION_RESULTS.md` bổ sung mục fail-closed + demo có kiểm soát + baseline migration.
+- `docs/DATABASE.md` §5 thêm ghi chú baseline.
+
+## Q058 — S2A vòng 3: apply migration 004 lên dev + 48/49 integration PASS (2026-09-21)
+
+**Người quyết:** Codex, sau khi nghiệm thu file migration ở vòng 2.
+**Bối cảnh:** Migration 004 đã Codex duyệt về nội dung (SHA `927825b4…`). Cho phép apply lên Supabase dev `chi-lan-huong-web-dev` (ref `uumqymwawytbfmiryqeo`) và chạy integration test toàn phần.
+**Quyết định:**
+1. Apply nguyên vẹn file migration 004 lên dev. Verify bằng catalog:
+   - 2 bảng (`classes`, `class_memberships`) tồn tại, RLS ENABLE + FORCE.
+   - 5 function (`tg_class_memberships_validate`, `tg_validate_admin_creator`, `is_class_teacher`, `is_class_student`, `is_class_member`) với `prosecdef=true` + `search_path=public, pg_catalog`.
+   - 5 trigger đầy đủ (2 trên classes, 3 trên class_memberships).
+   - 8 index (unique CI trên `LOWER(code)`, partial unique cho membership active, các btree index).
+   - 6 policy SELECT (3/table).
+   - Grant: `authenticated SELECT=true`, INSERT/UPDATE/DELETE=false; anon toàn bộ FALSE; owner tất cả `postgres`.
+2. Chạy `tests/s2a-integration.sql` — 48/49 PASS, 0 FAIL, 1 DEFERRED (C16 audit RPC). Rollback tuyệt đối sạch: 0 fixture còn lại trên `classes`, `class_memberships`, `auth.users`, `profiles`.
+3. Default ACL app owner không bị làm yếu — migration 003 vẫn hiệu lực (C49).
+4. **C16 chưa PASS** — cấm mở giao diện quản lý lớp cho tới khi RPC admin S2B có `log_audit()` trong cùng transaction.
+**Hệ quả:**
+- `docs/S2A_INTEGRATION_RESULTS.md` — kết quả 49 case, catalog verification, rollback verification.
+- `tests/s2a-integration.sql` — 49 DO block trong 1 transaction BEGIN/ROLLBACK.
+- PROJECT_STATUS.md cập nhật.
+- Migration 001-004 SHA nguyên vẹn.
+- Không commit, không push, không deploy, chưa chuyển S2B.
+
+## Q057 — S2A vòng 2: chuẩn hoá + lifecycle + admin creator + audit qua RPC (2026-09-21)
+
+**Người quyết:** Codex, sau khi review S2A vòng 1.
+**Bối cảnh:** Vòng 1 flagged 4 nhóm cần sửa:
+1. Chuẩn hoá code/name — vòng 1 chỉ CHECK `btrim(code)` length, cho phép lưu code có khoảng trắng đầu/cuối, có thể lách unique.
+2. Lifecycle membership — vòng 1 chỉ CHECK `ended_at >= joined_at` và `inactive → ended_at NOT NULL`, chưa chặn `active + ended_at NOT NULL`.
+3. `created_by` — vòng 1 chỉ FK profile tồn tại, chưa buộc admin+active và chưa immutable.
+4. Docs audit — vòng 1 viết "ghi qua service_role hoặc RPC", chưa dứt khoát rằng đường ghi chính là RPC admin.
+**Quyết định:**
+1. **Chuẩn hoá code/name**: CHECK `code = btrim(code) AND char_length(code) BETWEEN 1 AND 32`. Tương tự `name = btrim(name) AND char_length(name) BETWEEN 1 AND 150`. Không tự ép uppercase (chưa có quyết định nghiệp vụ). Cho phép khoảng trắng ở giữa. Unique `LOWER(code)` áp dụng trên giá trị chuẩn hoá — không lách được.
+2. **Lifecycle membership**: thêm CHECK constraint `class_memberships_status_lifecycle` 2 chiều: `(status='active' AND ended_at IS NULL) OR (status='inactive' AND ended_at IS NOT NULL)`. Giữ `ended_at >= joined_at`. Kích hoạt lại phải đồng thời set `status='active'` + `ended_at=NULL`; partial unique index chặn xung đột. Trigger `tg_class_memberships_validate` bỏ phần lifecycle (đã CHECK bao phủ), chỉ giữ kiểm cross-table role/is_active — 1 nguồn logic.
+3. **`tg_validate_admin_creator`** — trigger dùng chung classes + class_memberships. INSERT: `created_by` phải trỏ tới profile role='admin' + is_active=TRUE. UPDATE: `created_by` là immutable. SECURITY DEFINER + SET search_path + REVOKE PUBLIC + không grant anon/authenticated (chỉ trigger gọi). Không kiểm active của admin cũ ở UPDATE để admin khác qua RPC vẫn cập nhật được các trường khác nếu admin ban đầu bị khoá.
+4. **Docs audit**: `docs/SECURITY.md` thêm §3.1g nói rõ đường ghi chính thức là RPC admin (server session admin → RPC → `log_audit()` cùng transaction). Service role chỉ cho tác vụ hệ thống có kiểm soát, không dùng làm đường ghi thường xuyên của giao diện. Không tạo trigger audit tạm thời ở S2A. Test C16 (audit) là điều kiện bắt buộc trước khi mở UI quản lý lớp — sẽ chạy khi S2B có RPC.
+**Hệ quả:**
+- Migration 004 SHA mới: `927825b45058aecda6f622ee404dcc534a4f3f53f13a05b8a80766955580d6ad` (thay cho `335eb8bb…`). 3 SHA cũ nguyên vẹn.
+- Static test bổ sung cho chuẩn hoá code/name, lifecycle, admin creator, function owner/privilege.
+- `tests/S2A_INTEGRATION_PLAN.md` bổ sung case mới; C16 đánh dấu rõ chưa PASS.
+- Không apply migration lên Supabase, không tạo tài khoản thật, không cài dependency.
+
+## Q056 — S2A: nền tảng dữ liệu lớp học (2026-09-21)
+
+**Người quyết:** Codex, brief S2A ngày 2026-09-21.
+**Bối cảnh:** S1 hoàn tất — cần lớp dữ liệu an toàn cho quản lý lớp học, gán giáo viên, thêm học viên. Codex chốt phạm vi S2A = database + RLS + test, chưa có RPC/UI (dành cho S2B).
+**Quyết định:**
+1. **Migration 004** `supabase/migrations/20260921090000_create_classes_and_memberships.sql` — SHA `335eb8bbc36fe70a786aaa20a8e046eac6cc89b0656e4189039056217c0023f9`.
+2. **Bảng `classes`**: `code` unique case-insensitive (unique index trên `LOWER(code)`), `status ∈ {active, archived}` — không hard delete. FK `created_by` → profiles RESTRICT (bảo toàn lịch sử).
+3. **Bảng `class_memberships`**: quan hệ thống nhất user ↔ lớp. `membership_role ∈ {teacher, student}` phải khớp `profile.role` (kiểm bằng trigger vì CHECK không cross-table). `status ∈ {active, inactive}`. Partial unique index `(class_id, user_id) WHERE status='active'` — mỗi người 1 membership active/lớp; cho phép giữ N inactive lịch sử. Học viên có thể ở nhiều lớp; giáo viên có thể phụ trách nhiều lớp và ngược lại.
+4. **Trigger validate** `tg_class_memberships_validate()` — SECURITY DEFINER + SET search_path; chặn: gán admin vào membership, gán profile bị khoá vào membership active, đặt inactive mà thiếu `ended_at`. REVOKE PUBLIC. Không dynamic SQL.
+5. **Helper chống recursion RLS**: `is_class_teacher(uuid)`, `is_class_student(uuid)`, `is_class_member(uuid)` — SECURITY DEFINER + STABLE + SET search_path. Trả BOOLEAN, không lộ dữ liệu. Bypass RLS trên `class_memberships` khi được policy `classes_select_*` gọi. REVOKE PUBLIC + GRANT authenticated (không anon).
+6. **RLS ENABLE + FORCE** cả 2 bảng. `REVOKE ALL FROM PUBLIC, anon, authenticated` + `GRANT SELECT TO authenticated`. **Không cấp policy INSERT/UPDATE/DELETE cho authenticated** — ghi chỉ qua service_role hoặc RPC admin ở S2B.
+7. **Audit**: tái sử dụng `log_audit()` migration 001. S2A chưa có RPC ghi nên chưa có gọi audit; sẽ bổ sung trong S2B với meta tối thiểu (không token/password/service key/toàn bộ profile).
+8. **Không sửa** migration 001/002/003; SHA khớp Codex nghiệm thu S1B.
+9. **Không apply** lên Supabase dev cho tới khi Codex duyệt migration 004.
+10. **Không tạo RPC admin cho quản lý lớp trong S2A** (Codex chốt phạm vi). Danh sách RPC dự kiến S2B: `create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership`.
+**Hệ quả:**
+- Files mới: `supabase/migrations/20260921090000_create_classes_and_memberships.sql`, `tests/migration-004-static.test.ts` (+43 test), `tests/S2A_INTEGRATION_PLAN.md` (18 case).
+- Docs cập nhật: `PROJECT_STATUS.md`, `DECISIONS.md`, `docs/DATABASE.md`, `docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`.
+- Số test: 294 (trước S2A) → 337 (sau).
+- Migration 003 vẫn giữ nguyên hành vi vì kiểm 11 function ứng dụng cụ thể; function mới của migration 004 (`tg_class_memberships_validate`, `is_class_teacher/student/member`) không thuộc 11 tên này nên không phá kiểm tra.
+
 ## Q055 — S1C vòng 3: sửa 4 nhóm nghiệm thu cuối (2026-09-21)
 
 **Người quyết:** Codex, sau khi review vòng 2.

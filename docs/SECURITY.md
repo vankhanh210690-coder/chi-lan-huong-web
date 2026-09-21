@@ -48,6 +48,31 @@
 | `teacher` | Dữ liệu trong lớp mình chủ nhiệm |
 | `admin` | Toàn bộ + có audit log |
 
+### 3.1f Bảng lớp học + membership (Codex S2A vòng 1 + vòng 2 — migration 004)
+
+- Hai bảng mới `classes` + `class_memberships` (xem `docs/DATABASE.md` §3.2). RLS ENABLE + FORCE.
+- **Chỉ `GRANT SELECT TO authenticated`** — không cấp INSERT/UPDATE/DELETE. Ghi qua **RPC admin (S2B)**; xem §3.1g bên dưới về đường ghi chính thức.
+- Policy SELECT dùng 3 helper SECURITY DEFINER `is_class_teacher(uuid)`, `is_class_student(uuid)`, `is_class_member(uuid)` — trả BOOLEAN, bypass RLS trên `class_memberships` để tránh vòng đệ quy. STABLE + `SET search_path = public, pg_catalog`. REVOKE PUBLIC + GRANT authenticated (không anon).
+- **Trigger `tg_class_memberships_validate`** (BEFORE INSERT OR UPDATE) chặn cross-table: (1) `membership_role` phải khớp `profile.role` (chặn gán admin vào membership), (2) `profile.is_active = TRUE` khi status='active'. SECURITY DEFINER + SET search_path. REVOKE PUBLIC. Vòng 2 tách phần lifecycle `status ↔ ended_at` sang CHECK constraint trên bảng để tránh 2 nguồn logic.
+- **CHECK constraint lifecycle `class_memberships`:** `(status='active' AND ended_at IS NULL) OR (status='inactive' AND ended_at IS NOT NULL)`. Kèm `ended_at IS NULL OR ended_at >= joined_at`. Kích hoạt lại membership phải đồng thời set `status='active'` và `ended_at=NULL`; partial unique index chặn nếu đã có active khác.
+- **Trigger `tg_validate_admin_creator`** (Codex vòng 2 — mục 3), dùng chung cho `classes` + `class_memberships`:
+  - INSERT: `created_by` phải trỏ tới profile role='admin' và `is_active=TRUE`.
+  - UPDATE: `created_by` là immutable. KHÔNG kiểm active của admin cũ ở UPDATE để admin khác vẫn có thể qua RPC cập nhật các trường khác nếu admin ban đầu bị khoá.
+  - SECURITY DEFINER + SET search_path + REVOKE PUBLIC. Không grant anon/authenticated.
+- **Chuẩn hoá code/name (`classes`):** `code = btrim(code)` và `name = btrim(name)` — cấm khoảng trắng đầu/cuối. Unique case-insensitive trên `LOWER(code)` áp dụng trên giá trị đã chuẩn hoá.
+- **Chống privilege escalation:** student/teacher không có INSERT/UPDATE trực tiếp → không thể tự đổi `user_id`, `membership_role`, `status`, `ended_at` hay `created_by`. Không dùng `raw_user_meta_data` làm nguồn phân quyền.
+- **Không hard delete:** `classes` archive qua `status='archived'`; `class_memberships` kết thúc qua `status='inactive' + ended_at`. FK `ON DELETE RESTRICT` bảo toàn lịch sử.
+
+### 3.1g Đường ghi nghiệp vụ chính thức (Codex S2A vòng 2 — mục 4)
+
+Áp dụng cho tất cả sprint S2 trở đi:
+
+- **Đường ghi chính:** RPC admin `SECURITY DEFINER` — server (session của admin) gọi RPC → RPC kiểm quyền (`is_current_user_admin()` + kiểm trạng thái active) → thực hiện thao tác → gọi `log_audit(...)` trong cùng transaction. `auth.uid()` trong audit sẽ chính xác là admin thực hiện.
+- **Service role** chỉ dành cho các tác vụ hệ thống được kiểm soát rõ ràng (ví dụ: migration, backfill, cronjob nội bộ). **Không** dùng service-role write trực tiếp làm đường ghi thường xuyên cho giao diện — audit sẽ không có `actor_id` phản ánh người dùng thật.
+- Không tạo "trigger audit tạm thời" viết đè lên `audit_logs` từ trigger DML — audit phải xuất phát từ RPC để có nghĩa nghiệp vụ. S2A KHÔNG có trigger audit; audit sẽ được nối trong S2B.
+- Meta ghi trong `log_audit()` KHÔNG chứa: password, token, service key, toàn bộ profile không cần thiết. Chỉ ghi các trường nghiệp vụ tối thiểu và ID.
+- Điều kiện bắt buộc trước khi mở giao diện quản lý lớp: test C16 (audit ghi đúng khi RPC admin ghi lớp/membership) phải PASS ở S2B.
+
 ### 3.1e Role routing UI (Codex S1C vòng 1)
 
 - Middleware/proxy (`proxy.ts` + `lib/supabase/proxy.ts`) **chỉ refresh session cookie** thông qua `supabase.auth.getUser()`; không kiểm role, không redirect.

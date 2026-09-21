@@ -154,18 +154,29 @@ Admin có thể cấp tài khoản, các role hoạt động đúng, học viên
 
 ## S2 — Lớp, học viên, bài giảng (link)
 
+### Trạng thái (2026-09-21)
+
+| Đợt | Nội dung | Trạng thái |
+|---|---|---|
+| S2A | Migration 004 (`classes` + `class_memberships`) + RLS + helper + trigger validate + `tg_validate_admin_creator` + CHECK lifecycle 2 chiều + chuẩn hoá code/name (btrim) + test | Đang chờ Codex nghiệm thu vòng 2; CHƯA apply |
+| S2B | RPC admin (`create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership`) + UI danh sách/form; audit qua `log_audit()` | Chưa bắt đầu |
+| S2C (dự kiến) | Migration `lessons` + `lesson_class_permissions` + `lesson_user_permissions`; UI thư viện bài giảng | Chưa bắt đầu |
+
 ### Mục tiêu
 Giáo viên tạo được lớp, thêm học viên, nhập link bài giảng GH Pages và phân quyền xem.
 
-### Phạm vi
-- Migration 002: `classes`, `class_members`, `lessons`, `lesson_class_permissions`, `lesson_user_permissions` (Codex A6 — tách bảng thay polymorphic).
-- RLS + policies.
-- UI:
-  - `/quan-tri/lop` — CRUD lớp (teacher + admin).
-  - `/quan-tri/hoc-vien` — danh sách + gán vào lớp.
-  - `/quan-tri/bai-giang` — CRUD lessons (nhập link, metadata, phân quyền).
-  - `/hoc` — thư viện bài giảng, hiển thị theo phân quyền, mở tab mới với badge "Bài giảng công khai — không chia sẻ link ra ngoài".
-- Audit log: `create_class`, `add_class_member`, `create_lesson`, `grant_lesson_permission`, `view_lesson`.
+### Phạm vi tổng
+- Migration 004 (S2A): `classes`, `class_memberships`. Codex chốt tên `class_memberships` thay `class_members`; `role_in_class` đổi thành `membership_role`; soft-delete qua `status` + `ended_at` thay `removed_at`; FK `ON DELETE RESTRICT` thay `CASCADE`.
+- Migration S2C (chưa số): `lessons`, `lesson_class_permissions`, `lesson_user_permissions` (Codex A6 — tách bảng thay polymorphic).
+- RLS + policies (S2A đã có cho classes/memberships).
+- UI (S2B):
+  - `/admin/classes` — CRUD lớp (admin).
+  - `/admin/accounts` — quản lý tài khoản, gán vào lớp (admin).
+  - `/teacher/classes` — xem lớp đang phụ trách.
+- UI (S2C):
+  - `/admin/lessons` hoặc route tương đương — CRUD lessons.
+  - Route học viên xem bài giảng (chưa chốt tên).
+- Audit log: `class.create`, `class.update`, `class.archive`, `membership.assign_teacher`, `membership.add_student`, `membership.end`, `lesson.create`, `lesson.grant_permission`, `lesson.view`.
 
 ### Bảng dữ liệu liên quan
 `classes`, `class_members`, `lessons`, `lesson_class_permissions`, `lesson_user_permissions`, `audit_logs`

@@ -113,6 +113,10 @@
 
 Các route nghiệp vụ chuyên sâu (viết bài, gửi ảnh, duyệt AI, xem kết quả) sẽ nằm dưới nhánh vai trò tương ứng, ví dụ `/student/assignments/[id]/write`, `/teacher/review/[id]`, `/tai-khoan/yeu-cau-xoa` (NĐ 13/2023) — chốt khi vào các sprint đó, không tuyên bố sớm.
 
+### 4.3 S2A — Lớp dữ liệu (không route mới)
+
+S2A (Codex 2026-09-21) chỉ tạo lớp dữ liệu (migration 004: `classes` + `class_memberships`). Route `/teacher/classes` và `/admin/classes` đã có ở S1C nhưng vẫn là shell page ("Chức năng đang được hoàn thiện") — sẽ nối vào bảng thật ở S2B kèm RPC admin và UI.
+
 ## 5. Hợp đồng dữ liệu — JSON schema kết quả chấm
 
 **Đây là hợp đồng cứng dùng chung** giữa AI, UI, DB, xuất PDF/Word. Mọi thay đổi cần bump `schema_version` và giữ tương thích ngược.

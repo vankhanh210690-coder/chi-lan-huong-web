@@ -164,31 +164,72 @@ $$;
 - Học viên gọi RPC `admin_update_profile_sensitive(...)` → `Chỉ admin.` (helper `is_current_user_admin()`).
 - `SUPABASE_SERVICE_ROLE_KEY` **chỉ** được import trong `lib/supabase/admin.ts` (server-only module); kiểm bundle client không chứa string này.
 
-### 3.2 `classes` + `class_members`
+### 3.2 `classes` + `class_memberships` (Migration 004 — Codex S2A vòng 1)
+
+**Ghi chú lịch sử:** bản DATABASE.md vòng 3 (S0) từng đặc tả tên bảng `class_members` với `role_in_class` + FK cascade + soft-delete qua `removed_at`. Codex chốt lại ở S2A (2026-09-21): dùng tên `class_memberships`, phân biệt trạng thái bằng `status` + `ended_at`, FK `ON DELETE RESTRICT` (không cascade — bảo toàn lịch sử). Đoạn dưới là spec chính thức của migration 004.
 
 ```sql
-CREATE TABLE classes (
-  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name           TEXT NOT NULL,
-  description    TEXT,
-  level          TEXT,             -- B1 | B2 | IELTS 5.0-6.5 | ...
-  status         TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
-  created_by     UUID NOT NULL REFERENCES profiles(id),
-  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at     TIMESTAMPTZ
+CREATE TABLE public.classes (
+  id            UUID PRIMARY KEY DEFAULT extensions.gen_random_uuid(),
+  code          TEXT NOT NULL CHECK (char_length(btrim(code)) BETWEEN 1 AND 32),
+  name          TEXT NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 150),
+  description   TEXT CHECK (description IS NULL OR char_length(description) <= 2000),
+  status        TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
+  start_date    DATE,
+  end_date      DATE,
+  created_by    UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT classes_dates_ordered
+    CHECK (start_date IS NULL OR end_date IS NULL OR end_date >= start_date)
+);
+CREATE UNIQUE INDEX classes_code_ci_key ON public.classes (LOWER(code));
+CREATE INDEX classes_status_idx ON public.classes (status);
+
+CREATE TABLE public.class_memberships (
+  id                UUID PRIMARY KEY DEFAULT extensions.gen_random_uuid(),
+  class_id          UUID NOT NULL REFERENCES public.classes(id) ON DELETE RESTRICT,
+  user_id           UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  membership_role   TEXT NOT NULL CHECK (membership_role IN ('teacher','student')),
+  status            TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive')),
+  joined_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ended_at          TIMESTAMPTZ,
+  created_by        UUID NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT class_memberships_ended_after_joined
+    CHECK (ended_at IS NULL OR ended_at >= joined_at)
 );
 
-CREATE TABLE class_members (
-  id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  class_id     UUID NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
-  user_id      UUID NOT NULL REFERENCES profiles(id),
-  role_in_class TEXT NOT NULL CHECK (role_in_class IN ('teacher','student')),
-  joined_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  removed_at   TIMESTAMPTZ,
-  UNIQUE (class_id, user_id, role_in_class)
-);
+-- Mỗi user chỉ có 1 membership `active` cho 1 lớp (giữ N inactive lịch sử).
+CREATE UNIQUE INDEX class_memberships_unique_active_per_pair
+  ON public.class_memberships (class_id, user_id) WHERE status = 'active';
+CREATE INDEX class_memberships_class_idx      ON public.class_memberships (class_id, status);
+CREATE INDEX class_memberships_user_idx       ON public.class_memberships (user_id, status);
+CREATE INDEX class_memberships_class_role_idx ON public.class_memberships (class_id, membership_role, status);
 ```
+
+**Trigger validate** `tg_class_memberships_validate` (BEFORE INSERT OR UPDATE, SECURITY DEFINER + SET search_path):
+- `membership_role` phải khớp `profile.role`.
+- Chặn `status='active'` khi `profile.is_active=false`.
+- Bắt buộc `ended_at` khi `status='inactive'`.
+
+**Helper SECURITY DEFINER (chống recursion RLS):**
+- `is_class_teacher(uuid) → boolean`, `is_class_student(uuid) → boolean`, `is_class_member(uuid) → boolean`.
+- STABLE, SET search_path, chỉ trả BOOLEAN — không lộ dữ liệu.
+- REVOKE PUBLIC + GRANT authenticated (không anon).
+
+**RLS:** ENABLE + FORCE. Chỉ `GRANT SELECT TO authenticated`; không INSERT/UPDATE/DELETE. Policy SELECT theo vai trò:
+- `classes_select_admin`, `classes_select_teacher` (qua `is_class_teacher`), `classes_select_student` (qua `is_class_student`).
+- `memberships_select_admin`, `memberships_select_own`, `memberships_select_teacher_of_class`.
+- Không policy INSERT/UPDATE/DELETE cho authenticated. **Đường ghi chính thức là RPC admin (S2B)** — server gọi trong session admin để `auth.uid()` phản ánh đúng người thực hiện; service role chỉ dùng cho tác vụ hệ thống có kiểm soát, không dùng làm đường ghi thường xuyên (xem `docs/SECURITY.md` §3.1g).
+
+**Cập nhật vòng 2 (Codex S2A vòng 2):**
+
+- `classes.code = btrim(code)` và `classes.name = btrim(name)` — cấm khoảng trắng đầu/cuối. Unique case-insensitive `LOWER(code)` áp dụng trên giá trị chuẩn hoá.
+- `class_memberships` có CHECK constraint lifecycle 2 chiều: `status='active' ⇒ ended_at IS NULL`; `status='inactive' ⇒ ended_at IS NOT NULL`. Kích hoạt lại phải đồng thời `status='active'` + `ended_at=NULL`; partial unique index chặn xung đột.
+- Trigger `tg_validate_admin_creator` dùng chung cả 2 bảng — INSERT: `created_by` phải là admin đang active; UPDATE: `created_by` là immutable. SECURITY DEFINER + SET search_path + REVOKE PUBLIC.
+- Trigger `tg_class_memberships_validate` sau vòng 2 chỉ kiểm cross-table (role khớp, is_active); lifecycle đã chuyển sang CHECK.
 
 ### 3.3 `lessons` + `lesson_class_permissions` + `lesson_user_permissions`
 
@@ -751,6 +792,8 @@ CREATE INDEX idx_audit_action ON audit_logs(action, created_at DESC);
 - **audit_logs, consent_records**: append-only cho mọi role; SELECT chỉ admin.
 
 ## 5. Migration & seed
+
+**Migration history baseline (Codex S2A vòng 4):** Supabase dev hiện KHÔNG dùng bảng `supabase_migrations.schema_migrations`; migration 001-004 đã được apply trực tiếp qua SQL runner. Trước khi dùng `supabase db push` hoặc triển khai môi trường mới, PHẢI thực hiện bước baseline / repair migration history có kiểm soát (tạo bảng, chèn 4 record ứng với 4 migration đã apply). **Không được để CLI apply lại 001-004** — sẽ conflict với schema đã tồn tại. Không tự tạo bảng migration history trong S2A; công việc này thuộc sprint triển khai production/pilot.
 
 - Thư mục: `supabase/migrations/YYYYMMDDHHMM_<name>.sql`
 - Seed cơ bản (không dùng dữ liệu thật):

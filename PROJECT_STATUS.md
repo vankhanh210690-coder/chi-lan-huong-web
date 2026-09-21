@@ -1,6 +1,6 @@
 # PROJECT_STATUS — levienlanhuong.com
 
-**Cập nhật lần cuối:** 2026-09-21 (S1C vòng 3 — sửa 4 nhóm nghiệm thu cuối)
+**Cập nhật lần cuối:** 2026-09-21 (S2A vòng 4 — fail-closed harness + đính chính mô tả C1/C40)
 **Người cập nhật:** Kỹ sư triển khai chính (Claude)
 **Vai trò giám sát:** Codex
 **Chủ dự án:** Chị Lê Viên Lan Hương
@@ -26,7 +26,12 @@
 | S1B vòng 3 — Migration 003 verify app owner + I48 rewrite + I49 | Hoàn tất, Codex nghiệm thu — Q052; 49/49 integration test PASS; commit `21cf3d2` push CI xanh | 2026-09-19 |
 | S1C vòng 1 — Auth UI, role routing, dashboard shell | Codex chưa duyệt — flagged 8 nhóm cần sửa (inactive detection, cross-role redirect, UI login, site-origin, reset flow, dedup homeForRole, sign-out error, 30 phút) | 2026-09-20 |
 | S1C vòng 2 — Sửa 8 nhóm theo nghiệm thu Codex | Codex chưa duyệt — flagged 4 nhóm cuối (traversal, dedup ROLE_HOME, buildSiteUrl origin, sign-out message) | 2026-09-20 |
-| **S1C vòng 3 — Sửa traversal + siết buildSiteUrl + dedup + copy** | **Đang chờ Codex nghiệm thu** — Q055; 287/287 static test PASS (+24 test v3); safeRedirectForRole normalize qua WHATWG URL + verify origin; buildSiteUrl verify `result.origin === getSiteOrigin()`; bundle scan sạch | 2026-09-21 |
+| S1C vòng 3 — Sửa traversal + siết buildSiteUrl + dedup + copy | Codex duyệt (kèm fix cuối canAccessRoute vòng 4); 294/294 static test PASS | 2026-09-21 |
+| S1C vòng 4 — Commit + push S1C | Hoàn tất, CI success — commit `8d769d3`, run 35555705558 | 2026-09-21 |
+| S2A vòng 1 — Migration 004 classes + class_memberships | Codex chưa duyệt — flagged 4 nhóm cần sửa: chuẩn hoá code/name, lifecycle, admin creator, docs audit | 2026-09-21 |
+| S2A vòng 2 — Chuẩn hoá + lifecycle + admin creator + docs audit | Codex duyệt file — cho phép apply | 2026-09-21 |
+| S2A vòng 3 — Apply migration 004 + integration test | Codex chưa duyệt — flagged 3 điểm: harness không fail-closed, C16 lưu PASS, mô tả C1/C40 quá mức | 2026-09-21 |
+| **S2A vòng 4 — Fail-closed harness + đính chính mô tả C1/C40** | **Đang chờ Codex nghiệm thu** — Q059; fail-closed đã demo có kiểm soát (runner throw khi có FAIL); 48 PASS / 0 FAIL / 1 DEFERRED; 4 SHA nguyên vẹn (KHÔNG apply lại migration) | 2026-09-21 |
 
 ## Kho lưu trữ
 
@@ -140,6 +145,46 @@
 **Reset-password redirect URL cần cấu hình:**
 - Supabase Dashboard → Auth → URL Configuration → Site URL và Additional Redirect URLs: cần add `<SITE_URL>/auth/callback`.
 - **S1C chỉ triển khai code + docs.** Không tự sửa Dashboard theo Codex chỉ đạo.
+
+## S2A — Migration 004 nền tảng dữ liệu lớp học (2026-09-21)
+
+Migration 004 (`supabase/migrations/20260921090000_create_classes_and_memberships.sql`) tạo 2 bảng và bộ helper/policy để phục vụ quản lý lớp. **Đã apply lên Supabase dev `uumqymwawytbfmiryqeo` — 2026-09-21 vòng 3** sau khi Codex duyệt. 48/49 integration test PASS (chi tiết `docs/S2A_INTEGRATION_RESULTS.md`); C16 (audit qua RPC admin) deferred S2B.
+
+### Cấu trúc
+
+- **`public.classes`**: `id` UUID PK, `code` (unique case-insensitive qua `LOWER(code)`, **buộc `code = btrim(code)` — vòng 2**), `name` (**buộc `name = btrim(name)` — vòng 2**), `description`, `status` ∈ `{active, archived}`, `start_date`, `end_date` (CHECK `end_date >= start_date`), `created_by` FK profiles RESTRICT, `created_at`, `updated_at`.
+- **`public.class_memberships`**: `id` UUID PK, `class_id` FK classes RESTRICT, `user_id` FK profiles RESTRICT, `membership_role` ∈ `{teacher, student}`, `status` ∈ `{active, inactive}`, `joined_at`, `ended_at`, `created_by`, timestamps. Partial unique index `(class_id, user_id) WHERE status='active'` — mỗi người 1 membership active/lớp. **CHECK constraint lifecycle 2 chiều — vòng 2:** `status='active' ⇒ ended_at IS NULL`; `status='inactive' ⇒ ended_at IS NOT NULL`. Kèm `ended_at >= joined_at`.
+
+### Function/trigger mới
+
+- **`tg_class_memberships_validate()`** — trigger BEFORE INSERT OR UPDATE: kiểm cross-table `profile.role` khớp `membership_role`; chặn membership active với profile bị khoá. SECURITY DEFINER + `SET search_path = public, pg_catalog`. REVOKE PUBLIC. Vòng 2: **bỏ** phần kiểm lifecycle (đã được CHECK constraint bao phủ).
+- **`tg_validate_admin_creator()` (vòng 2)** — trigger BEFORE INSERT OR UPDATE, dùng chung `classes` + `class_memberships`. INSERT: `created_by` phải là admin đang active. UPDATE: `created_by` là immutable (không cho thay đổi). SECURITY DEFINER + SET search_path + REVOKE PUBLIC. Không grant anon/authenticated.
+- `is_class_teacher(uuid)`, `is_class_student(uuid)`, `is_class_member(uuid)` — SECURITY DEFINER, STABLE, `SET search_path`, trả BOOLEAN. Bypass RLS trên `class_memberships` để tránh vòng đệ quy khi policy classes gọi. REVOKE PUBLIC; GRANT authenticated (không anon).
+- Không tạo RPC ghi trong S2A — dành cho S2B.
+
+### RLS
+
+- `ENABLE + FORCE RLS` cả 2 bảng.
+- `REVOKE ALL FROM PUBLIC, anon, authenticated` trên 2 bảng, sau đó `GRANT SELECT TO authenticated`. Không policy `INSERT/UPDATE/DELETE` cho authenticated.
+- Policy SELECT:
+  - `classes_select_admin`: `is_current_user_admin()`.
+  - `classes_select_teacher`: `is_current_user_active() AND is_class_teacher(id)`.
+  - `classes_select_student`: `is_current_user_active() AND is_class_student(id)`.
+  - `memberships_select_admin`, `memberships_select_own` (user_id = auth.uid()), `memberships_select_teacher_of_class`.
+
+### Đường ghi nghiệp vụ (vòng 2 — mục 4)
+
+**Đường ghi chính thức = RPC admin (S2B)** — không dùng service_role write trực tiếp làm đường ghi thường xuyên của giao diện. Server gọi RPC trong session admin để `auth.uid()` trong audit phản ánh đúng người thực hiện. Service role chỉ cho tác vụ hệ thống có kiểm soát (migration, backfill).
+
+### Audit
+
+S2A tái sử dụng `log_audit()` của migration 001; RPC trong S2B gọi trong cùng transaction sau khi ghi thành công, meta tối thiểu (`action`, `target_type='class'|'membership'`, `target_id`, trường nghiệp vụ cần — không token/password/service key/toàn bộ profile). Test C16 (audit) là điều kiện bắt buộc trước khi mở giao diện quản lý lớp; ở S2A **chưa** chạy.
+
+### Phạm vi S2B (chưa làm)
+
+- RPC admin `create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership`.
+- UI danh sách lớp, form quản lý.
+- Integration test C1-C18 sẽ chạy sau khi Codex duyệt migration.
 
 ## Đang chờ Chị Hương xác nhận (từ đặc tả 2026-09-20)
 
