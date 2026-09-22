@@ -222,7 +222,7 @@ CREATE INDEX class_memberships_class_role_idx ON public.class_memberships (class
 **RLS:** ENABLE + FORCE. Chỉ `GRANT SELECT TO authenticated`; không INSERT/UPDATE/DELETE. Policy SELECT theo vai trò:
 - `classes_select_admin`, `classes_select_teacher` (qua `is_class_teacher`), `classes_select_student` (qua `is_class_student`).
 - `memberships_select_admin`, `memberships_select_own`, `memberships_select_teacher_of_class`.
-- Không policy INSERT/UPDATE/DELETE cho authenticated. **Đường ghi chính thức là RPC admin (S2B)** — server gọi trong session admin để `auth.uid()` phản ánh đúng người thực hiện; service role chỉ dùng cho tác vụ hệ thống có kiểm soát, không dùng làm đường ghi thường xuyên (xem `docs/SECURITY.md` §3.1g).
+- Không policy INSERT/UPDATE/DELETE cho authenticated. **Đường ghi chính thức là 6 RPC admin của S2B1 (migration 005, đã apply 2026-09-22)** — server gọi trong session admin để `auth.uid()` phản ánh đúng người thực hiện; service role chỉ dùng cho tác vụ hệ thống có kiểm soát, không dùng làm đường ghi thường xuyên (xem `docs/SECURITY.md` §3.1g và §3.1h).
 
 **Cập nhật vòng 2 (Codex S2A vòng 2):**
 
@@ -793,7 +793,9 @@ CREATE INDEX idx_audit_action ON audit_logs(action, created_at DESC);
 
 ## 5. Migration & seed
 
-**Migration history baseline (Codex S2A vòng 4):** Supabase dev hiện KHÔNG dùng bảng `supabase_migrations.schema_migrations`; migration 001-004 đã được apply trực tiếp qua SQL runner. Trước khi dùng `supabase db push` hoặc triển khai môi trường mới, PHẢI thực hiện bước baseline / repair migration history có kiểm soát (tạo bảng, chèn 4 record ứng với 4 migration đã apply). **Không được để CLI apply lại 001-004** — sẽ conflict với schema đã tồn tại. Không tự tạo bảng migration history trong S2A; công việc này thuộc sprint triển khai production/pilot.
+**Migration history baseline (Codex S2A vòng 4):** Supabase dev hiện KHÔNG dùng bảng `supabase_migrations.schema_migrations`; migration 001-005 đã được apply trực tiếp qua SQL runner. Trước khi dùng `supabase db push` hoặc triển khai môi trường mới, PHẢI thực hiện bước baseline / repair migration history có kiểm soát (tạo bảng, chèn record ứng với các migration đã apply). **Không được để CLI apply lại migration đã có** — sẽ conflict với schema đã tồn tại. Công việc này thuộc sprint triển khai production/pilot.
+
+**Migration 005 (S2B1, đã apply 2026-09-22 vòng 4):** 6 RPC admin quản lý lớp — `create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership` + helper `_require_admin`. SHA `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817`. 55/55 integration PASS. Xem `docs/SECURITY.md` §3.1h và `docs/S2B1_INTEGRATION_RESULTS.md`.
 
 - Thư mục: `supabase/migrations/YYYYMMDDHHMM_<name>.sql`
 - Seed cơ bản (không dùng dữ liệu thật):

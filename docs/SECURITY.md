@@ -63,15 +63,33 @@
 - **Chống privilege escalation:** student/teacher không có INSERT/UPDATE trực tiếp → không thể tự đổi `user_id`, `membership_role`, `status`, `ended_at` hay `created_by`. Không dùng `raw_user_meta_data` làm nguồn phân quyền.
 - **Không hard delete:** `classes` archive qua `status='archived'`; `class_memberships` kết thúc qua `status='inactive' + ended_at`. FK `ON DELETE RESTRICT` bảo toàn lịch sử.
 
+### 3.1h RPC admin quản lý lớp (Codex S2B1 vòng 1 → vòng 4 — migration 005)
+
+**Trạng thái (2026-09-22):** migration 005 SHA `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817` đã apply lên Supabase dev `uumqymwawytbfmiryqeo`. Integration test `tests/s2b1-integration.sql`: 55 PASS / 0 FAIL / 0 DEFERRED. Chi tiết `docs/S2B1_INTEGRATION_RESULTS.md`.
+
+
+- 6 RPC admin — đường ghi chính thức cho lớp/membership (thay service_role write):
+  - `create_class(code, name, description?, start_date?, end_date?)` → UUID.
+  - `update_class(class_id, patch JSONB)` → void. Whitelist keys `{name, description, start_date, end_date}`. JSONB patch phân biệt "không truyền" vs "clear NULL".
+  - `archive_class(class_id)` → void. Idempotent.
+  - `assign_teacher(class_id, teacher_id)` → UUID.
+  - `add_student(class_id, student_id)` → UUID.
+  - `end_membership(membership_id)` → UUID. Idempotent.
+- Tất cả `SECURITY DEFINER + SET search_path = public, pg_catalog`. Helper `_require_admin()` kiểm `auth.uid() IS NOT NULL AND is_current_user_admin()`; RAISE `insufficient_privilege` nếu không đạt.
+- `REVOKE ALL ... FROM PUBLIC`. `GRANT EXECUTE ... TO authenticated` chỉ cho 6 RPC. Helper `_require_admin` không grant. Trigger function `tg_*` không grant. `log_audit` giữ nguyên không grant authenticated.
+- **Không nhận từ client:** `actor_id`, `created_by`, `created_at`, `updated_at`, `joined_at`, `ended_at`. Timestamp do DB/RPC đặt; actor = `auth.uid()`.
+- **Audit trong cùng transaction** qua `log_audit(action, target_type, target_id, meta)`. Meta chỉ chứa key nghiệp vụ tối thiểu (không email, full_name, mfa_enrolled, token, service key).
+- **Idempotency**: `archive_class` (đã archived) và `end_membership` (đã inactive) là no-op, không audit thêm.
+
 ### 3.1g Đường ghi nghiệp vụ chính thức (Codex S2A vòng 2 — mục 4)
 
 Áp dụng cho tất cả sprint S2 trở đi:
 
 - **Đường ghi chính:** RPC admin `SECURITY DEFINER` — server (session của admin) gọi RPC → RPC kiểm quyền (`is_current_user_admin()` + kiểm trạng thái active) → thực hiện thao tác → gọi `log_audit(...)` trong cùng transaction. `auth.uid()` trong audit sẽ chính xác là admin thực hiện.
 - **Service role** chỉ dành cho các tác vụ hệ thống được kiểm soát rõ ràng (ví dụ: migration, backfill, cronjob nội bộ). **Không** dùng service-role write trực tiếp làm đường ghi thường xuyên cho giao diện — audit sẽ không có `actor_id` phản ánh người dùng thật.
-- Không tạo "trigger audit tạm thời" viết đè lên `audit_logs` từ trigger DML — audit phải xuất phát từ RPC để có nghĩa nghiệp vụ. S2A KHÔNG có trigger audit; audit sẽ được nối trong S2B.
+- Không tạo "trigger audit tạm thời" viết đè lên `audit_logs` từ trigger DML — audit phải xuất phát từ RPC để có nghĩa nghiệp vụ. S2A KHÔNG có trigger audit; audit đã được nối trong **6 RPC admin S2B1** (`log_audit()` trong cùng transaction — xem §3.1h).
 - Meta ghi trong `log_audit()` KHÔNG chứa: password, token, service key, toàn bộ profile không cần thiết. Chỉ ghi các trường nghiệp vụ tối thiểu và ID.
-- Điều kiện bắt buộc trước khi mở giao diện quản lý lớp: test C16 (audit ghi đúng khi RPC admin ghi lớp/membership) phải PASS ở S2B.
+- Điều kiện bắt buộc trước khi mở giao diện quản lý lớp: test C16 (audit ghi đúng khi RPC admin ghi lớp/membership) phải PASS. **Đã đạt ở S2B1 vòng 4 (2026-09-22)** — I1/I2/H3 của `tests/s2b1-integration.sql` PASS, C16(S2A) chuyển từ DEFERRED → PASS (chi tiết `docs/S2B1_INTEGRATION_RESULTS.md`).
 
 ### 3.1e Role routing UI (Codex S1C vòng 1)
 

@@ -320,6 +320,93 @@ Tiêu chí chọn: chi phí, độ trễ, khả năng scale, khả năng debug.
 - Không dùng `act` chỉ để giả lập GitHub Actions nếu máy chưa có.
 **Hệ quả:** `docs/ARCHITECTURE.md` §3; `docs/SECURITY.md` §4.2; `docs/IMPLEMENTATION_PLAN.md` S0.
 
+## Q063 — S2B1 vòng 4: sửa mốc transaction_timestamp() + apply migration 005 + 55/55 integration PASS (2026-09-22)
+
+**Người quyết:** Codex, sau khi review S2B1 vòng 3.
+**Bối cảnh:** Vòng 3 flagged 1 lỗi mốc thời gian: `_test_epoch` dùng `clock_timestamp()` — muộn hơn `audit_logs.created_at DEFAULT now()` (= `transaction_timestamp()`) → filter `created_at >= started_at` có thể bỏ sót audit thật.
+**Quyết định:**
+1. **Sửa `_test_epoch` dùng `transaction_timestamp()`** thay `clock_timestamp()`. Migration 005 không đổi (chỉ integration test và comment).
+2. **Preflight Supabase dev** (`chi-lan-huong-web-dev` / `uumqymwawytbfmiryqeo`): `ACTIVE_HEALTHY`, 2 bảng S2A tồn tại, 7 function S2B1 chưa tồn tại, 0 H3 fixture leak, 0 dữ liệu test.
+3. **Apply migration 005** nguyên vẹn (SHA `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817`). Catalog verify: 7 function xuất hiện đúng owner postgres, `prosecdef=true`, `search_path=public, pg_catalog`. PUBLIC/anon không EXECUTE cả 7. authenticated EXECUTE đúng 6 RPC (KHÔNG `_require_admin`). `log_audit` + 5 trigger không grant. Default ACL không đổi.
+4. **Chạy `tests/s2b1-integration.sql`**: **55/55 PASS, 0 FAIL, 0 DEFERRED**. Chi tiết:
+   - H1: 25 audit fixture, meta không PII.
+   - H2: 25 audit fixture, all actor_id = admin_a (IS DISTINCT FROM).
+   - H3: exception đúng nguồn (SQLSTATE=P0001 + marker S2B1_H3_AUDIT_FAULT_INJECTED); class LOP-H3 không tồn tại; audit không tăng; function + trigger fixture đã dọn.
+   - I1: 7 audit class.create; I2: 2 audit membership.assign_teacher.
+   - I3: I1+I2+H3 PASS → đủ điều kiện chuyển C16(S2A) sang PASS.
+5. **Post-rollback verify**: 0 fixture (classes/memberships/audit/users), 0 H3 leak, 7 RPC production vẫn tồn tại. Rollback sạch tuyệt đối.
+6. **Fix bên trong integration SQL**: `has_function_privilege('PUBLIC', ...)` không hoạt động trên Supabase — Postgres không nhận uppercase. Thay bằng `aclexplode(...) WHERE grantee = 0 AND privilege_type = 'EXECUTE'` cho H4.
+7. **Cập nhật C16(S2A) DEFERRED → PASS** trong `docs/S2A_INTEGRATION_RESULTS.md` kèm dẫn chiếu `docs/S2B1_INTEGRATION_RESULTS.md`. Không sửa/che lịch sử trước.
+**Hệ quả:**
+- Migration 005 apply lên dev; SHA nguyên vẹn.
+- Số RPC production trên dev: 7 (`create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership`, `_require_admin`).
+- Docs mới: `docs/S2B1_INTEGRATION_RESULTS.md`.
+- Docs cập nhật: `docs/S2A_INTEGRATION_RESULTS.md`, `PROJECT_STATUS.md`, `DECISIONS.md`.
+- Chưa commit, chưa push, chưa deploy, chưa làm UI S2B2.
+
+## Q062 — S2B1 vòng 3: H3 provenance + H1/H2 giới hạn epoch + IS DISTINCT FROM (2026-09-22)
+
+**Người quyết:** Codex, sau khi review S2B1 vòng 2.
+**Bối cảnh:** Vòng 2 flagged 4 nhóm test có khả năng PASS giả:
+1. H3 dùng `EXCEPTION WHEN OTHERS` — bất kỳ exception nào cũng đủ (RPC chưa grant, `_require_admin` lỗi, migration thiếu function, constraint lớp lỗi trước audit → vẫn PASS).
+2. Trigger fault chỉ kiểm `pg_proc`, chưa kiểm `pg_trigger` — có thể còn trigger dư.
+3. H2 dùng `actor_id <> admin_uuid` — SQL three-valued logic bỏ qua `actor_id IS NULL`.
+4. H1/H2 quét `action LIKE 'class.%' OR 'membership.%'` — có thể lẫn audit cũ trên dev.
+**Quyết định (chỉ sửa integration test và docs — KHÔNG sửa migration 005):**
+1. **H3 xác minh provenance**: trigger fault `RAISE EXCEPTION 'S2B1_H3_AUDIT_FAULT_INJECTED' USING ERRCODE = 'P0001'`. H3 PASS chỉ khi cả 7 điều kiện đồng thời: (1) có exception, (2) `SQLSTATE = 'P0001'`, (3) `SQLERRM` chứa marker `S2B1_H3_AUDIT_FAULT_INJECTED`, (4) không có lớp `LOP-H3`, (5) audit không tăng, (6) function `_h3_audit_fault` không còn trong `pg_proc`, (7) trigger `_h3_audit_fault_trg` không còn trong `pg_trigger` (loại `tgisinternal`). Nếu exception từ nguồn khác → FAIL với SQLSTATE + SQLERRM (≤ 200 ký tự).
+2. **Kiểm cả function và trigger fixture**: thêm `pg_trigger`-based check bên cạnh `pg_proc`.
+3. **H2 dùng `IS DISTINCT FROM`**: bắt cả `actor_id IS NULL`. Đòi hỏi có audit fixture để kết luận.
+4. **H1/H2 giới hạn vào audit fixture của lần test**: thêm bảng temp `_test_epoch(marker, started_at TIMESTAMPTZ)` đặt sau khi fixtures profiles xong. H1/H2 filter `created_at >= _test_epoch.started_at`. H1 yêu cầu tối thiểu 3 audit fixture; H2 yêu cầu ≥ 1.
+5. **Migration 005 KHÔNG đổi**: SHA vẫn `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817`. Chỉ sửa `tests/s2b1-integration.sql`, `tests/S2B1_INTEGRATION_PLAN.md`, `PROJECT_STATUS.md`, `DECISIONS.md`.
+**Hệ quả:**
+- SHA migration 005 giữ nguyên; 4 SHA cũ nguyên vẹn.
+- Số test local: 410/410 (không đổi — vẫn 60 static test cho migration 005).
+- Docs cập nhật.
+- Chưa apply, chưa chạy integration, chưa commit/push/deploy, chưa UI.
+
+## Q061 — S2B1 vòng 2: REVOKE tường minh + H3 fault injection + I3 siết (2026-09-22)
+
+**Người quyết:** Codex, sau khi review S2B1 vòng 1.
+**Bối cảnh:** Vòng 1 flagged 5 nhóm cần sửa:
+1. `REVOKE ALL ... FROM PUBLIC` chưa bao gồm anon/authenticated tường minh.
+2. H3 (audit fail → rollback nghiệp vụ) đặt DEFERRED — không được. Phải fault injection thật.
+3. I3 chỉ dùng I1+I2 để chuyển C16 → không đủ chứng minh audit-in-transaction.
+4. Docs test H3/H5 chưa mô tả chuẩn (H5 dễ hiểu nhầm `_require_admin` là RPC thứ 7).
+5. Chỉ có regex static test — không đủ kiểm cú pháp SQL.
+**Quyết định:**
+1. **REVOKE tường minh** cho cả 7 function (6 RPC + `_require_admin`): `REVOKE ALL ON FUNCTION ... FROM PUBLIC, anon, authenticated;`. Sau đó chỉ GRANT EXECUTE authenticated cho 6 RPC công khai. `_require_admin` không grant lại. Static test bổ sung: fail nếu quay lại chỉ `REVOKE ... FROM PUBLIC;` (không kèm anon+authenticated).
+2. **H3 fault injection thật**: trong transaction test, tạo `public._h3_audit_fault()` + trigger `_h3_audit_fault_trg` trên `public.audit_logs` (BEFORE INSERT, RAISE EXCEPTION). Gọi `create_class('LOP-H3','H3 test')` — RPC INSERT lớp trước, `PERFORM log_audit(...)` bị trigger raise → subtransaction PL/pgSQL rollback toàn bộ RPC. Verify: exception raised, `classes.code='LOP-H3'` không tồn tại, `audit_logs` không tăng, fixture đã DROP. Outer ROLLBACK cũng đảm bảo không leak. **H3 chỉ PASS hoặc FAIL — không DEFERRED.**
+3. **I3 phụ thuộc I1+I2+H3**: I3 PASS chỉ khi cả ba PASS. Nếu H3 DEFERRED hoặc FAIL, I3 FAIL. Chỉ khi I3 PASS runtime mới đổi C16(S2A) DEFERRED→PASS trong `docs/S2A_INTEGRATION_RESULTS.md` kèm dẫn chiếu S2B1.
+4. **Docs test**: `tests/S2B1_INTEGRATION_PLAN.md` — H3 mô tả đúng cơ chế fault injection (không "meta>8KB"); H5 phân biệt rõ `_require_admin` không phải RPC thứ 7. Thêm mục "Đối tượng test tạo ra trong transaction" + post-rollback verification.
+5. **Sanity cú pháp**: thêm 5 test regex chặt: mỗi RPC đúng 1 RETURNS, đúng 1 cặp `$$...$$`, LANGUAGE plpgsql, tổng 7 function khai báo, chỉ 6 GRANT EXECUTE authenticated. Nếu môi trường local có PostgreSQL sẽ chạy migration trong DB tạm; hiện KHÔNG có PostgreSQL/Supabase CLI local nên chỉ chạy static + chờ Codex apply có kiểm soát runtime.
+**Hệ quả:**
+- Migration 005 SHA mới `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817` (thay `9f9fb424…`). 4 SHA cũ nguyên vẹn.
+- Static test 55 → 60 (+5 sanity cú pháp).
+- Test tổng: 405 → 410 (+5).
+- Docs cập nhật: `PROJECT_STATUS.md`, `DECISIONS.md`, `tests/S2B1_INTEGRATION_PLAN.md`, `tests/s2b1-integration.sql`.
+- Chưa apply migration; chưa chạy integration; chưa commit/push/deploy; chưa làm UI S2B2.
+
+## Q060 — S2B1 vòng 1: 6 RPC admin quản lý lớp + audit (2026-09-22)
+
+**Người quyết:** Codex, brief S2B1 ngày 2026-09-22.
+**Bối cảnh:** Migration 004 đã Codex nghiệm thu, apply lên dev, commit `d2c7d25` push CI xanh. Cần đường ghi chính thức cho quản lý lớp qua RPC admin có kiểm quyền + audit. Chưa xây UI (S2B2).
+**Quyết định:**
+1. **Migration 005** `20260922080000_admin_class_rpcs.sql` — SHA `9f9fb42470db54e0eacdfbff7a7fd49013c08f10251cb4458566fb853a080002`. 6 RPC + 1 helper `_require_admin`.
+2. **Chữ ký RPC**: xem PROJECT_STATUS §"S2B1 — Migration 005". Cả 6 RPC SECURITY DEFINER + `SET search_path = public, pg_catalog` + REVOKE ALL FROM PUBLIC + GRANT EXECUTE authenticated đúng signature. Không grant anon.
+3. **`_require_admin()`** — helper nội bộ SECURITY DEFINER + STABLE. RAISE `insufficient_privilege` nếu `auth.uid() IS NULL` hoặc `NOT is_current_user_admin()`. REVOKE ALL FROM PUBLIC; không grant anon/authenticated (chỉ RPC gọi qua chain).
+4. **created_by = auth.uid()**: cứng trong RPC; không nhận actor_id/created_by từ client. Timestamp (`created_at`, `updated_at`, `joined_at`, `ended_at`) cũng do DB/RPC đặt.
+5. **archive_class + end_membership IDEMPOTENT**: đã archived / inactive → no-op, không audit thêm. Documented trong static test và integration plan.
+6. **update_class dùng JSONB patch** (không COALESCE) — whitelist `{name, description, start_date, end_date}`. Cấm keys khác (`id`, `code`, `created_by`, `status`, timestamps). `name = null` → RAISE. Cho phép clear description/start_date/end_date bằng `null` trong patch. Patch rỗng `{}` → no-op.
+7. **assign_teacher / add_student** hardcode `membership_role`; kiểm target: profile tồn tại, đúng role, `is_active=TRUE`; lớp `active`; không trùng membership active.
+8. **end_membership** set `status='inactive' + ended_at=now()` — không nhận thời điểm từ client. Không hard-delete.
+9. **Audit qua `log_audit()` trong cùng transaction** với meta tối thiểu (không PII/token/service key). RPC thất bại → rollback nghiệp vụ + audit.
+10. **Không sửa migration 001-004**. Không tạo bảng mới.
+**Hệ quả:**
+- Files mới: `supabase/migrations/20260922080000_admin_class_rpcs.sql`, `tests/migration-005-static.test.ts` (55 test), `tests/S2B1_INTEGRATION_PLAN.md` (44 case C1-I3), `tests/s2b1-integration.sql` (fail-closed).
+- Test tổng: 350 (trước S2B1) → 405 (+55 static).
+- Chưa chạy integration trên Supabase; chờ Codex duyệt.
+- Docs cập nhật: `PROJECT_STATUS.md`, `DECISIONS.md`, `docs/DATABASE.md`, `docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`.
+
 ## Q059 — S2A vòng 4: fail-closed + đính chính mô tả C1/C40 + baseline migration (2026-09-21)
 
 **Người quyết:** Codex, sau khi review S2A vòng 3.

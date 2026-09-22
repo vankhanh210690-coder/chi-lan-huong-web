@@ -154,12 +154,13 @@ Admin có thể cấp tài khoản, các role hoạt động đúng, học viên
 
 ## S2 — Lớp, học viên, bài giảng (link)
 
-### Trạng thái (2026-09-21)
+### Trạng thái (2026-09-22)
 
 | Đợt | Nội dung | Trạng thái |
 |---|---|---|
-| S2A | Migration 004 (`classes` + `class_memberships`) + RLS + helper + trigger validate + `tg_validate_admin_creator` + CHECK lifecycle 2 chiều + chuẩn hoá code/name (btrim) + test | Đang chờ Codex nghiệm thu vòng 2; CHƯA apply |
-| S2B | RPC admin (`create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership`) + UI danh sách/form; audit qua `log_audit()` | Chưa bắt đầu |
+| S2A | Migration 004 (`classes` + `class_memberships`) + RLS + helper + trigger validate + `tg_validate_admin_creator` + CHECK lifecycle 2 chiều + chuẩn hoá code/name (btrim) + test | Hoàn tất, apply lên dev, commit `d2c7d25`; C16 chuyển sang PASS ở S2B1 vòng 4 |
+| S2B1 | Migration 005 — 6 RPC admin (`create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership`) + helper `_require_admin`. Audit trong cùng transaction. | Hoàn tất, Codex nghiệm thu vòng 4 — SHA `7647f33c…6817` apply dev, 55/55 integration PASS, C16(S2A) → PASS |
+| S2B2 | UI quản lý lớp (`/admin/classes`, `/teacher/classes`) — server gọi 6 RPC S2B1 trong session admin. Không dùng service_role làm đường ghi thường xuyên. | Chưa bắt đầu |
 | S2C (dự kiến) | Migration `lessons` + `lesson_class_permissions` + `lesson_user_permissions`; UI thư viện bài giảng | Chưa bắt đầu |
 
 ### Mục tiêu

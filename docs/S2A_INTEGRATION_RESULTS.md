@@ -53,10 +53,11 @@ Xác nhận:
 
 ## Tổng kết vòng 4 (bản chạy chính thức, không inject)
 
-**PASS: 48 | FAIL: 0 | DEFERRED: 1** trên 49 case (C1–C49).
+**PASS: 48 | FAIL: 0 | DEFERRED: 1** tại thời điểm S2A vòng 4 chạy (2026-09-21).
 
-- **C16** → `DEFERRED` với note "audit qua RPC admin chưa có (S2B) — không tính PASS".
-- `RAISE NOTICE` cuối in: `S2A integration summary: PASS=48, FAIL=0, DEFERRED=1`.
+- **C16** — Lịch sử: tại S2A vòng 4 case này ở trạng thái `DEFERRED` với note "audit qua RPC admin chưa có (S2B) — không tính PASS".
+- **Cập nhật sau S2B1 vòng 4 (2026-09-22):** Migration 005 apply, `tests/s2b1-integration.sql` chạy với I1 PASS (RPC `create_class` ghi `class.create` audit đúng `actor_id`) + I2 PASS (RPC `assign_teacher` ghi `membership.assign_teacher` audit đúng `actor_id`) + H3 PASS (fault injection chứng minh audit fail → RPC rollback nghiệp vụ, exception có SQLSTATE=P0001 + marker `S2B1_H3_AUDIT_FAULT_INJECTED`). **C16 được xác minh hoàn tất và chuyển sang `PASS`** — dẫn chiếu `docs/S2B1_INTEGRATION_RESULTS.md` mục "Chi tiết I1/I2/I3". Không sửa hoặc che lịch sử; giữ nguyên ghi chú DEFERRED tại thời điểm S2A vòng 4.
+- `RAISE NOTICE` cuối in: `S2A integration summary: PASS=48, FAIL=0, DEFERRED=1` (kết quả runtime tại vòng S2A; không tự cập nhật khi rerun).
 - Không có FAIL → assertion cuối không RAISE → runner thành công.
 
 ## Đính chính mô tả C1 và C40 (Codex vòng 4 — mục 3)
@@ -105,7 +106,7 @@ Các case dùng `SET LOCAL role authenticated + set_config('request.jwt.claim.su
 | C13 | ✅ PASS | authenticated không DELETE |
 | C14 | ✅ PASS | Archive lớp giữ lịch sử |
 | C15 | ✅ PASS | Kết thúc membership giữ lịch sử |
-| **C16** | ⏸ **DEFERRED** | audit qua RPC admin chưa có (S2B) — không tính PASS |
+| **C16** | ✅ **PASS** (sau S2B1 vòng 4) | Lịch sử: DEFERRED tại S2A vòng 4. Chuyển PASS sau khi S2B1 vòng 4 xác minh RPC class + RPC membership ghi audit trong cùng transaction + audit fail → rollback. Xem `docs/S2B1_INTEGRATION_RESULTS.md` mục "Chi tiết I1/I2/I3". |
 | C17 | ✅ PASS | RLS không recursion |
 | C18 | ✅ PASS | privilege matrix OK |
 
@@ -155,7 +156,7 @@ Việc này sẽ do sprint triển khai production xử lý riêng, có kiểm s
 
 ## Giới hạn còn lại
 
-- **C16** deferred sang S2B — điều kiện bắt buộc trước khi mở giao diện quản lý lớp.
-- Chưa có RPC admin ghi qua `log_audit()` cho lớp/membership — S2B sẽ thêm 6 RPC.
+- **C16** đã chuyển từ DEFERRED → **PASS** ở S2B1 vòng 4 (2026-09-22) — xem `docs/S2B1_INTEGRATION_RESULTS.md`. Lịch sử DEFERRED tại thời điểm S2A vòng 4 vẫn được giữ ở trên.
+- 6 RPC admin ghi qua `log_audit()` cho lớp/membership đã có ở **migration 005 (S2B1)** — SHA `7647f33c…6817`, apply dev 2026-09-22.
 - Chưa test trên PostgREST HTTP endpoint (chỉ SQL direct). RLS + GRANT là nguồn thực thi cuối, đủ cho lớp DB.
 - Chưa baseline migration history trên `supabase_migrations.schema_migrations` — chờ sprint triển khai production/pilot.

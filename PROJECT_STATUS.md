@@ -1,6 +1,6 @@
 # PROJECT_STATUS — levienlanhuong.com
 
-**Cập nhật lần cuối:** 2026-09-21 (S2A vòng 4 — fail-closed harness + đính chính mô tả C1/C40)
+**Cập nhật lần cuối:** 2026-09-22 (S2B1 vòng 5 — đồng bộ tài liệu sau nghiệm thu Codex; migration 005 đã apply, 55/55 PASS, C16 chuyển sang PASS)
 **Người cập nhật:** Kỹ sư triển khai chính (Claude)
 **Vai trò giám sát:** Codex
 **Chủ dự án:** Chị Lê Viên Lan Hương
@@ -31,12 +31,17 @@
 | S2A vòng 1 — Migration 004 classes + class_memberships | Codex chưa duyệt — flagged 4 nhóm cần sửa: chuẩn hoá code/name, lifecycle, admin creator, docs audit | 2026-09-21 |
 | S2A vòng 2 — Chuẩn hoá + lifecycle + admin creator + docs audit | Codex duyệt file — cho phép apply | 2026-09-21 |
 | S2A vòng 3 — Apply migration 004 + integration test | Codex chưa duyệt — flagged 3 điểm: harness không fail-closed, C16 lưu PASS, mô tả C1/C40 quá mức | 2026-09-21 |
-| **S2A vòng 4 — Fail-closed harness + đính chính mô tả C1/C40** | **Đang chờ Codex nghiệm thu** — Q059; fail-closed đã demo có kiểm soát (runner throw khi có FAIL); 48 PASS / 0 FAIL / 1 DEFERRED; 4 SHA nguyên vẹn (KHÔNG apply lại migration) | 2026-09-21 |
+| S2A vòng 4 — Fail-closed harness + đính chính mô tả C1/C40 | Hoàn tất, Codex nghiệm thu — commit `d2c7d25` push CI xanh | 2026-09-21 |
+| S2B1 vòng 1 — 6 RPC admin quản lý lớp + audit | Codex chưa duyệt — flagged 5 nhóm: REVOKE tường minh, H3 fault injection, I3 phụ thuộc H3, docs test, sanity cú pháp | 2026-09-22 |
+| S2B1 vòng 2 — REVOKE tường minh + H3 fault injection + I3 siết | Codex chưa duyệt runtime — flagged 4 nhóm test PASS giả (H3 mọi exception, H2 không bắt NULL, H1/H2 quét audit cũ, thiếu kiểm trigger catalog) | 2026-09-22 |
+| S2B1 vòng 3 — H3 marker + H1/H2 giới hạn epoch + IS DISTINCT FROM | Codex duyệt file test — cho phép apply sau khi sửa mốc `transaction_timestamp()` | 2026-09-22 |
+| S2B1 vòng 4 — Sửa `transaction_timestamp()` + apply migration 005 + integration | Hoàn tất, Codex nghiệm thu — Q063; migration 005 SHA `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817` giữ nguyên và đã apply lên Supabase dev; **55/55 integration PASS** (H1/H2/H3 + I1/I2/I3); rollback sạch tuyệt đối; C16(S2A) chuyển sang PASS | 2026-09-22 |
+| **S2B1 vòng 5 — Đồng bộ tài liệu + commit/push** | **Đang tiến hành** — sửa hồi tố tài liệu (PROJECT_STATUS, header integration test, quét chéo docs) + commit `feat(classes): add audited admin class RPCs` + push main + CI | 2026-09-22 |
 
 ## Kho lưu trữ
 
 - **Vị trí local:** `/Users/macbook/Documents/AI/chi-lan-huong-web`
-- **Git repo:** branch `main`, HEAD `21cf3d21b3b12ce5db632b87235d597611629331` (S1B commit).
+- **Git repo:** branch `main`, HEAD `d2c7d25e9ae5a8bdee1cde6df7358978c50c0c02` (S2A commit); S2B1 vòng 4 sẽ commit tiếp theo sau khi Codex nghiệm thu.
 - **Remote GitHub:** `git@github.com:vankhanh210690-coder/chi-lan-huong-web.git` (deploy key).
 - **Tên miền:** `levienlanhuong.com` — chưa xác nhận trạng thái sở hữu/DNS (câu hỏi Q1).
 
@@ -146,9 +151,55 @@
 - Supabase Dashboard → Auth → URL Configuration → Site URL và Additional Redirect URLs: cần add `<SITE_URL>/auth/callback`.
 - **S1C chỉ triển khai code + docs.** Không tự sửa Dashboard theo Codex chỉ đạo.
 
+## S2B1 — Migration 005: 6 RPC admin quản lý lớp + audit (2026-09-22)
+
+Migration 005 (`supabase/migrations/20260922080000_admin_class_rpcs.sql`, SHA `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817`) tạo 6 RPC admin cho quản lý lớp/membership + 1 helper `_require_admin`. **Đã apply lên Supabase dev `uumqymwawytbfmiryqeo` — 2026-09-22 vòng 4** sau khi Codex duyệt file. Integration test `tests/s2b1-integration.sql`: **55/55 PASS, 0 FAIL, 0 DEFERRED** (chi tiết `docs/S2B1_INTEGRATION_RESULTS.md`); rollback sạch tuyệt đối; nhờ I1/I2/H3 PASS, C16 (audit trong RPC admin) của S2A được chuyển **DEFERRED → PASS** (lịch sử tại `docs/S2A_INTEGRATION_RESULTS.md` giữ nguyên).
+
+### Danh sách RPC (chữ ký)
+
+| Function | Signature | Return |
+|---|---|---|
+| `create_class` | `(code TEXT, name TEXT, description TEXT=NULL, start_date DATE=NULL, end_date DATE=NULL)` | UUID |
+| `update_class` | `(class_id UUID, patch JSONB)` | void |
+| `archive_class` | `(class_id UUID)` | void |
+| `assign_teacher` | `(class_id UUID, teacher_id UUID)` | UUID |
+| `add_student` | `(class_id UUID, student_id UUID)` | UUID |
+| `end_membership` | `(membership_id UUID)` | UUID |
+
+Tất cả `SECURITY DEFINER + SET search_path = public, pg_catalog`. `_require_admin()` kiểm caller qua `auth.uid()` + `is_current_user_admin()`. REVOKE ALL FROM PUBLIC; GRANT EXECUTE authenticated đúng 6 chữ ký; helper `_require_admin` không grant. `log_audit` không grant authenticated (giữ nguyên S1).
+
+### Quyết định idempotency (Codex mục IV)
+
+- **`archive_class`**: IDEMPOTENT. Nếu lớp đã `archived` → no-op, không audit thêm. Không tự kết thúc membership.
+- **`end_membership`**: IDEMPOTENT. Nếu membership đã `inactive` → no-op, không audit thêm. `ended_at = now()`.
+
+### Hợp đồng update_class (Codex mục IV.2 — JSONB patch)
+
+Tránh COALESCE để phân biệt "không truyền key" vs "clear thành NULL":
+- Whitelist keys: `name`, `description`, `start_date`, `end_date`.
+- Key có trong patch → ghi đè (kể cả `null` cho description/start_date/end_date).
+- Key không có → giữ nguyên.
+- `name = null` → RAISE `check_violation`.
+- Key ngoài whitelist (`id`, `code`, `created_by`, `status`, `created_at`, `updated_at`) → RAISE.
+- Patch rỗng `{}` → no-op, không audit.
+
+### Audit meta tối thiểu
+
+- `class.create`: `{code, name}` — không description/dates.
+- `class.update`: `{keys_updated: [...]}` — chỉ tên trường, không giá trị.
+- `class.archive`: `{}`.
+- `membership.assign_teacher`, `membership.add_student`, `membership.end`: `{class_id, user_id, membership_role}` — không email/full_name/mfa/token.
+
+### Ngoài phạm vi S2B1 (vẫn chưa làm — chuyển sang sprint sau)
+
+- **UI quản lý lớp (S2B2)** — form CRUD lớp + gán teacher/student. Đây là mục tiêu tiếp theo, chờ Codex phân công.
+- Không tạo tài khoản Auth thật ngoài fixture trong transaction test.
+- Không dùng service_role write làm đường ghi thường xuyên của giao diện — server sẽ gọi 6 RPC admin trong session của admin (đường ghi chính thức).
+- S2C (bài giảng + phân quyền lesson) chưa bắt đầu.
+
 ## S2A — Migration 004 nền tảng dữ liệu lớp học (2026-09-21)
 
-Migration 004 (`supabase/migrations/20260921090000_create_classes_and_memberships.sql`) tạo 2 bảng và bộ helper/policy để phục vụ quản lý lớp. **Đã apply lên Supabase dev `uumqymwawytbfmiryqeo` — 2026-09-21 vòng 3** sau khi Codex duyệt. 48/49 integration test PASS (chi tiết `docs/S2A_INTEGRATION_RESULTS.md`); C16 (audit qua RPC admin) deferred S2B.
+Migration 004 (`supabase/migrations/20260921090000_create_classes_and_memberships.sql`) tạo 2 bảng và bộ helper/policy để phục vụ quản lý lớp. **Đã apply lên Supabase dev `uumqymwawytbfmiryqeo` — 2026-09-21 vòng 3** sau khi Codex duyệt. Kết quả gốc S2A vòng 4: **48/49 integration PASS, 1 DEFERRED (C16 audit qua RPC admin — chờ S2B1)**. **Cập nhật sau S2B1 vòng 4 (2026-09-22):** C16 được chuyển sang **PASS** dựa trên I1/I2/H3 của `tests/s2b1-integration.sql` (chi tiết bổ sung ở cuối `docs/S2A_INTEGRATION_RESULTS.md`, phần lịch sử vẫn giữ nguyên).
 
 ### Cấu trúc
 
@@ -178,13 +229,12 @@ Migration 004 (`supabase/migrations/20260921090000_create_classes_and_membership
 
 ### Audit
 
-S2A tái sử dụng `log_audit()` của migration 001; RPC trong S2B gọi trong cùng transaction sau khi ghi thành công, meta tối thiểu (`action`, `target_type='class'|'membership'`, `target_id`, trường nghiệp vụ cần — không token/password/service key/toàn bộ profile). Test C16 (audit) là điều kiện bắt buộc trước khi mở giao diện quản lý lớp; ở S2A **chưa** chạy.
+S2A tái sử dụng `log_audit()` của migration 001; 6 RPC admin của S2B1 gọi trong cùng transaction sau khi ghi thành công, meta tối thiểu (`action`, `target_type='class'|'membership'`, `target_id`, trường nghiệp vụ cần — không token/password/service key/toàn bộ profile). Test C16 (audit) từng deferred ở S2A vòng 4 vì chưa có RPC ghi; **đã PASS ở S2B1 vòng 4 (2026-09-22)** thông qua I1/I2/H3 — điều kiện bắt buộc cho UI quản lý lớp đã đạt.
 
-### Phạm vi S2B (chưa làm)
+### Phạm vi S2B — trạng thái sau S2B1 vòng 4
 
-- RPC admin `create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership`.
-- UI danh sách lớp, form quản lý.
-- Integration test C1-C18 sẽ chạy sau khi Codex duyệt migration.
+- **S2B1 (đã xong 2026-09-22):** 6 RPC admin `create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership` (migration 005 SHA `7647f33c…6817`) — apply dev + 55/55 integration PASS + C16 PASS.
+- **S2B2 (chưa bắt đầu):** UI danh sách lớp + form quản lý (`/admin/classes`, `/teacher/classes`) — server gọi 6 RPC S2B1 trong session admin.
 
 ## Đang chờ Chị Hương xác nhận (từ đặc tả 2026-09-20)
 
