@@ -117,6 +117,20 @@ Các route nghiệp vụ chuyên sâu (viết bài, gửi ảnh, duyệt AI, xem
 
 S2A (Codex 2026-09-21) chỉ tạo lớp dữ liệu (migration 004: `classes` + `class_memberships`). Route `/teacher/classes` và `/admin/classes` đã có ở S1C nhưng vẫn là shell page ("Chức năng đang được hoàn thiện") — sẽ nối vào bảng thật ở S2B kèm RPC admin và UI.
 
+### 4.4 S2B2 — UI quản lý lớp cho admin (2026-09-23)
+
+Cập nhật danh sách route quản trị đã có UI thật:
+
+| Route | Trạng thái | Ghi chú |
+|---|---|---|
+| `/admin/classes` | ✅ UI thật (S2B2) | Danh sách + search + lọc + phân trang. |
+| `/admin/classes/new` | ✅ UI thật (S2B2) | Tạo lớp — gọi RPC `create_class`. |
+| `/admin/classes/[classId]` | ✅ UI thật (S2B2) | Chi tiết + phân công teacher/student + kết thúc thành viên + lưu trữ. |
+| `/admin/classes/[classId]/edit` | ✅ UI thật (S2B2) | Sửa lớp — gọi RPC `update_class` (JSONB patch). |
+| `/teacher/classes` | Shell placeholder | Chưa nối; sẽ làm ở sprint sau. |
+
+**Kiến trúc**: Server Component cho tải dữ liệu ban đầu; Client Component cho tương tác (dialog picker, form, filter). Server actions ở `app/(dashboard)/admin/classes/actions.ts` gọi 6 RPC qua wrapper `lib/classes/rpc.ts` (server-only), dùng session cookie admin (KHÔNG service-role). RLS admin cho phép SELECT đủ; không cần view/RPC đọc mới. Xem `docs/S2B2_IMPLEMENTATION_RESULTS.md` để chi tiết.
+
 ## 5. Hợp đồng dữ liệu — JSON schema kết quả chấm
 
 **Đây là hợp đồng cứng dùng chung** giữa AI, UI, DB, xuất PDF/Word. Mọi thay đổi cần bump `schema_version` và giữ tương thích ngược.

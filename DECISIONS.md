@@ -320,6 +320,76 @@ Tiêu chí chọn: chi phí, độ trễ, khả năng scale, khả năng debug.
 - Không dùng `act` chỉ để giả lập GitHub Actions nếu máy chưa có.
 **Hệ quả:** `docs/ARCHITECTURE.md` §3; `docs/SECURITY.md` §4.2; `docs/IMPLEMENTATION_PLAN.md` S0.
 
+## Q065 — S2B2 vòng 2: sửa 4 nhóm hành vi Codex flag (2026-09-23)
+
+**Người quyết:** Codex nghiệm thu vòng 1 ở mức cấu trúc, flagged 4 nhóm cần sửa.
+**Bối cảnh:** Vòng 1 xây được UI + 6 RPC binding + test cấu trúc; nhưng có 4 lỗi hành vi thực tế: candidate limit trước filter, `.or()` không escape đủ ký tự đặc biệt, thiếu `router.refresh()` + try/catch cho mutation/search, dead prop `refreshOnSuccess`.
+**Quyết định:**
+
+**Mục I — Candidate exclude-before-limit:**
+1. Đẩy `.not("id", "in", (...))` xuống PostgREST TRƯỚC `.limit(25)` → Postgres lọc rồi mới cắt. Chống trường hợp 25 người đầu bảng đã trong lớp → kết quả rỗng.
+2. Giới hạn `MAX_EXCLUDE_IDS = 500` UUID cho URL length (~18KB, dưới ngưỡng ~32KB Supabase Cloud/Nginx). Vượt → `ClassQueryError` friendly, đề xuất Codex duyệt RPC đọc chuyên dụng. KHÔNG tự lách bằng service-role hay migration.
+3. UUID regex strict → chống injection ký tự lạ vào chuỗi `.in()`.
+
+**Mục II — .or() escape đầy đủ:**
+1. Tách 2 tầng: `escapeIlike()` cho SQL wildcard (`\`, `%`, `_`) và `wrapForOrValue()` cho PostgREST quote (`"..."` + escape `\` `"` trong string). `buildSearchOrFilter(search)` kết hợp.
+2. Chuỗi truyền vào `.or()` giờ luôn wrap trong dấu nháy đôi → `,`, `(`, `)`, `"`, `'` không phá cấu trúc.
+3. Test kiểm CHUỖI THỰC TẾ được truyền vào `.or()` với input `A,B`, `50%`, `(A)"B`, `\`, tiếng Việt — verify không có dấu phẩy/ngoặc "thoát khỏi" quotes.
+4. Không dùng approach "xoá âm thầm ký tự hợp lệ" — tên lớp có ký tự đặc biệt vẫn tìm được.
+
+**Mục III — UI refresh + error handling:**
+1. `ConfirmActionButton` và `CandidatePicker` gọi `router.refresh()` sau mutation thành công → Server Component render lại danh sách thành viên/lớp ngay, không cần F5.
+2. Xoá prop `refreshOnSuccess` (dead prop) — hành vi mặc định LUÔN refresh khi thành công.
+3. Try/catch bao quanh `action(...)` VÀ `searchCandidatesAction(...)` — exception ngoài dự kiến → `GENERIC_ACTION_ERROR`/`GENERIC_SEARCH_ERROR` tiếng Việt, không lộ stack.
+4. `abortedRef` set true khi dialog đóng → callback của request bay không setState nữa (chống stale update sau khi dialog đóng).
+5. `seqRef` tăng dần → callback cũ bị trượt.
+6. Chống bấm lặp: `isSubmitting` (từ `useTransition`) + `disabled` + guard `if (isSubmitting) return` ở 3 vị trí + `closeOnBackdrop={!isSubmitting}`.
+7. `setLoading(false)` trong `finally` → không kẹt spinner khi throw.
+8. Không đóng dialog khi mutation thất bại — người dùng chỉnh lại và bấm lại.
+9. Module mới `app/(dashboard)/admin/classes/error-messages.ts` chứa 2 message tiếng Việt.
+
+**Mục IV — Design token + docs:**
+1. Bỏ hex hardcode `#EEF4F9` trong `candidate-picker.tsx`. Thêm token `--color-brand-navy-tint` vào `globals.css`. Token đặt tên semantic để palette đổi sang tông tím trong tương lai không phá component.
+2. Grep repo: không còn hex hardcode nào trong `app/(dashboard)/admin/classes/**` hoặc `lib/classes/**`.
+3. Docs (S2B2_IMPLEMENTATION_RESULTS.md) phân biệt rõ 4 cấp kiểm thử: (1) code/build, (2) component tự động, (3) tích hợp DB, (4) trình duyệt thực tế. Cấp 4 chưa chạy — không tuyên bố đã chạy.
+
+**Test mới (3 file, +34 test → tổng 516/516):**
+- `tests/s2b2-candidate-search.test.ts` (4 test) — mock supabase, verify exclude-before-limit.
+- `tests/s2b2-search-filter-escape.test.ts` (14 test) — kiểm chuỗi thực tế truyền vào `.or()`.
+- `tests/s2b2-ui-behavior.test.ts` (16 test) — source pattern verifier cho `ConfirmActionButton` + `CandidatePicker`: router.refresh, try/catch, abortedRef, seqRef, isSubmitting guard, finally setLoading, refreshOnSuccess đã xoá, error-messages module unit test.
+
+**Hệ quả:**
+- Migration 001-005 không đổi SHA.
+- Không tạo migration mới.
+- Không service-role, không ghi trực tiếp bảng.
+- Docs cập nhật: `docs/S2B2_IMPLEMENTATION_RESULTS.md` (vòng 2), `PROJECT_STATUS.md`, `DECISIONS.md` (file này).
+- Chưa commit/push/deploy — chờ Codex nghiệm thu ZIP v2.
+
+## Q064 — S2B2 vòng 1: UI quản lý lớp gọi 6 RPC S2B1 (2026-09-23)
+
+**Người quyết:** Kỹ sư triển khai chính (Claude), theo yêu cầu Codex.
+**Bối cảnh:** S2B1 hoàn tất — migration 005 đã apply dev, 6 RPC admin sẵn sàng ghi. Cần dựng UI quản lý lớp cho admin để chị Hương thao tác thực tế trước khi mở giao bài / bài giảng.
+**Quyết định:**
+1. **Route:** 4 route dưới `/admin/classes` — danh sách (`/admin/classes`), tạo (`/admin/classes/new`), chi tiết (`/admin/classes/[classId]`), sửa (`/admin/classes/[classId]/edit`). Không tạo route `/teacher/classes` mới trong S2B2 — placeholder giữ nguyên.
+2. **Đường đọc:** `createSupabaseServerClient()` (session cookie admin) → RLS `classes_select_admin` / `memberships_select_admin` / `profiles_select_admin`. Đủ để đọc classes, memberships (mọi status), profiles (candidate teacher/student). Không cần RPC đọc mới, không nới lỏng RLS.
+3. **Đường ghi:** 6 RPC S2B1 gọi qua `lib/classes/rpc.ts` bằng `createSupabaseServerClient()`. `auth.uid()` trong RPC = admin. Không service-role. `RpcResult<T>` (không throw).
+4. **Server actions:** `app/(dashboard)/admin/classes/actions.ts` + `candidate-actions.ts` — 2 lớp guard (`getSessionContext()` action layer + `_require_admin()` DB layer). Không nhận `actor_id`/`created_by`/`timestamp` từ client.
+5. **Ánh xạ lỗi tập trung:** `lib/classes/errors.ts` với SQLSTATE table + message pattern rules. Không lộ SQL/stack/schema/service key.
+6. **Component chung mới:** `Dialog` (WAI-ARIA + focus trap + ESC), `Select`, `Textarea`. Dùng portal `createPortal` cho dialog.
+7. **UX**:
+   - Confirm dialog cho lưu trữ + kết thúc phân công + kết thúc tham gia; label cụ thể (không "OK").
+   - Không optimistic update cho archive/end_membership — đợi RPC + revalidatePath.
+   - Debounce 300 ms cho search filter + 250 ms cho candidate picker; race-safe qua seqRef.
+   - Mobile: bảng đổi thành card list. Dialog full-width bottom sheet trên mobile.
+   - `beforeunload` cảnh báo dirty form edit.
+8. **Test:** 8 file test mới (74 test) bao phủ role guard × 6 action, RPC binding, error mapping, filter normalization, no-direct-writes, no-client-service-role, admin layout guard, route exist, format helpers. Tổng 482/482 PASS.
+9. **Không làm:** S2B2 UI trong S2B2 — bulk operation, restore archived class, teacher-side UI, giao bài, bài giảng, audit UI. Không migration mới.
+**Hệ quả:**
+- Docs mới: `docs/S2B2_IMPLEMENTATION_RESULTS.md`.
+- Docs cập nhật: `PROJECT_STATUS.md`, `DECISIONS.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/SECURITY.md`.
+- Migration 001-005 không đổi SHA. Migration 005 không re-apply.
+- Chưa commit, chưa push, chưa deploy — chờ Codex nghiệm thu ZIP review.
+
 ## Q063 — S2B1 vòng 4: sửa mốc transaction_timestamp() + apply migration 005 + 55/55 integration PASS (2026-09-22)
 
 **Người quyết:** Codex, sau khi review S2B1 vòng 3.

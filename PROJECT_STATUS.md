@@ -1,6 +1,6 @@
 # PROJECT_STATUS — levienlanhuong.com
 
-**Cập nhật lần cuối:** 2026-09-22 (S2B1 vòng 5 — đồng bộ tài liệu sau nghiệm thu Codex; migration 005 đã apply, 55/55 PASS, C16 chuyển sang PASS)
+**Cập nhật lần cuối:** 2026-09-23 (S2B2 vòng 3 — Codex nghiệm thu vòng 2, cho phép commit/push; 516/516 test PASS; đang commit/push với message `feat(classes): add admin class management UI`)
 **Người cập nhật:** Kỹ sư triển khai chính (Claude)
 **Vai trò giám sát:** Codex
 **Chủ dự án:** Chị Lê Viên Lan Hương
@@ -36,7 +36,10 @@
 | S2B1 vòng 2 — REVOKE tường minh + H3 fault injection + I3 siết | Codex chưa duyệt runtime — flagged 4 nhóm test PASS giả (H3 mọi exception, H2 không bắt NULL, H1/H2 quét audit cũ, thiếu kiểm trigger catalog) | 2026-09-22 |
 | S2B1 vòng 3 — H3 marker + H1/H2 giới hạn epoch + IS DISTINCT FROM | Codex duyệt file test — cho phép apply sau khi sửa mốc `transaction_timestamp()` | 2026-09-22 |
 | S2B1 vòng 4 — Sửa `transaction_timestamp()` + apply migration 005 + integration | Hoàn tất, Codex nghiệm thu — Q063; migration 005 SHA `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817` giữ nguyên và đã apply lên Supabase dev; **55/55 integration PASS** (H1/H2/H3 + I1/I2/I3); rollback sạch tuyệt đối; C16(S2A) chuyển sang PASS | 2026-09-22 |
-| **S2B1 vòng 5 — Đồng bộ tài liệu + commit/push** | **Đang tiến hành** — sửa hồi tố tài liệu (PROJECT_STATUS, header integration test, quét chéo docs) + commit `feat(classes): add audited admin class RPCs` + push main + CI | 2026-09-22 |
+| S2B1 vòng 5 — Đồng bộ tài liệu + commit/push | Hoàn tất — commit `850a0c8`, GitHub Actions CI run 35705970183 xanh; remote HEAD khớp local | 2026-09-22 |
+| S2B2 vòng 1 — UI quản lý lớp (4 route + 6 RPC binding + 8 test file) | Codex nghiệm thu ở mức cấu trúc — flagged 4 nhóm hành vi cần sửa vòng 2; 482/482 test PASS | 2026-09-23 |
+| S2B2 vòng 2 — Sửa 4 nhóm Codex flag: exclude-before-limit, .or() escape, router.refresh() + try/catch, semantic token | Codex nghiệm thu — ZIP v2 SHA `6d0efe81…9023bd`; 516/516 test PASS; migration 001-005 SHA không đổi; cho phép commit/push | 2026-09-23 |
+| **S2B2 vòng 3 — Commit + push S2B2 với message `feat(classes): add admin class management UI`** | **Đang tiến hành** — cập nhật docs sau nghiệm thu + commit/push main + verify GitHub Actions CI xanh | 2026-09-23 |
 
 ## Kho lưu trữ
 

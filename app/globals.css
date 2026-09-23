@@ -4,6 +4,13 @@
   --color-brand-navy: #234e70;
   --color-brand-navy-hover: #1c405a;
   --color-brand-navy-active: #16344a;
+  /**
+   * Tint nhạt của navy — dùng cho vùng chọn (radio đã chọn, item highlight)
+   * trong dialog picker. Palette chính thức sẽ chuyển sang tông tím theo
+   * yêu cầu Chị Hương ở giai đoạn thiết kế riêng; token đặt tên semantic
+   * (tint) để đổi giá trị không phá component.
+   */
+  --color-brand-navy-tint: #eef4f9;
   --color-brand-teal: #2a7f7f;
   --color-bg: #f7fafc;
   --color-surface: #ffffff;

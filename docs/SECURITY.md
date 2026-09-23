@@ -67,6 +67,8 @@
 
 **Trạng thái (2026-09-22):** migration 005 SHA `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817` đã apply lên Supabase dev `uumqymwawytbfmiryqeo`. Integration test `tests/s2b1-integration.sql`: 55 PASS / 0 FAIL / 0 DEFERRED. Chi tiết `docs/S2B1_INTEGRATION_RESULTS.md`.
 
+**S2B2 (2026-09-23):** UI quản trị lớp nối vào 6 RPC S2B1 qua `lib/classes/rpc.ts` (server-only wrapper) — dùng `createSupabaseServerClient()` (session cookie admin), KHÔNG service-role. Server action layer + DB layer đều kiểm quyền độc lập. Test tĩnh `tests/s2b2-no-direct-writes.test.ts` chống mọi `.from("classes"|"class_memberships").insert/.update/.delete/.upsert` trong code UI, và chặn `"use client"` file import `createSupabaseAdminClient` / `SUPABASE_SERVICE_ROLE_KEY`. Chi tiết `docs/S2B2_IMPLEMENTATION_RESULTS.md`.
+
 
 - 6 RPC admin — đường ghi chính thức cho lớp/membership (thay service_role write):
   - `create_class(code, name, description?, start_date?, end_date?)` → UUID.
