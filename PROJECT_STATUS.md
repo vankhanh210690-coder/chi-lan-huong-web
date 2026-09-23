@@ -1,6 +1,6 @@
 # PROJECT_STATUS — levienlanhuong.com
 
-**Cập nhật lần cuối:** 2026-09-23 (S2B2 vòng 3 — Codex nghiệm thu vòng 2, cho phép commit/push; 516/516 test PASS; đang commit/push với message `feat(classes): add admin class management UI`)
+**Cập nhật lần cuối:** 2026-09-23 (S2B2.5 vòng 1 — Runtime UI smoke test **DEFERRED**: Codex chốt hoãn để tránh tạo tài khoản dev không cần thiết; S2B2 code/UI đã đóng ở lớp code/build/test tự động — commit `2a75833`, CI xanh, 516/516 test PASS; chi tiết `docs/S2B2_RUNTIME_RESULTS.md`)
 **Người cập nhật:** Kỹ sư triển khai chính (Claude)
 **Vai trò giám sát:** Codex
 **Chủ dự án:** Chị Lê Viên Lan Hương
@@ -39,7 +39,8 @@
 | S2B1 vòng 5 — Đồng bộ tài liệu + commit/push | Hoàn tất — commit `850a0c8`, GitHub Actions CI run 35705970183 xanh; remote HEAD khớp local | 2026-09-22 |
 | S2B2 vòng 1 — UI quản lý lớp (4 route + 6 RPC binding + 8 test file) | Codex nghiệm thu ở mức cấu trúc — flagged 4 nhóm hành vi cần sửa vòng 2; 482/482 test PASS | 2026-09-23 |
 | S2B2 vòng 2 — Sửa 4 nhóm Codex flag: exclude-before-limit, .or() escape, router.refresh() + try/catch, semantic token | Codex nghiệm thu — ZIP v2 SHA `6d0efe81…9023bd`; 516/516 test PASS; migration 001-005 SHA không đổi; cho phép commit/push | 2026-09-23 |
-| **S2B2 vòng 3 — Commit + push S2B2 với message `feat(classes): add admin class management UI`** | **Đang tiến hành** — cập nhật docs sau nghiệm thu + commit/push main + verify GitHub Actions CI xanh | 2026-09-23 |
+| S2B2 vòng 3 — Commit + push S2B2 | Hoàn tất — commit `2a75833`, GitHub Actions CI run `35837321767` xanh; remote HEAD khớp local | 2026-09-23 |
+| **S2B2.5 vòng 1 — Runtime UI smoke test** | **DEFERRED** — Codex chốt hoãn (không tạo tài khoản dev, không chạy smoke test ở thời điểm này). Xác nhận Supabase dev có 0 auth_users/profiles/classes trên `uumqymwawytbfmiryqeo`; không có công cụ điều khiển trình duyệt. Runtime verification sẽ reopen trước bản demo/pilot theo checklist A-H đã lưu ở `docs/S2B2_RUNTIME_RESULTS.md`. **Việc hoãn không đồng nghĩa UI đã PASS thực tế.** | 2026-09-23 |
 
 ## Kho lưu trữ
 
