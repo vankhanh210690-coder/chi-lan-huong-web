@@ -83,6 +83,23 @@
 - **Audit trong cùng transaction** qua `log_audit(action, target_type, target_id, meta)`. Meta chỉ chứa key nghiệp vụ tối thiểu (không email, full_name, mfa_enrolled, token, service key).
 - **Idempotency**: `archive_class` (đã archived) và `end_membership` (đã inactive) là no-op, không audit thêm.
 
+### 3.1i Bài giảng và phân quyền bài giảng (Codex S2C1 vòng 1 → vòng 4 — migration 006)
+
+**Trạng thái vòng 4 (2026-09-24):** migration 006 SHA `77f1c688f6c34b0aff16e86bb31609106d13c35d5c784967f320cde167e7698d` **ĐÃ apply** lên Supabase dev `chi-lan-huong-web-dev` (ref `uumqymwawytbfmiryqeo`). Integration runtime **74/74 PASS, 0 FAIL, 0 DEFERRED** trong 1 transaction BEGIN/ROLLBACK. Rollback sạch tuyệt đối (0 fixture leak). Post-apply: 3 bảng + 3 helper + 4 trigger fn + 11 policy tồn tại; grants `authenticated` chỉ SELECT; PUBLIC/anon 0 quyền. Xem `docs/S2C1_INTEGRATION_RESULTS.md`.
+
+- 3 bảng: `lessons`, `lesson_class_permissions` (LCP), `lesson_user_permissions` (LUP). Xem `docs/DATABASE.md` §3.3.
+- MVP CHỈ chấp nhận `source_type='external_link'` — Q044 chấp nhận link GitHub Pages công khai + cảnh báo UI + audit view.
+- **URL validation (fail-closed)**: CHECK regex `^https://…$` — chặn `http`, `javascript:`, `data:`, `file:`, protocol-relative `//`, và credential `https://user:pass@…`. Không hard-code allowlist `github.io` (chưa chốt) — thiết kế cho phép bổ sung sau bằng migration.
+- **Skill**: CHECK whitelist `{writing,vocabulary,grammar,listening,reading}` — không 'speaking' (Q002 + Q035).
+- **Soft archive**: `status ∈ {active, archived}` + `archived_at`; không hard-delete từ luồng nghiệp vụ. Trigger chặn un-archive trực tiếp qua UPDATE — sẽ đi qua RPC S2C2.
+- **Lifecycle permission**: `revoked_at IS NULL` = active, `revoked_at IS NOT NULL` = revoked. Partial unique index `(lesson_id, class_id|user_id) WHERE revoked_at IS NULL` — hỗ trợ cấp lại an toàn.
+- **Quyền chồng lấp**: student có thể có cả LCP + LUP; revoke một đường không mất quyền nếu đường kia còn active. Chỉ mất quyền khi tất cả đường cấp hợp lệ đều hết hiệu lực + lesson vẫn active + profile active + (nếu LCP) membership vẫn active.
+- **Trigger validate fail-closed**: chặn cấp LUP cho admin/teacher/inactive user; chặn cấp cho lesson/class archived; `granted_by`/`created_by` immutable; không unset revoked_at ("un-revoke").
+- **RLS ENABLE + FORCE**. `REVOKE ALL FROM PUBLIC, anon, authenticated`; `GRANT SELECT TO authenticated` (không INSERT/UPDATE/DELETE — đi qua RPC S2C2).
+- **Helper chống recursion**: `can_current_user_view_lesson(uuid)` SECURITY DEFINER STABLE — bypass RLS khi đọc bảng phụ, chỉ trả BOOLEAN. `is_lesson_creator(uuid)` cho teacher creator policy. **`is_teacher_of_student(uuid)` vòng 2** — cho phép teacher xem LUP của student trong lớp mình phụ trách (SECURITY DEFINER STABLE, kiểm caller là teacher active + ≥ 1 lớp active chung với target student active).
+- **Audit view (S2C2)**: UI KHÔNG mở `source_url` trực tiếp; RPC/server action sẽ ghi `lesson.view` trước khi trả URL. Meta: `actor_id` (`auth.uid()`), `lesson_id`, `timestamp` server — KHÔNG email/token/URL có query nhạy cảm. Vì GH Pages là public, audit chỉ chứng minh thao tác mở qua hệ thống, KHÔNG ngăn chia sẻ URL. UI S2C3 hiện badge "Bài giảng công khai — không chia sẻ liên kết ra ngoài."
+- **Không tuyên bố bảo vệ hoàn toàn nội dung GH Pages** (Q008 vẫn để mở phương án 2/3 cho tương lai).
+
 ### 3.1g Đường ghi nghiệp vụ chính thức (Codex S2A vòng 2 — mục 4)
 
 Áp dụng cho tất cả sprint S2 trở đi:

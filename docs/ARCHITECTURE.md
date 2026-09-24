@@ -131,6 +131,19 @@ Cập nhật danh sách route quản trị đã có UI thật:
 
 **Kiến trúc**: Server Component cho tải dữ liệu ban đầu; Client Component cho tương tác (dialog picker, form, filter). Server actions ở `app/(dashboard)/admin/classes/actions.ts` gọi 6 RPC qua wrapper `lib/classes/rpc.ts` (server-only), dùng session cookie admin (KHÔNG service-role). RLS admin cho phép SELECT đủ; không cần view/RPC đọc mới. Xem `docs/S2B2_IMPLEMENTATION_RESULTS.md` để chi tiết.
 
+### 4.5 S2C1 — Bài giảng và phân quyền (2026-09-24, vòng 4 ĐÃ apply — chờ Codex nghiệm thu)
+
+**Migration 006** (`supabase/migrations/20260923110000_create_lessons_and_permissions.sql`, SHA `77f1c688…7698d`) **đã apply** Supabase dev `uumqymwawytbfmiryqeo` (2026-09-24). Tạo 3 bảng, **7 function** (3 helper + 4 trigger), **11 RLS policy**. Chỉ lớp dữ liệu — không tạo RPC/UI trong S2C1. Integration runtime 74/74 PASS, rollback sạch. Chi tiết `docs/S2C1_INTEGRATION_RESULTS.md`.
+
+- **`lessons`**: metadata bài giảng. MVP `source_type='external_link'` (Q044 chấp nhận link GitHub Pages công khai + badge cảnh báo + audit view). HTTPS-only regex; chặn `http`, `javascript:`, `data:`, `file:`, protocol-relative, credential trong URL. Skill whitelist (không speaking). Soft archive qua `status`+`archived_at`.
+- **`lesson_class_permissions`** (LCP) + **`lesson_user_permissions`** (LUP): 2 bảng tách theo Codex A6. Lifecycle `revoked_at IS NULL` = active. Partial unique index hỗ trợ cấp lại sau revoke. LUP chỉ cho student active — chặn admin/teacher target.
+- **Helper `can_current_user_view_lesson(uuid)`** SECURITY DEFINER STABLE — chống recursion RLS; kiểm 2 đường quyền (LCP qua `class_memberships` active + LUP).
+- **Quyền chồng lấp**: revoke một đường không mất quyền nếu đường còn lại vẫn active.
+
+**Bước tiếp:**
+- **S2C2** (chưa bắt đầu): RPC admin/teacher `create_lesson`, `update_lesson`, `archive_lesson`, `grant_lesson_class`, `revoke_lesson_class`, `grant_lesson_user`, `revoke_lesson_user`, `record_lesson_view`. Audit `lesson.*` trong cùng transaction.
+- **S2C3** (chưa bắt đầu): UI thư viện — admin/teacher CRUD + phân quyền; student browse + click → server action ghi audit → mở tab mới với badge "Bài giảng công khai — không chia sẻ liên kết ra ngoài".
+
 ## 5. Hợp đồng dữ liệu — JSON schema kết quả chấm
 
 **Đây là hợp đồng cứng dùng chung** giữa AI, UI, DB, xuất PDF/Word. Mọi thay đổi cần bump `schema_version` và giữ tương thích ngược.
@@ -429,9 +442,9 @@ Nếu bất kỳ test nào fail → block S4 nghiệm thu.
 
 ## 9. Bảo vệ bài giảng — 3 phương án
 
-Codex yêu cầu (Q008) phân tích rõ, chưa chốt.
+**Trạng thái (2026-09-23, sau S2C1):** Codex chốt Phương án 1 cho MVP (Q044) với cảnh báo UI + audit view; Phương án 2/3 để mở cho sprint tương lai khi có bản mẫu HTML thực tế (Q008). Migration 006 CHỈ triển khai `source_type='external_link'` — không giữ chỗ giả cho `internal_html`/`packaged`; khi cần bổ sung sẽ có migration mới với Codex duyệt riêng.
 
-### Phương án 1 — Link GitHub Pages công khai + cảnh báo (MVP mặc định)
+### Phương án 1 — Link GitHub Pages công khai + cảnh báo (MVP mặc định — chốt Q044)
 
 | Tiêu chí | Đánh giá |
 |---|---|

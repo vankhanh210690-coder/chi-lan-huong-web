@@ -1,6 +1,6 @@
 # PROJECT_STATUS — levienlanhuong.com
 
-**Cập nhật lần cuối:** 2026-09-23 (S2B2.5 vòng 1 — Runtime UI smoke test **DEFERRED**: Codex chốt hoãn để tránh tạo tài khoản dev không cần thiết; S2B2 code/UI đã đóng ở lớp code/build/test tự động — commit `2a75833`, CI xanh, 516/516 test PASS; chi tiết `docs/S2B2_RUNTIME_RESULTS.md`)
+**Cập nhật lần cuối:** 2026-09-24 (S2C1 vòng 4 — Codex duyệt apply. Migration 006 SHA `77f1c688…7698d` APPLY thành công lên Supabase dev `uumqymwawytbfmiryqeo`; integration runtime **74/74 PASS, 0 FAIL, 0 DEFERRED**; rollback sạch; 3 bảng + 3 helper + 4 trigger + 11 policy verified. Chi tiết `docs/S2C1_INTEGRATION_RESULTS.md`. **CHƯA commit/push, chờ Codex nghiệm thu vòng 4**)
 **Người cập nhật:** Kỹ sư triển khai chính (Claude)
 **Vai trò giám sát:** Codex
 **Chủ dự án:** Chị Lê Viên Lan Hương
@@ -40,7 +40,11 @@
 | S2B2 vòng 1 — UI quản lý lớp (4 route + 6 RPC binding + 8 test file) | Codex nghiệm thu ở mức cấu trúc — flagged 4 nhóm hành vi cần sửa vòng 2; 482/482 test PASS | 2026-09-23 |
 | S2B2 vòng 2 — Sửa 4 nhóm Codex flag: exclude-before-limit, .or() escape, router.refresh() + try/catch, semantic token | Codex nghiệm thu — ZIP v2 SHA `6d0efe81…9023bd`; 516/516 test PASS; migration 001-005 SHA không đổi; cho phép commit/push | 2026-09-23 |
 | S2B2 vòng 3 — Commit + push S2B2 | Hoàn tất — commit `2a75833`, GitHub Actions CI run `35837321767` xanh; remote HEAD khớp local | 2026-09-23 |
-| **S2B2.5 vòng 1 — Runtime UI smoke test** | **DEFERRED** — Codex chốt hoãn (không tạo tài khoản dev, không chạy smoke test ở thời điểm này). Xác nhận Supabase dev có 0 auth_users/profiles/classes trên `uumqymwawytbfmiryqeo`; không có công cụ điều khiển trình duyệt. Runtime verification sẽ reopen trước bản demo/pilot theo checklist A-H đã lưu ở `docs/S2B2_RUNTIME_RESULTS.md`. **Việc hoãn không đồng nghĩa UI đã PASS thực tế.** | 2026-09-23 |
+| S2B2.5 vòng 1 — Runtime UI smoke test | DEFERRED — Codex chốt hoãn (không tạo tài khoản dev). Commit `998c328` ghi nhận trạng thái, CI xanh. Việc hoãn không đồng nghĩa UI đã PASS thực tế | 2026-09-23 |
+| S2C1 vòng 1 — Migration 006: lessons + phân quyền (LCP + LUP) | Codex nghiệm thu ZIP v1 — flagged 4 nhóm hành vi: fixture archived, revoke immutable, server-set archived_at, teacher LUP scope | 2026-09-23 |
+| S2C1 vòng 2 — Sửa 4 nhóm Codex flag | Codex nghiệm thu ZIP v2 — flagged tiếp 4 nhóm: TS3 PASS giả, helper target profile check, H1 sweep 3 helpers, canonical case count | 2026-09-23 |
+| S2C1 vòng 3 — Sửa 4 nhóm Codex flag từ ZIP v2 | Codex nghiệm thu ZIP v3 — duyệt apply migration + integration runtime | 2026-09-23 |
+| **S2C1 vòng 4 — Apply migration 006 + integration runtime PASS** | **Đang chờ Codex nghiệm thu vòng 4** — Migration 006 apply Supabase dev `uumqymwawytbfmiryqeo`; SHA `77f1c688…7698d` không đổi; **74/74 integration PASS, 0 FAIL, 0 DEFERRED** (H1_FUNCTION_COUNT bổ sung vòng 4); rollback sạch; 82/82 static test PASS; tổng test dự án 598/598 PASS; migration 001-005 SHA không đổi | 2026-09-24 |
 
 ## Kho lưu trữ
 

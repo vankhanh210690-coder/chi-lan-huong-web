@@ -24,10 +24,10 @@ Auth & Người dùng
 └── audit_logs               (mọi thao tác nhạy cảm, immutable)
 
 Lớp & Quyền
-├── classes
-├── class_members            (nhiều-nhiều student ↔ class + teacher chủ nhiệm)
-├── lesson_class_permissions (bài giảng ↔ class — Codex A6 tách bảng)
-└── lesson_user_permissions  (bài giảng ↔ user cá nhân — Codex A6 tách bảng)
+├── classes                  (Migration 004 — S2A)
+├── class_memberships        (nhiều-nhiều student/teacher ↔ class — Migration 004 S2A, thay `class_members` cũ)
+├── lesson_class_permissions (bài giảng ↔ class — Migration 006 S2C1, tách bảng theo Codex A6)
+└── lesson_user_permissions  (bài giảng ↔ user cá nhân — Migration 006 S2C1, tách bảng theo Codex A6)
 
 Bài giảng & Lỗi
 ├── lessons                  (link GitHub Pages + metadata)
@@ -120,12 +120,15 @@ CREATE TABLE profiles (
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY profiles_select_self       ON profiles FOR SELECT USING (id = auth.uid());
+-- Ghi chú S2A vòng 1: bảng `class_members` bản đặc tả gốc đã đổi thành
+-- `class_memberships` (Migration 004) với `membership_role` thay `role_in_class`.
 CREATE POLICY profiles_select_teacher    ON profiles FOR SELECT USING (
   EXISTS (
-    SELECT 1 FROM class_members cm_student
-    JOIN   class_members cm_teacher ON cm_teacher.class_id = cm_student.class_id
-    WHERE  cm_student.user_id = profiles.id AND cm_student.role_in_class = 'student'
-      AND  cm_teacher.user_id = auth.uid() AND cm_teacher.role_in_class = 'teacher'
+    SELECT 1 FROM class_memberships cm_student
+    JOIN   class_memberships cm_teacher ON cm_teacher.class_id = cm_student.class_id
+    WHERE  cm_student.user_id = profiles.id AND cm_student.membership_role = 'student'
+      AND  cm_teacher.user_id = auth.uid() AND cm_teacher.membership_role = 'teacher'
+      AND  cm_student.status = 'active' AND cm_teacher.status = 'active'
   )
 );
 CREATE POLICY profiles_select_admin      ON profiles FOR SELECT USING (
@@ -231,51 +234,44 @@ CREATE INDEX class_memberships_class_role_idx ON public.class_memberships (class
 - Trigger `tg_validate_admin_creator` dùng chung cả 2 bảng — INSERT: `created_by` phải là admin đang active; UPDATE: `created_by` là immutable. SECURITY DEFINER + SET search_path + REVOKE PUBLIC.
 - Trigger `tg_class_memberships_validate` sau vòng 2 chỉ kiểm cross-table (role khớp, is_active); lifecycle đã chuyển sang CHECK.
 
-### 3.3 `lessons` + `lesson_class_permissions` + `lesson_user_permissions`
+### 3.3 `lessons` + `lesson_class_permissions` + `lesson_user_permissions` (Migration 006 — Codex S2C1)
 
-```sql
-CREATE TABLE lessons (
-  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  title          TEXT NOT NULL,
-  slug           TEXT UNIQUE NOT NULL,
-  program        TEXT,             -- "B1 Handbook" | "B2 CH" | "IELTS Prep" | ...
-  level          TEXT,             -- B1 | B2 | ...
-  skill          TEXT,             -- writing | vocabulary | grammar | listening | reading (KHÔNG speaking — xem Q002)
-  topic          TEXT,
-  order_no       INT,
-  source_type    TEXT NOT NULL DEFAULT 'external_link' CHECK (source_type IN ('external_link','internal_html','packaged')),
-  source_url     TEXT,             -- dùng khi source_type = external_link (GH Pages)
-  content_ref    TEXT,             -- storage path khi internal_html/packaged (G2)
-  is_public_warning BOOLEAN NOT NULL DEFAULT TRUE,  -- bật badge cảnh báo nếu external_link
-  created_by     UUID NOT NULL REFERENCES profiles(id),
-  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at     TIMESTAMPTZ
-);
+**Ghi chú lịch sử:** bản vòng 3 (S0) đặc tả `source_type` gồm cả `internal_html`/`packaged`, FK `ON DELETE CASCADE`, và `deleted_at` cho lessons. Codex chốt ở S2C1 (2026-09-23): MVP CHỈ chấp nhận `source_type='external_link'` (Q044) — không giữ chỗ giả cho phương án chưa triển khai; FK đổi thành `ON DELETE RESTRICT` (đồng bộ convention S2A "bảo toàn lịch sử"); soft archive qua `status` + `archived_at` (đồng bộ `classes`). Đoạn dưới là spec chính thức của Migration 006.
 
--- Codex A6: Tách bảng thay vì polymorphic để có FK đầy đủ.
-CREATE TABLE lesson_class_permissions (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  lesson_id     UUID NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
-  class_id      UUID NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
-  granted_by    UUID NOT NULL REFERENCES profiles(id),
-  granted_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  revoked_at    TIMESTAMPTZ,
-  UNIQUE (lesson_id, class_id)
-);
+- **`public.lessons`**:
+  - `id` UUID PK; `title` (btrim, 1-200); `slug` (btrim, 1-120, charset `[a-z0-9-]`, unique case-insensitive qua `LOWER(slug)`);
+  - `description` (≤4000); `program`, `level`, `topic` TEXT; `order_no` INT ≥ 0;
+  - `skill` CHECK `IN ('writing','vocabulary','grammar','listening','reading')` — **không 'speaking'** (Q002 + Q035);
+  - `source_type` CHECK `= 'external_link'` (MVP CHỈ external — Q044); `source_url` NOT NULL, CHECK regex `^https://…` chặn `http`/`javascript`/`data`/`file`/`//` + chặn credential `user:pass@`; giới hạn độ dài 12-2048;
+  - `is_public_warning` BOOLEAN DEFAULT TRUE (bật badge cảnh báo);
+  - `status` ∈ `{active, archived}`; `archived_at` — CHECK lifecycle 2 chiều;
+  - `created_by` FK profiles RESTRICT; timestamps.
 
-CREATE TABLE lesson_user_permissions (
-  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  lesson_id     UUID NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
-  user_id       UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  granted_by    UUID NOT NULL REFERENCES profiles(id),
-  granted_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  revoked_at    TIMESTAMPTZ,
-  UNIQUE (lesson_id, user_id)
-);
-```
+- **`public.lesson_class_permissions`** (LCP):
+  - FK `lesson_id` → lessons, `class_id` → classes, `granted_by` + `revoked_by` → profiles — TẤT CẢ `ON DELETE RESTRICT`;
+  - `granted_at`, `revoked_at` timestamps; CHECK lifecycle: `(revoked_at IS NULL AND revoked_by IS NULL)` OR `(revoked_at IS NOT NULL AND revoked_by IS NOT NULL AND revoked_at >= granted_at)`;
+  - Partial unique index `(lesson_id, class_id) WHERE revoked_at IS NULL` — hỗ trợ cấp lại sau revoke.
 
-**Ngăn** (Codex A6): FK CASCADE + UNIQUE đảm bảo không cấp quyền cho class/user không tồn tại và không có bản ghi trùng.
+- **`public.lesson_user_permissions`** (LUP): tương tự LCP với `user_id` → profiles; target user PHẢI role='student' AND is_active=TRUE (trigger `tg_validate_lup` chặn cấp cho admin/teacher/inactive).
+
+**Function/trigger:**
+
+- `tg_validate_lesson_creator` (BEFORE INSERT/UPDATE lessons): INSERT — `created_by` admin/teacher active + không cho INSERT status archived; UPDATE — `created_by`/`created_at` immutable; không cho un-archive (archived → active) qua UPDATE.
+- `tg_validate_lcp`/`tg_validate_lup` (BEFORE INSERT/UPDATE): chặn cấp cho lesson/class không active, chặn LUP cho non-student/inactive, `granted_by` immutable, revoke immutable (không unset revoked_at).
+- `tg_lessons_touch_updated_at` (BEFORE UPDATE lessons): cập nhật `updated_at`.
+- `is_lesson_creator(uuid)`: STABLE — kiểm caller là creator.
+- `can_current_user_view_lesson(uuid)`: STABLE — chống recursion RLS; trả TRUE nếu caller active + lesson active + có LUP active hoặc LCP active với membership student active.
+
+**RLS**: ENABLE + FORCE cả 3 bảng. `REVOKE ALL FROM PUBLIC, anon, authenticated` sau đó `GRANT SELECT TO authenticated`. Không có policy INSERT/UPDATE/DELETE. Đường ghi chính thức = RPC admin/teacher S2C2 (chưa xây).
+
+**Policy SELECT (11 tổng — cập nhật vòng 2):**
+- `lessons_select_admin` / `lessons_select_teacher_own` (creator) / `lessons_select_student_via_permission` (active + can_view).
+- `lcp_select_admin` / `lcp_select_teacher_of_class` / `lcp_select_teacher_lesson_creator` / `lcp_select_student_in_class` (chỉ khi lesson active + permission active).
+- `lup_select_admin` / `lup_select_teacher_lesson_creator` / **`lup_select_teacher_of_student`** (vòng 2 — teacher xem LUP của student trong lớp mình phụ trách, kể cả lesson do teacher khác tạo) / `lup_select_own` (chỉ chính mình + permission active + lesson active).
+
+**Audit view (S2C2):** UI không mở `source_url` trực tiếp mà không ghi `lesson.view`; RPC/server action sẽ ghi `log_audit` trước khi trả URL. Meta chỉ có `actor_id` (từ `auth.uid()`), `lesson_id`, `timestamp` server — không email, token, hay URL có query nhạy cảm.
+
+**Cảnh báo public (Q044):** vì GH Pages là link công khai, audit chỉ chứng minh thao tác mở qua hệ thống, KHÔNG ngăn người dùng chia sẻ URL. UI S2C3 phải hiện badge "Bài giảng công khai — không chia sẻ liên kết ra ngoài." Không tuyên bố bảo vệ hoàn toàn.
 
 ### 3.4 `error_categories` (MVP) + `lesson_error_links` (**Post-MVP — Q043**)
 
@@ -781,8 +777,8 @@ CREATE INDEX idx_audit_action ON audit_logs(action, created_at DESC);
 ## 4. RLS — quy tắc chính (tổng quan, chi tiết viết theo migration)
 
 - **profiles**: SELECT/UPDATE của mình; teacher SELECT của học viên trong lớp mình; admin all + audit log.
-- **classes / class_members**: student SELECT chỉ lớp mình. Teacher CRUD lớp mình chủ nhiệm. Admin all.
-- **lessons**: student SELECT lessons có `lesson_class_permissions` khớp class mình (qua `class_members`) hoặc `lesson_user_permissions` khớp user. Teacher CRUD lessons mình tạo (hoặc admin gán). Admin all.
+- **classes / class_memberships** (Migration 004 S2A): student SELECT chỉ lớp mình. Teacher SELECT lớp mình phụ trách. Admin all. Đường ghi: 6 RPC admin của S2B1 (không INSERT/UPDATE/DELETE trực tiếp cho authenticated).
+- **lessons / lesson_class_permissions / lesson_user_permissions** (Migration 006 S2C1): student SELECT lessons active có `lesson_class_permissions` active khớp class mình (qua `class_memberships` active với `membership_role='student'`) hoặc `lesson_user_permissions` active khớp user. Teacher SELECT lessons mình tạo (kể cả archived để review) + permission trong phạm vi mình quản lý. Admin all. Đường ghi: sẽ có RPC admin/teacher ở S2C2.
 - **exam_prompts**: student **KHÔNG** SELECT trực tiếp (chỉ qua assignment). Teacher SELECT của mình + shared. Admin all.
 - **assignments**: student SELECT khi có bản ghi `assignment_class_targets` khớp class mình hoặc `assignment_user_targets` khớp user. Teacher CRUD của mình + WITH CHECK lớp thuộc quyền chủ nhiệm. Admin all.
 - **submissions**: student CRUD của mình (soft delete không cho); teacher SELECT trong lớp mình; admin all.
@@ -793,9 +789,11 @@ CREATE INDEX idx_audit_action ON audit_logs(action, created_at DESC);
 
 ## 5. Migration & seed
 
-**Migration history baseline (Codex S2A vòng 4):** Supabase dev hiện KHÔNG dùng bảng `supabase_migrations.schema_migrations`; migration 001-005 đã được apply trực tiếp qua SQL runner. Trước khi dùng `supabase db push` hoặc triển khai môi trường mới, PHẢI thực hiện bước baseline / repair migration history có kiểm soát (tạo bảng, chèn record ứng với các migration đã apply). **Không được để CLI apply lại migration đã có** — sẽ conflict với schema đã tồn tại. Công việc này thuộc sprint triển khai production/pilot.
+**Migration history baseline (Codex S2A vòng 4):** Supabase dev hiện KHÔNG dùng bảng `supabase_migrations.schema_migrations`; migration 001-006 đã được apply trực tiếp qua SQL runner. Trước khi dùng `supabase db push` hoặc triển khai môi trường mới, PHẢI thực hiện bước baseline / repair migration history có kiểm soát (tạo bảng, chèn record ứng với các migration đã apply). **Không được để CLI apply lại migration đã có** — sẽ conflict với schema đã tồn tại. Công việc này thuộc sprint triển khai production/pilot.
 
 **Migration 005 (S2B1, đã apply 2026-09-22 vòng 4):** 6 RPC admin quản lý lớp — `create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership` + helper `_require_admin`. SHA `7647f33cb44cac6eaad6f2379572f31c51f90ef7dd104feffb6bb646d5bd6817`. 55/55 integration PASS. Xem `docs/SECURITY.md` §3.1h và `docs/S2B1_INTEGRATION_RESULTS.md`.
+
+**Migration 006 (S2C1 vòng 4, ĐÃ apply 2026-09-24):** 3 bảng `lessons` + `lesson_class_permissions` + `lesson_user_permissions` + 7 function (3 helper + 4 trigger) + 11 RLS policy. SHA: `77f1c688f6c34b0aff16e86bb31609106d13c35d5c784967f320cde167e7698d` (giữ nguyên vòng 3, không sửa file khi apply). Apply lên `chi-lan-huong-web-dev` (ref `uumqymwawytbfmiryqeo`). Integration runtime: **74/74 PASS, 0 FAIL, 0 DEFERRED** trong 1 transaction BEGIN/ROLLBACK. Rollback sạch tuyệt đối. Xem `docs/S2C1_INTEGRATION_RESULTS.md`.
 
 - Thư mục: `supabase/migrations/YYYYMMDDHHMM_<name>.sql`
 - Seed cơ bản (không dùng dữ liệu thật):

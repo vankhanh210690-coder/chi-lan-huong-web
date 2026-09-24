@@ -160,8 +160,10 @@ Admin có thể cấp tài khoản, các role hoạt động đúng, học viên
 |---|---|---|
 | S2A | Migration 004 (`classes` + `class_memberships`) + RLS + helper + trigger validate + `tg_validate_admin_creator` + CHECK lifecycle 2 chiều + chuẩn hoá code/name (btrim) + test | Hoàn tất, apply lên dev, commit `d2c7d25`; C16 chuyển sang PASS ở S2B1 vòng 4 |
 | S2B1 | Migration 005 — 6 RPC admin (`create_class`, `update_class`, `archive_class`, `assign_teacher`, `add_student`, `end_membership`) + helper `_require_admin`. Audit trong cùng transaction. | Hoàn tất, Codex nghiệm thu vòng 4 — SHA `7647f33c…6817` apply dev, 55/55 integration PASS, C16(S2A) → PASS |
-| S2B2 | UI quản lý lớp cho admin (`/admin/classes` + `/new` + `/[classId]` + `/[classId]/edit`) — server action gọi 6 RPC S2B1 trong session admin. Không dùng service_role làm đường ghi thường xuyên. | Đang chờ Codex nghiệm thu (2026-09-23) — 482/482 test PASS, build OK; chưa commit/push |
-| S2C (dự kiến) | Migration `lessons` + `lesson_class_permissions` + `lesson_user_permissions`; UI thư viện bài giảng | Chưa bắt đầu |
+| S2B2 | UI quản lý lớp cho admin (`/admin/classes` + `/new` + `/[classId]` + `/[classId]/edit`) — server action gọi 6 RPC S2B1 trong session admin. Không dùng service_role làm đường ghi thường xuyên. | Hoàn tất, Codex nghiệm thu vòng 2 — commit `2a75833` push CI xanh; runtime UI smoke test DEFERRED (commit `998c328`) |
+| S2C1 | Migration 006 — 3 bảng `lessons` + `lesson_class_permissions` + `lesson_user_permissions` + 7 function (3 helper + 4 trigger) + 11 RLS policy + integration test. Chỉ schema/RLS, KHÔNG RPC, KHÔNG UI. | Vòng 4 (2026-09-24) — Migration 006 SHA `77f1c688…7698d` **ĐÃ apply** dev `uumqymwawytbfmiryqeo`; integration runtime **74/74 PASS, 0 FAIL, 0 DEFERRED**; rollback sạch. Chờ Codex nghiệm thu vòng 4. |
+| S2C2 (dự kiến) | RPC admin/teacher: `create_lesson`, `update_lesson`, `archive_lesson`, `grant_lesson_class`, `revoke_lesson_class`, `grant_lesson_user`, `revoke_lesson_user`, `record_lesson_view`. Audit `lesson.*` trong cùng transaction. | Chưa bắt đầu |
+| S2C3 (dự kiến) | UI thư viện bài giảng cho admin/teacher/student — badge cảnh báo link công khai (Q044), server action gọi RPC S2C2. | Chưa bắt đầu |
 
 ### Mục tiêu
 Giáo viên tạo được lớp, thêm học viên, nhập link bài giảng GH Pages và phân quyền xem.
@@ -180,7 +182,7 @@ Giáo viên tạo được lớp, thêm học viên, nhập link bài giảng GH
 - Audit log: `class.create`, `class.update`, `class.archive`, `membership.assign_teacher`, `membership.add_student`, `membership.end`, `lesson.create`, `lesson.grant_permission`, `lesson.view`.
 
 ### Bảng dữ liệu liên quan
-`classes`, `class_members`, `lessons`, `lesson_class_permissions`, `lesson_user_permissions`, `audit_logs`
+`classes` + `class_memberships` (Migration 004 S2A), `lessons` + `lesson_class_permissions` + `lesson_user_permissions` (Migration 006 S2C1), `audit_logs`
 
 ### Tiêu chí nghiệm thu
 - Teacher tạo 2 lớp, thêm 3 học viên vào mỗi lớp.

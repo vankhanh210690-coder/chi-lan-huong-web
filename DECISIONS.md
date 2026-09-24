@@ -4,6 +4,158 @@ Mỗi quyết định có: **mã Q**, ngày, người quyết, bối cảnh, quy
 
 ---
 
+## Q069 — S2C1 vòng 4: apply migration 006 + integration runtime 74/74 PASS (2026-09-24)
+
+**Người quyết:** Codex duyệt apply sau khi nghiệm thu ZIP v3.
+**Bối cảnh:** Vòng 3 khoá migration 006 (SHA `77f1c688…7698d`); Codex cho phép apply lên Supabase dev + chạy integration runtime. Không sửa migration 006, không commit/push.
+
+**Quyết định thi hành:**
+
+1. **Gia cố harness trước apply (Codex vòng 4 mục 2):**
+   - **H1_FUNCTION_COUNT (mục 2.1)**: bổ sung case runtime đếm chính xác 3 helper + 4 trigger = 7 function bằng `SELECT COUNT(*) FROM pg_proc WHERE proname IN (...)`. FAIL nếu thiếu hoặc thừa. Trước đây `FOR ... LOOP` chỉ duyệt function tồn tại — không FAIL khi thiếu.
+   - **DEFERRED = 0 (mục 2.2)**: TỔNG KẾT bổ sung `IF v_defer > 0 THEN RAISE`. Chuyển S2C2 yêu cầu tất cả canonical case PASS, không DEFERRED.
+   - Fail-safe cuối: `IF v_pass <> v_expected_count THEN RAISE`.
+   - Canonical count cập nhật `73 → 74` (thêm `H1_FUNCTION_COUNT`).
+
+2. **Sửa harness runtime (không đụng migration 006 SHA):**
+   - Fixture `classes`: bảng migration 004 không có cột `archived_at` — sửa INSERT active + UPDATE archived thay vì INSERT archived trực tiếp (2 vị trí: setup Class Archived + TS6 archive Class 1).
+   - Kiểu biến `v_temp_id UUID` không phù hợp cho `pg_proc.oid` — thêm `v_fn_oid OID` chuyên cho H1 loops.
+   - `pg_temp.rec/pass/fail/defer` LANGUAGE sql (owner-only) bị `permission denied` khi test chuyển `SET LOCAL role anon/authenticated`. Sửa: LANGUAGE plpgsql + SECURITY DEFINER + GRANT USAGE pg_temp + EXECUTE cho anon/authenticated (transaction-scoped, rollback drops mọi thứ).
+
+3. **Apply migration 006 (Codex vòng 4 mục 4):**
+   - Gửi nguyên file (SHA `77f1c688…7698d`, 37,286 byte) qua `SUPABASE_BETA_RUN_SQL_QUERY` với `ref='uumqymwawytbfmiryqeo'`.
+   - Không apply lại migration 001-005. Không dùng service-role trong source/log.
+   - Verify catalog post-apply: 3 bảng + 3 helper + 4 trigger fn + 11 policy + RLS ENABLE+FORCE 3 bảng + grants `authenticated` chỉ SELECT + PUBLIC/anon 0.
+
+4. **Chạy integration test (Codex vòng 4 mục 5):**
+   - Gửi `tests/s2c1-integration.sql` qua `SUPABASE_BETA_RUN_SQL_QUERY`. BEGIN … ROLLBACK.
+   - **Kết quả: TOTAL=74, PASS=74, FAIL=0, DEFERRED=0.** Canonical check khớp.
+   - Bao phủ: 1 setup + 8 H1 + 3 H2 + 4 H3 + 4 A + 5 T + 7 S + 3 OV + 18 I + 9 R + 3 ARC + 8 TS = 73 + `H1_FUNCTION_COUNT` mới = **74**.
+
+5. **Rollback verify (Codex vòng 4 mục 6):**
+   - Read-only sau rollback: `lessons=0, lcp=0, lup=0, s2c1_classes=0, memberships=0, test_users=0, profiles=0, audit_logs=0`. Sạch tuyệt đối.
+   - Migration 006 production objects vẫn nguyên: 3 bảng + 3 helper + 4 trigger fn + 11 policy.
+
+6. **Docs (Mục 7):** `docs/S2C1_INTEGRATION_RESULTS.md` (mới); cập nhật `PROJECT_STATUS.md`, `DECISIONS.md` (file này), `docs/DATABASE.md`, `docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/S2C1_IMPLEMENTATION_RESULTS.md`, `tests/S2C1_INTEGRATION_PLAN.md`. Ghi rõ ngày apply, project ref, SHA, PASS/FAIL/DEFERRED, canonical count, bằng chứng rollback.
+
+**Hệ quả:**
+- Migration 001-005 SHA KHÔNG đổi. Migration 006 SHA vòng 3 (`77f1c688…7698d`) khớp bản đã apply.
+- Không commit/push/deploy. Không tạo tài khoản/dữ liệu thật.
+- Không bắt đầu S2C2 (chờ Codex phân công).
+
+## Q068 — S2C1 vòng 3: fix 4 nhóm hành vi theo Codex nghiệm thu ZIP v2 (2026-09-23)
+
+**Người quyết:** Kỹ sư triển khai chính (Claude), theo Codex nghiệm thu ZIP v2 (SHA `f102dd8d…8fe227`).
+**Bối cảnh:** Codex vòng 3 phát hiện 4 nhóm sai:
+- (II) TS3 hiện gọi `pg_temp.pass('TS3_TEACHER2_LESSON_CREATOR_SEES_OWN', ...)` như ghi chú, không có assertion — PASS giả.
+- (III) Helper `is_teacher_of_student` không verify trạng thái hiện tại của target profile — tài khoản student có thể bị khoá sau khi permission/membership tạo, helper vẫn trả TRUE.
+- (IV) H1 loop chỉ sweep 2 helper (`is_lesson_creator`, `can_current_user_view_lesson`), bỏ sót `is_teacher_of_student` vòng 2 thêm. Note "2 helper" / "6 function" sai.
+- (V) Số case danh nghĩa 70 lệch runtime do `H2_ANON_ALL` là fallback, `SETUP_ARCHIVE_LIFECYCLE` chỉ ghi FAIL, TS3 PASS giả.
+
+**Quyết định:**
+1. **TS3 rewrite (Mục II)**: fixture `v_teacher_3` mới (teacher active, KHÔNG phụ trách lớp, KHÔNG là creator). Test `TS3_OUT_OF_SCOPE_TEACHER_NOT_SEE_LUP`: cấp LUP student_a trên lesson_2 → chuyển session sang teacher_3 → SELECT LUP theo `id` → PASS khi `COUNT=0`. Không dùng `pass()` làm ghi chú.
+2. **Helper target profile check (Mục III)**: bổ sung SELECT `role, is_active` vào biến target, kiểm `role='student' AND is_active=TRUE`. Fail-closed. Runtime test `TS8_TARGET_PROFILE_INACTIVE`: khoá profile student_a (giữ membership active) → teacher_1 phụ trách Class 1 không thấy LUP.
+3. **H1 3 helpers (Mục IV)**:
+   - `H1_HELPER_PUBLIC_LEAK` sweep 3 helper + kiểm cả PUBLIC (grantee=0) và anon.
+   - **`H1_HELPER_AUTH_EXEC` mới**: verify authenticated có EXECUTE trên 3 helper; trigger function KHÔNG cấp EXECUTE cho PUBLIC/anon/authenticated.
+   - `H1_SECDEF_SEARCH_PATH` sweep 7 function (3 helper + 4 trigger). Note cập nhật "7 function" thay "6".
+   - `TS7` gộp existence + grants thành 1 case `TS7_HELPER_GRANTS` (không đếm trùng).
+4. **Canonical case list + kiểm tổng (Mục V)**:
+   - Xoá `H2_ANON_ALL` fallback. H2_ANON_LESSONS/LCP/LUP tự có PASS/FAIL branch với note nếu RLS cấm.
+   - `SETUP_ARCHIVE_LIFECYCLE` → `H_SETUP_ARCHIVE_LIFECYCLE` có PASS branch (case thật).
+   - Cuối script: `v_canonical CONSTANT TEXT[]` liệt kê **73 test_id**; kiểm missing/extra/count mismatch → RAISE EXCEPTION. `v_expected_count CONSTANT INT := 73`.
+5. **Static test bổ sung (Mục VII)**:
+   - Kiểm helper `is_teacher_of_student` có block verify target profile.
+   - Kiểm H1 sweep 3 helper trong integration script (loop `p.proname IN (...)`).
+   - Kiểm TS3 mới có SELECT COUNT assertion (không phải pass() ghi chú).
+   - Kiểm TS8 tồn tại + có UPDATE `is_active = FALSE` + khôi phục fixture sau test.
+   - Kiểm canonical harness có `v_expected_count`, `v_canonical`, message MISSING/EXTRA/COUNT mismatch.
+   - Kiểm fixture teacher_3 không có INSERT class_memberships với role teacher.
+6. **Docs (Mục VI)**: rà `tests/S2C1_INTEGRATION_PLAN.md`, `docs/S2C1_IMPLEMENTATION_RESULTS.md`, `PROJECT_STATUS.md`, `DECISIONS.md`, `docs/DATABASE.md`, `docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`. Không tuyên bố runtime PASS; điều kiện chuyển S2C2 để ở thì tương lai. Cập nhật tổng canonical = 73 (thay 70).
+
+**SHA migration 006 sau sửa:** `77f1c688f6c34b0aff16e86bb31609106d13c35d5c784967f320cde167e7698d` (thay `505924a2…d3b35` vòng 2).
+
+**Hệ quả:**
+- Migration 001-005 KHÔNG đổi SHA.
+- Migration 006 CHƯA apply. Integration CHƯA CHẠY (không có PASS runtime).
+- Không commit/push/deploy. Không tạo tài khoản/dữ liệu thật.
+- Không bắt đầu S2C2.
+
+## Q067 — S2C1 vòng 2: fix 4 nhóm hành vi theo Codex nghiệm thu ZIP v1 (2026-09-23)
+
+**Người quyết:** Kỹ sư triển khai chính (Claude), theo Codex nghiệm thu ZIP v1 (SHA `a0fc72e8…a42e89`).
+**Bối cảnh:** Codex nghiệm thu vòng 1 phát hiện 4 nhóm sai:
+- (II) Fixture integration INSERT trực tiếp `status='archived'` mâu thuẫn với trigger `tg_validate_lesson_creator` — script không chạy được tới các case sau setup.
+- (III) Trigger LCP/LUP chỉ chặn unset `revoked_at`; vẫn cho phép đổi timestamp, đổi `revoked_by`, unset `revoked_by`.
+- (IV) `NEW.archived_at := now()` bị wrap trong `IF NEW.archived_at IS NULL` — client truyền timestamp giả bypass gán.
+- (V) Policy LUP thiếu trường hợp teacher xem LUP của student trong lớp mình phụ trách (khi lesson do teacher khác tạo).
+
+**Quyết định:**
+1. **Sửa integration fixture (Mục II)**: INSERT lesson active + UPDATE archived để trigger tự set `archived_at`. Verify `archived_at IS NOT NULL` sau UPDATE. Không tắt trigger.
+2. **Revoke immutable (Mục III)**: Nhánh `IF OLD.revoked_at IS NOT NULL THEN` — `revoked_at` và `revoked_by` immutable (cấm mọi thay đổi, kể cả đổi timestamp hoặc revoker). Nhánh `ELSE` chỉ chấp nhận (a) không transition hoặc (b) transition duy nhất với cả 2 trường NOT NULL hợp lệ. Rule đồng bộ NULL/NOT NULL fail-closed. Áp dụng đối xứng LCP + LUP.
+3. **Server-set archived_at (Mục IV)**: `NEW.archived_at := now()` KHÔNG conditional. Client truyền gì cũng bị overwrite. Bổ sung immutable check khi `OLD.status='archived' AND NEW.status='archived'` — cấm đổi timestamp đã ghi.
+4. **Helper `is_teacher_of_student(uuid)` + policy `lup_select_teacher_of_student` (Mục V)**: SECURITY DEFINER + STABLE + SET search_path + REVOKE PUBLIC + GRANT authenticated. Kiểm caller teacher active, target ≠ caller, ≥ 1 lớp active chung với target là student active. Policy USING `is_current_user_active() AND is_teacher_of_student(user_id)` — chống recursion RLS bằng helper.
+5. **Static test bổ sung (Mục VII)**: kiểm semantics, không chỉ tìm chuỗi. Trích thân function bằng regex `FUNCTION public\.XXX\(\)[\s\S]*?\$\$;` rồi kiểm cấu trúc bên trong. Chống dynamic SQL + chống import http/plpython/plperl.
+6. **Integration test bổ sung (Mục III/IV/V)**: R×9 + ARC×3 + TS×7 = 19 case mới. Tổng vòng 2: **70 case** (51 cũ + 19 mới). Vẫn CHƯA CHẠY — không được ghi PASS.
+7. **Docs (Mục VI)**: sửa `tests/S2C1_INTEGRATION_PLAN.md`, `docs/S2C1_IMPLEMENTATION_RESULTS.md`, `PROJECT_STATUS.md` — không tuyên bố runtime PASS. `DECISIONS.md` giữ Q066 nguyên văn + thêm Q067 này. Không hồi tố.
+
+**SHA migration 006 sau sửa:** `505924a2727dc7356916dc9625a0ef8505deb6893f88fd51f1b34731dd8d3b35` (thay `bb73dfb4…061f10` của vòng 1).
+
+**Hệ quả:**
+- Migration 001-005 KHÔNG đổi SHA (verify shasum).
+- Migration 006 CHƯA apply. Integration CHƯA CHẠY.
+- Không commit/push/deploy. Không tạo tài khoản/dữ liệu thật.
+- Không bắt đầu S2C2.
+
+## Q066 — S2C1 vòng 1: nền tảng dữ liệu bài giảng + phân quyền (2026-09-23)
+
+**Người quyết:** Kỹ sư triển khai chính (Claude), theo yêu cầu Codex S2C1.
+**Bối cảnh:** S2B2 đóng (commit `2a75833` + `998c328` deferred runtime). S2C1 xây lớp dữ liệu cho thư viện bài giảng — chỉ schema/RLS/helpers/test, chưa RPC, chưa UI, chưa apply lên Supabase dev.
+**Quyết định (Migration 006 — SHA `bb73dfb4e621b5440481d511137ecc8f30a4437b85a2bb636171d93669061f10`):**
+
+1. **3 bảng**: `lessons`, `lesson_class_permissions` (LCP), `lesson_user_permissions` (LUP). Theo Q028 (Codex A6) — tách bảng thay polymorphic.
+
+2. **`lessons`**:
+   - `title` + `slug` btrim, không rỗng; `slug` unique case-insensitive qua `LOWER(slug)`; charset `[a-z0-9-]`.
+   - `skill` CHECK whitelist `{writing,vocabulary,grammar,listening,reading}` — không 'speaking' (Q002 + Q035).
+   - `source_type` CHECK CỨNG `= 'external_link'` (MVP theo Q044) — KHÔNG giữ chỗ giả `internal_html`/`packaged` (Codex mục 4 "Không giữ chỗ giả cho tính năng chưa triển khai"). Bổ sung sau bằng migration mới.
+   - `source_url` NOT NULL, CHECK regex `^https://…$` — chặn `http`, `javascript:`, `data:`, `file:`, `//` protocol-relative, và credential `user:pass@host`. Không hard-code allowlist `github.io` (Codex mục 4 — tài liệu chưa chốt allowlist; thiết kế cho phép bổ sung sau).
+   - `is_public_warning` BOOLEAN DEFAULT TRUE.
+   - Soft archive qua `status ∈ {active, archived}` + `archived_at` với CHECK lifecycle 2 chiều (đồng bộ pattern `classes` S2A). Không dùng `deleted_at`.
+   - `created_by` FK profiles `ON DELETE RESTRICT` (đồng bộ S2A convention "bảo toàn lịch sử" — thay `CASCADE` của bản §3.3 gốc).
+
+3. **LCP + LUP**:
+   - FK `ON DELETE RESTRICT` cho lesson/class/user/granted_by/revoked_by (KHÔNG CASCADE — đồng bộ S2A).
+   - Lifecycle: `revoked_at IS NULL` = active, `revoked_at IS NOT NULL AND revoked_by IS NOT NULL AND revoked_at >= granted_at` = revoked. CHECK constraint hai chiều.
+   - Partial unique index `(lesson_id, class_id|user_id) WHERE revoked_at IS NULL` — hỗ trợ cấp lại sau revoke; chặn 2 active cùng cặp.
+   - LUP CHỈ cho `role='student' AND is_active=TRUE` — trigger chặn cấp cho admin/teacher/inactive.
+   - LCP chỉ cho lesson active + class active.
+   - `granted_by` immutable; không unset `revoked_at` (không "un-revoke").
+
+4. **Helpers** (SECURITY DEFINER + STABLE + SET search_path + REVOKE PUBLIC + GRANT authenticated):
+   - `is_lesson_creator(uuid)` — caller là creator?
+   - `can_current_user_view_lesson(uuid)` — chống recursion RLS. Kiểm active profile + active lesson + (LUP active hoặc LCP active + class_memberships active với `membership_role='student'`).
+
+5. **RLS ENABLE + FORCE cả 3 bảng**. `REVOKE ALL FROM PUBLIC, anon, authenticated` + `GRANT SELECT TO authenticated`. **Không có** policy INSERT/UPDATE/DELETE — đường ghi chính thức = RPC S2C2 (chưa xây).
+
+6. **10 policy SELECT**:
+   - `lessons_select_admin/teacher_own/student_via_permission`.
+   - `lcp_select_admin/teacher_of_class/teacher_lesson_creator/student_in_class` (student chỉ khi lesson active + permission active).
+   - `lup_select_admin/teacher_lesson_creator/own` (student chỉ chính mình).
+
+7. **Quyền chồng lấp**: revoke một đường không mất quyền nếu đường kia còn active — do policy student check qua `can_current_user_view_lesson` với OR giữa 2 đường LCP/LUP.
+
+8. **Audit view (S2C2 sẽ triển khai)**: RPC `record_lesson_view` (hoặc server action tương đương) phải ghi `log_audit('lesson.view', 'lesson', lesson_id, jsonb_build_object(...))` TRƯỚC khi trả URL. Meta: `actor_id` từ `auth.uid()`, lesson_id, timestamp server — không email, token, URL có query nhạy cảm. UI S2C3 hiện badge "Bài giảng công khai — không chia sẻ liên kết ra ngoài." Vì GH Pages là public, audit chỉ chứng minh mở qua hệ thống, KHÔNG ngăn chia sẻ URL — không tuyên bố bảo vệ hoàn toàn.
+
+9. **Migration 001-005 KHÔNG đổi SHA**. Migration 006 không CREATE OR REPLACE / ALTER / DROP function/table/policy của các migration cũ. Test tĩnh `tests/migration-006-static.test.ts` (62 case) chống hồi quy.
+
+10. **Integration test kế hoạch** tại `tests/S2C1_INTEGRATION_PLAN.md` + file SQL `tests/s2c1-integration.sql` — CHƯA CHẠY (chờ Codex duyệt migration → apply → integration). Fail-closed 3-way pattern giống S2B1 vòng 4. Fixture UUID cố định, `_test_epoch = transaction_timestamp()`, 51 case bao phủ H/A/T/S/OV/I.
+
+**Hệ quả:**
+- Docs mới: `docs/S2C1_IMPLEMENTATION_RESULTS.md`, `tests/S2C1_INTEGRATION_PLAN.md`.
+- Docs cập nhật: `docs/DATABASE.md` §3.3 (thay CASCADE→RESTRICT, xoá internal_html/packaged giả, dùng status thay deleted_at), §4 (fix `class_members`→`class_memberships`), §5 (thêm ghi chú migration 006 chưa apply); `docs/SECURITY.md` §3.1i mới; `docs/ARCHITECTURE.md` §4.5 mới + §9 nhắc Q044 đã chốt; `docs/IMPLEMENTATION_PLAN.md` (thay S2C dự kiến bằng S2C1/S2C2/S2C3 rõ ràng, sửa `class_members` trong "Bảng dữ liệu liên quan"); `PROJECT_STATUS.md`.
+- KHÔNG apply migration 006. KHÔNG commit/push. KHÔNG tạo tài khoản/dữ liệu thật trên Supabase dev. KHÔNG chuyển sang S2C2.
+
 ## Q001 — Kiến trúc tổng thể (2026-09-17, cập nhật vòng 2 & vòng 5)
 
 **Người quyết:** Codex duyệt có điều kiện (vòng 1) → cập nhật (vòng 2 + vòng 5).
