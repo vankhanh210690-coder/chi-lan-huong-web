@@ -1,6 +1,6 @@
 # PROJECT_STATUS — levienlanhuong.com
 
-**Cập nhật lần cuối:** 2026-09-24 (S2C1 vòng 4 — Codex duyệt apply. Migration 006 SHA `77f1c688…7698d` APPLY thành công lên Supabase dev `uumqymwawytbfmiryqeo`; integration runtime **74/74 PASS, 0 FAIL, 0 DEFERRED**; rollback sạch; 3 bảng + 3 helper + 4 trigger + 11 policy verified. Chi tiết `docs/S2C1_INTEGRATION_RESULTS.md`. **CHƯA commit/push, chờ Codex nghiệm thu vòng 4**)
+**Cập nhật lần cuối:** 2026-09-26 (S2C2 vòng 4 — Apply migration 007 lên Supabase dev `uumqymwawytbfmiryqeo` qua Composio. Verify catalog: 5 helper + 8 RPC + đúng SECURITY DEFINER/INVOKER + đúng search_path + đúng grants (helper 0, RPC only authenticated EXECUTE). Chạy integration **57/57 PASS** (3 fail lần đầu là test-harness assumption về RLS/now(), fix bằng cách chạy admin-scope cho audit SELECT, pre-fetch v_ts trước switch role, dùng expected_updated_at KNOWN stale). Rollback 100% sạch (8/8 bảng = 0), migration 007 objects giữ lại (13/13 function). Quality gates local: **690/690 PASS**. Migration 001-006 SHA không đổi. **CHƯA commit/push/deploy, chờ Codex nghiệm thu vòng 4**)
 **Người cập nhật:** Kỹ sư triển khai chính (Claude)
 **Vai trò giám sát:** Codex
 **Chủ dự án:** Chị Lê Viên Lan Hương
@@ -44,7 +44,11 @@
 | S2C1 vòng 1 — Migration 006: lessons + phân quyền (LCP + LUP) | Codex nghiệm thu ZIP v1 — flagged 4 nhóm hành vi: fixture archived, revoke immutable, server-set archived_at, teacher LUP scope | 2026-09-23 |
 | S2C1 vòng 2 — Sửa 4 nhóm Codex flag | Codex nghiệm thu ZIP v2 — flagged tiếp 4 nhóm: TS3 PASS giả, helper target profile check, H1 sweep 3 helpers, canonical case count | 2026-09-23 |
 | S2C1 vòng 3 — Sửa 4 nhóm Codex flag từ ZIP v2 | Codex nghiệm thu ZIP v3 — duyệt apply migration + integration runtime | 2026-09-23 |
-| **S2C1 vòng 4 — Apply migration 006 + integration runtime PASS** | **Đang chờ Codex nghiệm thu vòng 4** — Migration 006 apply Supabase dev `uumqymwawytbfmiryqeo`; SHA `77f1c688…7698d` không đổi; **74/74 integration PASS, 0 FAIL, 0 DEFERRED** (H1_FUNCTION_COUNT bổ sung vòng 4); rollback sạch; 82/82 static test PASS; tổng test dự án 598/598 PASS; migration 001-005 SHA không đổi | 2026-09-24 |
+| S2C1 vòng 4 — Apply migration 006 + integration runtime PASS | Hoàn tất — commit `f40b726` push CI xanh, migration 006 apply dev, 74/74 integration PASS | 2026-09-24 |
+| S2C2 vòng 1 — Migration 007: 4 helper + 8 RPC bài giảng + audit + anti-spam view | Codex nghiệm thu ZIP v1 (SHA `20afde9e…7b59d08`) — flagged 3 mục sửa: (2) revoke class rule đối xứng student, (3) source_url validation qua helper dùng chung, (4) advisory lock chống race view | 2026-09-24 |
+| S2C2 vòng 2 — Sửa 3 mục Codex flag (revoke class OR-rule + `_validate_lesson_source_url` + `pg_advisory_xact_lock`) | Codex nghiệm thu ZIP v2 — flagged 3 mục vòng 3: (2) 3 test FAIL glob API cần điều tra, (3) H5 chuyển SECURITY INVOKER, (4) siết validation URL (backslash + authority rỗng) | 2026-09-22 |
+| S2C2 vòng 3 — Sửa 3 mục Codex flag (Node 24 pin/H5 INVOKER/siết URL) | Codex nghiệm thu ZIP v3 — duyệt apply migration + integration runtime | 2026-09-25 |
+| **S2C2 vòng 4 — Apply migration 007 + integration runtime 57/57 PASS** | **Đang chờ Codex nghiệm thu vòng 4** — apply lên `chi-lan-huong-web-dev` (Composio), 5 helper + 8 RPC catalog verified, 57/57 integration PASS (fix 3 test-harness bug: T5 admin-audit-read, X1 pre-fetch v_ts, I4 known-stale ts), rollback sạch 8/8 bảng, migration 007 preserved 13/13 fn, quality gates 690/690 local | 2026-09-26 |
 
 ## Kho lưu trữ
 

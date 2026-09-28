@@ -4,6 +4,185 @@ Mỗi quyết định có: **mã Q**, ngày, người quyết, bối cảnh, quy
 
 ---
 
+## Q073 — S2C2 vòng 4: apply migration 007 + integration runtime 57/57 PASS (2026-09-26)
+
+**Người quyết:** Codex duyệt apply sau khi nghiệm thu ZIP v3.
+**Bối cảnh:** Vòng 3 khoá migration 007 SHA `d0d83e5321b835eba26fdd451653834a2f1c87bbd4f14d3dc24018810ad80f88`; Codex cho phép apply lên Supabase dev + chạy integration runtime.
+
+**Quyết định thi hành:**
+
+1. **Xác minh xuất phát:** HEAD `f40b726…` khớp, Node 24.21.0 (từ `.nvmrc`), migration 001-006 SHA giữ nguyên, migration 007 SHA khớp.
+
+2. **Verify Supabase dev:** project ref `uumqymwawytbfmiryqeo` (không đụng project khác), DB service ACTIVE_HEALTHY, migration 001-006 objects nguyên (16/16 pre-007 function + 7/7 bảng), migration 007 objects chưa tồn tại (0/13 function).
+
+3. **Apply migration 007 qua Composio** `SUPABASE_BETA_RUN_SQL_QUERY` (consistent với S2C1 vòng 4 — không dùng CLI migration flow):
+   - Payload: JSON `{ref, query}` với query 43,926 char UTF-8.
+   - Response: `successful: true`, DDL executed (13 CREATE FUNCTION + REVOKE/GRANT).
+   - Không sửa migration trong lúc apply, không apply lại 001-006, không `db reset`, không drop schema, không `--force`.
+
+4. **Verify catalog post-apply (đọc pg_proc/pg_policies/pg_default_acl, không grep):**
+   - 5 helper: 4 SECURITY DEFINER (stable) + **1 SECURITY INVOKER + IMMUTABLE** (H5 `_validate_lesson_source_url`) — đúng vòng 3.
+   - 8 RPC: SECURITY DEFINER + volatile + TABLE return đúng cho `record_lesson_view`.
+   - 13/13 function có `search_path = public, pg_catalog`.
+   - Helper H1-H5: 0 grant PUBLIC/anon/authenticated.
+   - RPC R1-R8: chỉ `authenticated: EXECUTE`, không grant PUBLIC/anon.
+   - Không có default privilege function-scope làm lộ client.
+   - Migration 001-006 objects nguyên.
+
+5. **Chạy integration test** `tests/s2c2-integration.sql` (57 case canonical):
+   - Lần chạy đầu: 3 FAIL (T5, X1, I4).
+   - Điều tra: 3 lỗi là test-harness assumption về RLS / same-transaction `now()`, KHÔNG phải migration bug.
+     - **T5**: policy `audit_select_admin` trên `audit_logs` chỉ cho admin SELECT → teacher_1 không thấy audit row. Fix: chuyển claim sang admin trước `SELECT EXISTS`, đổi lại về teacher_1 sau.
+     - **X1**: policies trên `lessons` chỉ cho creator/admin/enrolled SELECT → teacher_3 đọc `updated_at` ra NULL → RPC RAISE `Thiếu lesson_id hoặc expected_updated_at` (ERRCODE 22023) thay 42501. Fix: pre-fetch `v_ts` khi còn admin, rồi mới switch teacher_3.
+     - **I4**: trigger `lessons_touch_updated_at` dùng `now()` = `transaction_timestamp()` (constant trong 1 tx) → 2 lần UPDATE trong cùng tx nhận cùng `updated_at` → không mô phỏng stale bằng đọc-lại-row. Fix: truyền `p_expected_updated_at = now() - interval '1 hour'` (KNOWN không khớp) → RPC RAISE `lock_not_available` 55P03 ngay double-check. Kiểm cùng semantic optimistic lock (server không apply write khi expected lệch), không phụ thuộc trigger.
+   - Fix chỉ chạm `tests/s2c2-integration.sql` — **migration 007 SHA giữ nguyên** `d0d83e53…d80f88`.
+   - Lần chạy thứ 2: **TOTAL=57 · PASS=57 · FAIL=0 · DEFERRED=0**. Fail-closed script không RAISE → xác nhận đủ canonical + không missing/extra.
+   - Bao phủ 7 A + 7 T + 7 X + 6 S + 3 AN + 20 I + 4 V + 3 H.
+
+6. **Concurrency runtime `pg_advisory_xact_lock`** — **STATIC VERIFIED / RUNTIME CONCURRENCY DEFERRED**. Static test đã verify (regex xác nhận lock TRƯỚC EXISTS-check + key kết hợp actor+lesson + xact scope + không session-level + không nuốt lỗi audit). Harness Composio 1 transaction, không tách 2 psql session — cần harness hai session để verify runtime race. Hoãn tới khi Codex cung cấp.
+
+7. **Rollback verify:** 8/8 bảng post-ROLLBACK = 0, 0 trigger/function tạm, **13/13 migration 007 function preserved**. Rollback sạch tuyệt đối.
+
+8. **Quality gates local (Node 24.21.0):** install / format:check / lint / typecheck / test (**690/690 PASS**) / build / git diff --check — tất cả PASS.
+
+9. **Docs:** `docs/S2C2_INTEGRATION_RESULTS.md` (mới); cập nhật `PROJECT_STATUS.md`, `DECISIONS.md` (file này), `tests/s2c2-integration.sql`. `docs/S2C2_IMPLEMENTATION_RESULTS.md`/`S2C2_VONG_3_REPORT.md` giữ nguyên vì mô tả state pre-runtime vẫn đúng.
+
+**Hệ quả:**
+- Migration 007 apply trên Supabase dev. Integration 57/57 PASS. Migration 001-006 SHA không đổi.
+- Không commit/push/deploy. Không cấu hình DNS/domain/hosting. Không tạo tài khoản/dữ liệu học viên thật. Không bắt đầu S2C3.
+- Chờ Codex duyệt commit + chuyển S2C3.
+
+## Q072 — S2C2 vòng 3: pin Node 24 + H5 SECURITY INVOKER + siết validation URL (2026-09-25)
+
+**Người quyết:** Kỹ sư triển khai chính (Claude), theo brief Codex vòng 3.
+**Bối cảnh:** Codex vòng 2 nghiệm thu và flag 3 điểm:
+- Mục 2: 3 test glob API FAIL không thể coi là "pre-existing" khi chưa chứng minh; phải điều tra + fix.
+- Mục 3: `_validate_lesson_source_url` chỉ xử lý chuỗi — không cần `SECURITY DEFINER`; đổi sang `SECURITY INVOKER`.
+- Mục 4: Siết validation URL cover thêm authority rỗng (`https:///`, `https://?`, `https://#`), backslash, tab/newline dạng gây tách, protocol-relative, URL quá dài.
+
+**Quyết định:**
+
+1. **Mục 2 — Nguyên nhân gốc 3 test FAIL glob API là môi trường, không phải bug:**
+   - Test dùng `import { glob } from "node:fs/promises"` — API Node 22+. Shell Claude Code khởi động Node 20.20.2 mặc định.
+   - `package.json engines.node = ">=24.21.0 <25"` + `.nvmrc = 24.21.0` đã pin sẵn từ trước.
+   - Vòng 2 báo `686/689 PASS` là do quên `nvm use` trong shell — code test không có lỗi.
+   - Fix: chạy `nvm use 24.21.0` trước mọi lệnh. Không sửa source test, không skip, không xoá.
+   - Kết quả vòng 3: **690/690 PASS** dưới Node 24 (36 file, 92 test cho migration-007-static.test.ts).
+
+2. **Mục 3 — Helper H5 chuyển `SECURITY DEFINER` → `SECURITY INVOKER`:**
+   - Hàm thuần xử lý chuỗi (btrim, char_length, position, split_part, regex ~/!~) — không đọc/ghi DB, không cần bypass RLS → đặc quyền tối thiểu = INVOKER.
+   - Giữ `IMMUTABLE` (pure).
+   - Giữ `SET search_path = public, pg_catalog` — bảo vệ khỏi caller có search_path độc hại (dùng `pg_catalog` functions).
+   - Giữ `REVOKE ALL FROM PUBLIC, anon, authenticated` + KHÔNG `GRANT` — client không gọi trực tiếp.
+   - RPC `SECURITY DEFINER` (owner postgres) vẫn gọi H5 được nhờ ownership: dưới definer, effective role là owner; owner có execute rights qua ownership dù bị REVOKE (REVOKE không tác động lên owner).
+   - Static test bổ sung: describe "cấu trúc chung" chia `HELPERS_DEFINER` (H1-H4) + `HELPERS_INVOKER` (H5); test riêng verify H5 có `SECURITY INVOKER` + KHÔNG có `SECURITY DEFINER` + `IMMUTABLE` + `SET search_path`.
+
+3. **Mục 4 — Siết validation URL:**
+   - Thêm block `IF position('\' in v_url) <> 0 THEN RAISE 'backslash không hợp lệ'` — chặn URL bị escape sai/gây tách.
+   - Thêm extract authority: `v_authority := split_part(v_url, '/', 3)` rồi cắt tại `?` và `#` → nếu `char_length = 0` → RAISE `authority rỗng`. Chặn `https:///path`, `https://?query`, `https://#fragment`.
+   - Đổi kiểm prefix HTTPS strict sang `starts_with(v_url, 'https://')` (rẻ hơn regex + rõ ý định).
+   - Regex `!~` giữ nguyên như double-check cuối cùng — bảo đảm charset an toàn.
+   - Position `@` chuyển sang kiểm trên `v_authority` (đã trích) thay vì split lại trong biểu thức.
+   - Integration cases bổ sung: I14 `https:///path`, I15 `https://?q=x`, I16 `https://#frag`, I17 backslash trong URL, I18 tab bên trong, I19 protocol-relative `//host`, I20 length >2048.
+
+4. **Không tự HTTP crawl URL. Không tuyên bố URL "đã an toàn tuyệt đối".** Helper chỉ validation cú pháp.
+
+5. **Không đụng migration 001-006** (6 SHA verify không đổi — dùng `shasum -a 256`).
+
+**Hệ quả:**
+- Migration 007 vòng 3. Integration CHƯA CHẠY (57 case canonical).
+- Docs cập nhật: `docs/S2C2_IMPLEMENTATION_RESULTS.md` (section 0.1 mới), `docs/S2C2_VONG_3_REPORT.md` (báo cáo 14 mục), `PROJECT_STATUS.md`, `DECISIONS.md` (file này), `tests/S2C2_INTEGRATION_PLAN.md`.
+- ZIP v3 tại `/Users/macbook/Documents/AI/chi-lan-huong-s2c2-review-v3.zip` (loại trừ `.git`/`node_modules`/`.next`/`coverage`/`.env*`/ZIP/DOCX/tsbuildinfo/next-env).
+- Không commit/push/deploy. Không bắt đầu S2C3.
+
+## Q071 — S2C2 vòng 2: sửa 3 mục Codex flag (revoke class OR-rule + URL validation helper + advisory lock view) (2026-09-22)
+
+**Người quyết:** Kỹ sư triển khai chính (Claude), theo brief Codex vòng 2 (Q077).
+**Bối cảnh:** Codex nghiệm thu ZIP v1 (SHA-256 `20afde9e…7b59d08`) chấp nhận thiết kế tổng thể nhưng flag 3 điểm sửa bắt buộc trước khi apply:
+- Mục 2: `revoke_lesson_from_class` không đối xứng với `revoke_lesson_from_student` — teacher bị gỡ khỏi lớp mất khả năng thu hồi LCP mình đã cấp.
+- Mục 3: Validation `source_url` chỉ dựa CHECK constraint DB — không kiểm được `javascript:`, userinfo `user:pass@`, whitespace, control chars ở tầng RPC; `update_lesson` đi đường vòng qua `p_patch` không cùng tuyến với `create_lesson`.
+- Mục 4: `record_lesson_view` chống spam 60s bằng EXISTS-check + INSERT — hai request đồng thời của cùng `(actor, lesson)` có thể vượt cả EXISTS check song song rồi tạo 2 audit.
+
+**Quyết định:**
+
+1. **Mục 2 — `revoke_lesson_from_class` refactor đối xứng:**
+   - Thay `PERFORM public._require_teacher_class_scope(p_class_id)` bằng cấu trúc OR:
+     - `v_still_scope := public.is_class_teacher(p_class_id)`;
+     - `SELECT granted_by INTO v_grantor FROM lesson_class_permissions WHERE ... AND revoked_at IS NULL`;
+     - `IF NOT v_still_scope AND (v_grantor IS DISTINCT FROM v_uid) THEN RAISE 'insufficient_privilege'`.
+   - Admin bypass giữ nguyên. No-op + no-audit khi không có active permission giữ nguyên.
+   - Cases integration: `T7_TEACHER_REVOKE_CLASS_AS_GRANTOR_AFTER_REMOVED` (positive, teacher_1 bị `end_membership` khỏi class_1 vẫn revoke được LCP granted_by=self) + `X7_TEACHER_CLASS_REVOKE_DENIED_OUT_OF_SCOPE_NOT_GRANTOR` (negative, teacher_3 IS creator nhưng không phải grantor + không phải teacher của class → 42501).
+
+2. **Mục 3 — Helper H5 `_validate_lesson_source_url(TEXT) RETURNS TEXT`:**
+   - SECURITY DEFINER, IMMUTABLE, SET search_path = public, pg_catalog.
+   - REVOKE ALL FROM PUBLIC, anon, authenticated. KHÔNG GRANT (nội bộ).
+   - `btrim` trước khi kiểm.
+   - Ràng buộc: length ∈ [12, 2048]; regex `^https://[A-Za-z0-9._~%+-]+(:\d{1,5})?(/...)?(\?...)?(#...)?$`; không control chars (`[[:cntrl:]]`); không whitespace bên trong (`\s`); không userinfo (`position('@' in split_part(v_url,'/',3)) = 0`).
+   - ERRCODE `check_violation` (23514) cho mọi lỗi validation; message tiếng Việt.
+   - `create_lesson` gọi `v_url := public._validate_lesson_source_url(p_source_url)`; INSERT dùng `v_url` (đã trim). Meta audit bỏ `title`/`source_url`, chỉ giữ `slug` + `skill`.
+   - `update_lesson`: nhánh `IF p_patch ? 'source_url'` gọi cùng helper (không đường vòng).
+   - KHÔNG tự crawl URL. KHÔNG audit URL.
+   - Cases: `I10_UPDATE_URL_HTTP_BLOCKED`, `I11_UPDATE_URL_JAVASCRIPT_BLOCKED`, `I12_URL_USERINFO_BLOCKED`, `I13_URL_TRIMMED_BEFORE_STORE`.
+
+3. **Mục 4 — `record_lesson_view` advisory lock:**
+   - Thêm `PERFORM pg_advisory_xact_lock(hashtextextended(v_uid::text || ':' || p_lesson_id::text, 0))` NGAY TRƯỚC EXISTS-check 60s.
+   - Transaction scope → tự release trên COMMIT/ROLLBACK (an toàn với connection pool).
+   - Key kết hợp `(actor, lesson)` — hai request đồng thời cùng cặp serial hoá qua lock; các cặp khác vẫn chạy song song không deadlock.
+   - Không dùng session-level `pg_advisory_lock` (dễ leak).
+   - Không nuốt lỗi audit (không `EXCEPTION WHEN OTHERS`).
+
+4. **Header migration 007:** bump comment "vòng 1 → vòng 2" + bổ sung 3 section chú thích (teacher revoke rule, anti-spam + advisory lock, source URL validation). SHA sẽ cập nhật khi ZIP v2.
+
+5. **Tests:**
+   - Static `tests/migration-007-static.test.ts`: 78 → 91 test (thêm 13 vòng 2 — helper H5 body + REVOKE, create/update dùng helper, meta audit không title/URL, revoke class OR-rule, advisory lock TRƯỚC EXISTS-check + không session-level + không nuốt lỗi audit). 91/91 PASS.
+   - Integration `tests/s2c2-integration.sql`: 44 → 50 canonical case (thêm T7/X7/I10-I13). `H_FUNCTION_COUNT` cập nhật 4→5 helper. `v_expected_count` 44→50. CHƯA CHẠY (chờ apply vòng 2).
+
+6. **Không đụng migration 001-006** (6 SHA verify không đổi). Không apply/commit/push/deploy/S2C3.
+
+**Hệ quả:**
+- Migration 007 sang vòng 2 (SHA-256 cần tính lại khi ZIP v2). Integration CHƯA CHẠY.
+- Docs cập nhật: `docs/S2C2_IMPLEMENTATION_RESULTS.md` (thêm section 0/11, cập nhật 2.1/4/7/9/10), `PROJECT_STATUS.md`, `DECISIONS.md` (file này).
+- Không commit/push/deploy. Không bắt đầu S2C3.
+
+## Q070 — S2C2 vòng 1: RPC quản lý bài giảng + phân quyền + record_lesson_view (2026-09-24)
+
+**Người quyết:** Kỹ sư triển khai chính (Claude), theo brief Codex S2C2.
+**Bối cảnh:** S2C1 hoàn tất (commit `f40b726`, migration 006 apply dev, 74/74 integration PASS). S2C2 xây RPC nghiệp vụ + audit + record_lesson_view. Không UI (S2C3).
+
+**Quyết định (Migration 007 — SHA `e6b7c2a820c4c9d3edf647c10ad500aac9f23209296b282cd0a44bce832b18e6`):**
+
+1. **4 helper nội bộ** (KHÔNG grant client): `_require_active_lesson_manager`, `_require_lesson_owner_or_admin(uuid)`, `_require_teacher_class_scope(uuid)`, `_require_teacher_student_scope(uuid)`. Admin bypass ở H3/H4.
+
+2. **8 RPC public** (GRANT authenticated):
+   - `create_lesson(...)` → UUID (`created_by = auth.uid()`, source_type cứng `external_link`).
+   - `update_lesson(uuid, expected_updated_at TIMESTAMPTZ, patch JSONB)` → TIMESTAMPTZ. Optimistic lock + payload rỗng bị chặn + whitelist keys không bao gồm `status/created_by/timestamps`.
+   - `archive_lesson(uuid)` → UUID (idempotent, không audit khi đã archived).
+   - `grant_lesson_to_class(uuid, uuid)` → UUID (idempotent, race-safe bằng partial unique index).
+   - `revoke_lesson_from_class(uuid, uuid)` → UUID or NULL (no-op nếu không active).
+   - `grant_lesson_to_student(uuid, uuid)` → UUID.
+   - `revoke_lesson_from_student(uuid, uuid)` → UUID or NULL. **Teacher revoke rule (Codex mục 3.8):** teacher revoke được nếu creator lesson VÀ (student còn scope OR `granted_by=self`). Admin bypass.
+   - `record_lesson_view(uuid)` → TABLE(lesson_id, title, source_url, is_public_warning).
+
+3. **Anti-spam view (Codex mục 3.9):** cửa sổ 60s / user / lesson. Query `audit_logs` với index `(target_type, target_id, created_at DESC)` (migration 001). Nếu đã có audit trong cửa sổ → SKIP audit (không tạo bản ghi thứ hai), vẫn trả URL. Không tạo bảng analytics mới. Meta audit CHỈ `{source_type}`, không URL/token.
+
+4. **Optimistic lock (Codex mục 3.3):** `update_lesson` yêu cầu `p_expected_updated_at`. Check `v_cur.updated_at IS DISTINCT FROM p_expected_updated_at` TRƯỚC UPDATE + `WHERE updated_at = p_expected_updated_at` (double-check race) → RAISE `lock_not_available` (SQLSTATE 55P03) nếu conflict.
+
+5. **Audit fail-closed:** mọi RPC mutation `PERFORM log_audit` cùng transaction. Không `EXCEPTION WHEN OTHERS` bọc. Trigger fault injection trên `audit_logs` → RPC rollback (verify runtime bằng test I9 với marker `S2C2_I9_AUDIT_FAULT_INJECTED`).
+
+6. **Actor server-set:** `created_by/granted_by/revoked_by = auth.uid()`. KHÔNG parameter `p_actor_id`/`p_created_by`/`p_granted_by`/`p_revoked_by`/`p_*_at`. Static test verify không tồn tại.
+
+7. **Idempotency:** grant → nếu FOUND active permission, RETURN existing id + không audit. Revoke → nếu no active, RETURN NULL + không audit. archive → nếu status='archived', RETURN + không audit. `EXCEPTION WHEN unique_violation` chỉ để chống race, không nuốt lỗi khác.
+
+8. **Test canonical (fail-closed):** 44 case = 7 A + 6 T + 6 X + 6 S + 3 AN + 9 I + 4 V + 3 H. Cuối script kiểm missing/extra/count mismatch + `FAIL > 0` + `DEFERRED > 0` + `PASS != expected` → RAISE.
+
+9. **Không sửa migration 001-006** (6 SHA verify không đổi). Không dynamic SQL. Không import extension. Không dùng service-role trong đường ghi.
+
+**Hệ quả:**
+- Migration 007 CHƯA apply. Integration CHƯA CHẠY. Không có PASS runtime.
+- Docs mới: `docs/S2C2_IMPLEMENTATION_RESULTS.md`, `tests/S2C2_INTEGRATION_PLAN.md`.
+- Docs cập nhật: `PROJECT_STATUS.md`, `docs/DATABASE.md`, `docs/SECURITY.md` (§3.1j mới), `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`.
+- Không commit/push/deploy. Không bắt đầu S2C3.
+
 ## Q069 — S2C1 vòng 4: apply migration 006 + integration runtime 74/74 PASS (2026-09-24)
 
 **Người quyết:** Codex duyệt apply sau khi nghiệm thu ZIP v3.

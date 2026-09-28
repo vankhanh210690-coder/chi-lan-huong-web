@@ -46,3 +46,6 @@ next-env.d.ts
 *.p12
 credentials.json
 service-account*.json
+
+# supabase CLI temp (S2C2 vòng 4)
+supabase/.temp/

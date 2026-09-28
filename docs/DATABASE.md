@@ -795,6 +795,8 @@ CREATE INDEX idx_audit_action ON audit_logs(action, created_at DESC);
 
 **Migration 006 (S2C1 vòng 4, ĐÃ apply 2026-09-24):** 3 bảng `lessons` + `lesson_class_permissions` + `lesson_user_permissions` + 7 function (3 helper + 4 trigger) + 11 RLS policy. SHA: `77f1c688f6c34b0aff16e86bb31609106d13c35d5c784967f320cde167e7698d` (giữ nguyên vòng 3, không sửa file khi apply). Apply lên `chi-lan-huong-web-dev` (ref `uumqymwawytbfmiryqeo`). Integration runtime: **74/74 PASS, 0 FAIL, 0 DEFERRED** trong 1 transaction BEGIN/ROLLBACK. Rollback sạch tuyệt đối. Xem `docs/S2C1_INTEGRATION_RESULTS.md`.
 
+**Migration 007 (S2C2 vòng 1, CHƯA apply — chờ Codex nghiệm thu):** 4 helper nội bộ + 8 RPC public quản lý bài giảng, phân quyền và record_lesson_view. SHA: `e6b7c2a820c4c9d3edf647c10ad500aac9f23209296b282cd0a44bce832b18e6`. RPC: `create_lesson`, `update_lesson` (optimistic lock), `archive_lesson` (idempotent), `grant_lesson_to_class/student`, `revoke_lesson_from_class/student`, `record_lesson_view` (anti-spam 60s). Audit `lesson.create/update/archive/permission.*.grant/revoke/view` cùng transaction. Xem `docs/SECURITY.md` §3.1j và `docs/S2C2_IMPLEMENTATION_RESULTS.md`.
+
 - Thư mục: `supabase/migrations/YYYYMMDDHHMM_<name>.sql`
 - Seed cơ bản (không dùng dữ liệu thật):
   - 1 admin `admin@example.local`

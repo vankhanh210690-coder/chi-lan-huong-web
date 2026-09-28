@@ -131,6 +131,20 @@ Cập nhật danh sách route quản trị đã có UI thật:
 
 **Kiến trúc**: Server Component cho tải dữ liệu ban đầu; Client Component cho tương tác (dialog picker, form, filter). Server actions ở `app/(dashboard)/admin/classes/actions.ts` gọi 6 RPC qua wrapper `lib/classes/rpc.ts` (server-only), dùng session cookie admin (KHÔNG service-role). RLS admin cho phép SELECT đủ; không cần view/RPC đọc mới. Xem `docs/S2B2_IMPLEMENTATION_RESULTS.md` để chi tiết.
 
+### 4.6 S2C2 — RPC quản lý bài giảng + record_lesson_view (2026-09-24, vòng 1 chờ Codex nghiệm thu)
+
+**Migration 007** (`supabase/migrations/20260924120000_lesson_management_rpcs.sql`, SHA `e6b7c2a8…b18e6`) — 4 helper nội bộ + 8 RPC public. CHƯA apply. Chi tiết `docs/S2C2_IMPLEMENTATION_RESULTS.md`.
+
+8 RPC:
+- `create_lesson`, `update_lesson` (optimistic lock qua `p_expected_updated_at`), `archive_lesson` (idempotent).
+- `grant_lesson_to_class`, `revoke_lesson_from_class`, `grant_lesson_to_student`, `revoke_lesson_from_student` (idempotent + race-safe qua partial unique index).
+- `record_lesson_view` — anti-spam 60s / user / lesson; audit `lesson.view` cùng transaction; trả TABLE(lesson_id, title, source_url, is_public_warning) để S2C3 UI mở tab với badge "Bài giảng công khai — không chia sẻ liên kết ra ngoài".
+
+Teacher revoke rule (Codex mục 3.8): teacher revoke được LUP mình đã cấp kể cả khi student rời lớp, giữ khả năng thu hồi permission.
+
+**Bước tiếp:**
+- **S2C3** (chưa bắt đầu): UI thư viện — admin/teacher form CRUD; student browse + click → server action gọi `record_lesson_view` → mở tab mới với badge cảnh báo.
+
 ### 4.5 S2C1 — Bài giảng và phân quyền (2026-09-24, vòng 4 ĐÃ apply — chờ Codex nghiệm thu)
 
 **Migration 006** (`supabase/migrations/20260923110000_create_lessons_and_permissions.sql`, SHA `77f1c688…7698d`) **đã apply** Supabase dev `uumqymwawytbfmiryqeo` (2026-09-24). Tạo 3 bảng, **7 function** (3 helper + 4 trigger), **11 RLS policy**. Chỉ lớp dữ liệu — không tạo RPC/UI trong S2C1. Integration runtime 74/74 PASS, rollback sạch. Chi tiết `docs/S2C1_INTEGRATION_RESULTS.md`.

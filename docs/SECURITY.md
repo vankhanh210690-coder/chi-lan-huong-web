@@ -83,6 +83,20 @@
 - **Audit trong cùng transaction** qua `log_audit(action, target_type, target_id, meta)`. Meta chỉ chứa key nghiệp vụ tối thiểu (không email, full_name, mfa_enrolled, token, service key).
 - **Idempotency**: `archive_class` (đã archived) và `end_membership` (đã inactive) là no-op, không audit thêm.
 
+### 3.1j RPC quản lý bài giảng + record_lesson_view (Codex S2C2 vòng 1 — migration 007)
+
+**Trạng thái (2026-09-24):** migration 007 SHA `e6b7c2a820c4c9d3edf647c10ad500aac9f23209296b282cd0a44bce832b18e6` — CHƯA apply Supabase dev, chờ Codex nghiệm thu. 78/78 static test PASS. Integration 44 case canonical CHƯA CHẠY.
+
+- **4 helper nội bộ** (`_require_active_lesson_manager`, `_require_lesson_owner_or_admin`, `_require_teacher_class_scope`, `_require_teacher_student_scope`) — REVOKE PUBLIC/anon/authenticated, không GRANT client. Admin bypass ở H3/H4.
+- **8 RPC public** (`create_lesson`, `update_lesson`, `archive_lesson`, `grant_lesson_to_class`, `revoke_lesson_from_class`, `grant_lesson_to_student`, `revoke_lesson_from_student`, `record_lesson_view`) — SECURITY DEFINER + SET search_path + REVOKE ALL + GRANT EXECUTE TO authenticated.
+- **Actor luôn server-set**: `created_by = auth.uid()`, `granted_by = auth.uid()`, `revoked_by = auth.uid()`. Không có parameter `p_actor_id`/`p_created_by`/`p_granted_by`/`p_revoked_by`/`p_*_at`.
+- **Optimistic lock**: `update_lesson` yêu cầu `p_expected_updated_at`; sai → RAISE `lock_not_available` (55P03).
+- **Idempotent + race-safe**: grant/revoke/archive early-return no-audit khi trạng thái đã đúng; INSERT bọc `EXCEPTION WHEN unique_violation` chỉ để chống race (không nuốt lỗi khác).
+- **Teacher revoke rule**: teacher revoke được LUP mình cấp kể cả khi student đã rời lớp (`granted_by=self`). Admin bypass.
+- **Audit fail-closed**: `PERFORM log_audit(...)` cùng transaction. Trigger fault injection trên `audit_logs` → RPC rollback. Meta chỉ ID quan hệ + `source_type` (view), không email/token/URL nhạy cảm.
+- **Anti-spam `record_lesson_view`**: cửa sổ 60s / user / lesson qua `audit_logs`. Không tạo bảng analytics mới. Trả URL để UI mở tab; UI S2C3 hiện badge "Bài giảng công khai — không chia sẻ liên kết ra ngoài".
+- **Không dynamic SQL**. **Không service-role trong đường ghi**. **Không tự sao chép nội dung GitHub Pages**.
+
 ### 3.1i Bài giảng và phân quyền bài giảng (Codex S2C1 vòng 1 → vòng 4 — migration 006)
 
 **Trạng thái vòng 4 (2026-09-24):** migration 006 SHA `77f1c688f6c34b0aff16e86bb31609106d13c35d5c784967f320cde167e7698d` **ĐÃ apply** lên Supabase dev `chi-lan-huong-web-dev` (ref `uumqymwawytbfmiryqeo`). Integration runtime **74/74 PASS, 0 FAIL, 0 DEFERRED** trong 1 transaction BEGIN/ROLLBACK. Rollback sạch tuyệt đối (0 fixture leak). Post-apply: 3 bảng + 3 helper + 4 trigger fn + 11 policy tồn tại; grants `authenticated` chỉ SELECT; PUBLIC/anon 0 quyền. Xem `docs/S2C1_INTEGRATION_RESULTS.md`.
