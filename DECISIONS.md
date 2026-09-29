@@ -4,6 +4,98 @@ Mỗi quyết định có: **mã Q**, ngày, người quyết, bối cảnh, quy
 
 ---
 
+## Q075 — S2C3 platform vòng 2: gia cố manager guard + guardrail + LessonQueryError.kind (2026-09-28)
+
+**Người quyết:** Codex flag 5 nhóm lỗi/gia cố sau khi kiểm tra ZIP v1 (SHA `84012bb4…234a`); yêu cầu sửa TRƯỚC khi nghiệm thu.
+
+**Bối cảnh:**
+- Vòng 1: `getLessonListForManagement` + `getLessonDetail` SELECT `source_url` mà không guard role. RLS `lessons_select_student_via_permission` cho phép student SELECT hàng lesson active có LUP/LCP → student session có thể gọi nhầm 2 hàm này và nhận `source_url` mà không qua `record_lesson_view`. Phá vỡ contract "URL chỉ cấp qua audit ghi".
+- Guardrail regex có cờ `/g` → giữ `lastIndex` giữa các `.test()` → có thể bỏ sót vi phạm.
+- Detector `{0,200}` bị né được bằng chain dài.
+- `LessonQueryError` chỉ có message → UI khó phân loại denied/conflict/not_found/error.
+- `Boolean(r.is_public_warning)` sai — `Boolean("false") === true`.
+
+**Quyết định thi hành:**
+
+1. **Manager guard (`requireManagerSession()`):**
+   - Server-only nội bộ `lib/lessons/queries.ts`.
+   - Dùng `getSessionContext()` — chỉ cho `status="active"` AND `role ∈ {admin,teacher}`.
+   - Chạy TRƯỚC `createSupabaseServerClient()`. Fail → throw `LessonQueryError` `kind="denied"`.
+   - Áp cho `getLessonListForManagement` + `getLessonDetailForManagement` (đổi tên từ `getLessonDetail` để tránh UI import nhầm).
+   - `getLessonListForStudent` / `getLessonClassPermissions` / `getLessonUserPermissions` KHÔNG cần guard (không trả `source_url` / `LessonRow`).
+   - `callRecordLessonView` trong `rpc.ts` giữ nguyên — là đường duy nhất cấp `source_url` cho student.
+
+2. **Guardrail detector rebuild:**
+   - Bỏ cờ `/g` — không dùng regex có state.
+   - Split content theo `;` hoặc dòng trống → mỗi statement scan độc lập.
+   - Match `.from(<generic>?)("|'|\`<table>...\`)` + verify phần sau có `.<verb>(<generic>?)(`.
+   - Thêm 13 detector self-test: cùng dòng / multi-line / chain > 200 ký tự / generic / backtick / single/double quote / KHÔNG false-positive `.select`/`.rpc` / không lastIndex leak.
+
+3. **Test phân quyền query mới (`tests/s2c3-lessons-query-authorization.test.ts`):**
+   - 5 role deny (anonymous / missing-profile / inactive / invalid-role / active student) — assert `LessonQueryError.kind === "denied"` VÀ `createSupabaseServerClient` KHÔNG bị gọi.
+   - 2 role allow (active teacher / active admin) — assert Supabase client được tạo, `.from("lessons")` được gọi.
+   - Rename check: source `queries.ts` KHÔNG có `getLessonDetail(?!For)` export.
+   - Column set assert: `LESSON_COLUMNS_FOR_STUDENT` KHÔNG chứa `source_url`, `slug`, `created_by`, `updated_at`, `archived_at`.
+   - Static export audit: mọi `.select(LESSON_COLUMNS_FULL)` phải có `await requireManagerSession()` phía trước.
+
+4. **`LessonQueryError` refactor:**
+   - Thêm `readonly kind: LessonQueryErrorKind = Exclude<LessonActionKind,"success">`.
+   - Thêm `readonly fieldErrors?: Partial<Record<LessonFieldName, string>>`.
+   - Helper `throwFromPostgres(err)` gọi `mapPostgresError(err)` một lần và throw đúng kind/message/fieldErrors.
+   - Export type `LessonQueryErrorKind`.
+
+5. **`callRecordLessonView` strict parse:**
+   - `parseViewResult()` nội bộ với `typeof === "boolean"` cho `is_public_warning` (KHÔNG `Boolean(x)`).
+   - `lesson_id`, `title`, `source_url` phải `typeof === "string"` VÀ length > 0.
+   - Shape sai → trả `kind="error"` an toàn.
+   - 11 case test bổ sung: true / false / "false" reject / "true" reject / empty source_url / empty lesson_id / lesson_id sai kiểu / title rỗng / title null / array rỗng / 42501 denied.
+
+**Hệ quả:**
+- Contract cấp cột: `source_url` chỉ đi qua manager guard hoặc `record_lesson_view`. Documented rõ "RLS bảo vệ HÀNG, application guard bảo vệ CỘT/LUỒNG" ở §0 contract.
+- UI phải catch `LessonQueryError` và switch theo `err.kind` — KHÔNG parse `err.message`.
+- Guardrail sẽ bắt được vi phạm dù chain dài, multi-line, generic type — không phụ thuộc file order.
+- Cross-ref: Q074 (S2C3 vòng 1), Q073 (S2C2 vòng 4), `docs/S2C3_PLATFORM_CONTRACT.md` v2.
+
+**Trạng thái:** Đang chờ Codex nghiệm thu ZIP v2 (`chi-lan-huong-s2c3-platform-review-v2.zip`). Chưa commit, chưa push, chưa merge.
+
+---
+
+## Q074 — S2C3 platform vòng 1: 2-session workflow + data-access layer + contract UI (2026-09-28)
+
+**Người quyết:** Codex duyệt kế hoạch S2C3 platform sau khi nghiệm thu S2C2 (commit `e01800a`); phân công 2 phiên làm việc song song (platform + UI/UX) trên 2 branch tách biệt.
+
+**Bối cảnh:**
+- Phiên platform: xây pure server-only data-access layer trong `lib/lessons/**` từ base `e01800a`.
+- Phiên UI: nghiên cứu UI/UX trên branch `feat/s2c3-ui-design` — không tác động ở vòng này.
+- 8 RPC S2C2 (migration 007 SHA `d0d83e53…d80f88`) đã Codex nghiệm thu, không sửa migration.
+
+**Quyết định thi hành:**
+
+1. **Worktree:** tạo `/Users/macbook/Documents/AI/chi-lan-huong-web-platform` branch `feat/s2c3-platform` từ base `e01800a`. Không đụng branch/worktree UI.
+2. **File platform tạo:**
+   - `lib/lessons/types.ts` — types + constants + `LessonActionKind` (7 loại: success/validation_error/denied/conflict/not_found/error) + `RpcResult<T>` + `CreateLessonInput` + `UpdateLessonPatch`. KHÔNG `format.ts`, KHÔNG `mock.ts`.
+   - `lib/lessons/errors.ts` — `mapPostgresError` + `mapUnknownError`; SQLSTATE + regex mapping DỰA CHÍNH XÁC vào migration 006/007 (bằng chứng grep). Trả `{ kind, message, fieldErrors? }`. KHÔNG lộ SQL/stack.
+   - `lib/lessons/rpc.ts` — 8 wrapper (create/update/archive/grant×2/revoke×2/record_view). Session-scoped Supabase client. Không throw, trả `RpcResult<T>`.
+   - `lib/lessons/queries.ts` — 6 query đọc + `normalizeLessonFilter` + escape utils. Sort cố định `created_at DESC, id DESC` (không nhận cột sort từ client). `getLessonListForStudent` KHÔNG trả `source_url`.
+   - `docs/S2C3_PLATFORM_CONTRACT.md` — single source of truth cho UI.
+   - `tests/s2c3-{no-direct-lesson-writes,lessons-rpc-shape,lessons-errors-map,lessons-queries-normalize}.test.ts` — 4 file test guardrail + unit.
+3. **RLS-safe contract (III.3 Codex):** RLS `profiles` chỉ own + admin → teacher/student KHÔNG SELECT được profile khác. Giảm contract: BỎ `creator_name`, `grantor_name`, `student_name`, `class_code`, `class_name`, `active_student_count` khỏi vòng 1. UI muốn tên → admin tự join (bypass RLS) hoặc chờ RPC đọc riêng vòng sau. Không tạo migration mới.
+4. **`LessonActionKind` bổ sung:** `conflict` cho `55P03` (optimistic lock — có bằng chứng migration 007 dòng 509-510, 582-583); `not_found` cho `P0002`/`23503`; `validation_error` cho `22023`/`23514`/`23505`/`23502`; `denied` cho `42501`; `success` khi ok; `error` GENERIC fallback.
+5. **Không tạo `app/(dashboard)/*/lessons/actions.ts`** ở vòng platform — UI session tạo thin `"use server"` action gọi lại `@/lib/lessons/rpc`.
+6. **Guardrail tự mở rộng:** scan `lib/lessons/**` + `app/(dashboard)/{admin,teacher,student}/lessons/**` + `components/lessons/**` (hoạt động khi thư mục chưa tồn tại). Cấm `.from(<lesson_table>).insert|update|delete|upsert`, cấm import `createSupabaseAdminClient`, cấm `SUPABASE_SERVICE_ROLE_KEY`.
+7. **Merge strategy:** PLATFORM-FIRST. Platform merge trước → UI rebase lên main mới. UI dùng types + service thật từ `lib/lessons/**` (không mock trong production path).
+
+**Hệ quả:**
+- Contract vòng 1 giới hạn: UI không có tên (creator/class/student) qua platform layer — cần workaround admin-side hoặc chờ vòng sau.
+- Guardrail sẽ tự cover UI ngay khi UI merge (không cần sửa test).
+- 55P03 conflict path là first-class citizen: UI switch theo `kind === "conflict"` để force reload thay vì hiển thị error thô.
+- Migration 001-007 SHA giữ nguyên (không đụng SQL, không apply lại).
+- Cross-ref: `docs/S2C3_PLATFORM_CONTRACT.md`, Q073 (S2C2 vòng 4), Q070 (S2C2 vòng 1 RPC), Q066-Q069 (S2C1).
+
+**Trạng thái:** Đang chờ Codex nghiệm thu ZIP v1 (`chi-lan-huong-s2c3-platform-review-v1.zip`). Chưa commit, chưa push, chưa merge.
+
+---
+
 ## Q073 — S2C2 vòng 4: apply migration 007 + integration runtime 57/57 PASS (2026-09-26)
 
 **Người quyết:** Codex duyệt apply sau khi nghiệm thu ZIP v3.
