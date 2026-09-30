@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import type { Role } from "@/lib/auth/roles";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { Sidebar } from "./sidebar";
 import { BottomNav } from "./bottom-nav";
 import { UserMenu } from "./user-menu";
@@ -15,15 +17,19 @@ interface AppShellProps {
   role: Role;
   displayName: string;
   email?: string;
-  brand: string;
+  /**
+   * Giữ prop cho tương thích chữ ký cũ (S1C/S2B2 truyền vào), nhưng hiển thị
+   * dùng ảnh logo chính thức thay cho chuỗi text.
+   */
+  brand?: string;
   children: ReactNode;
 }
 
-export function AppShell({ role, displayName, email, brand, children }: AppShellProps) {
+export function AppShell({ role, displayName, email, children }: AppShellProps) {
   const items = navForRole(role);
 
   return (
-    <div className="flex min-h-screen bg-[color:var(--color-bg)]">
+    <div className="flex min-h-screen bg-[color:var(--color-canvas)]">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-3 focus:py-2 focus:rounded"
@@ -31,16 +37,20 @@ export function AppShell({ role, displayName, email, brand, children }: AppShell
         Bỏ qua điều hướng
       </a>
 
-      <Sidebar items={items} brand={brand} />
+      <Sidebar items={items} />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-white border-b border-[color:var(--color-border)]">
+        <header className="sticky top-0 z-30 bg-[color:var(--color-surface)] border-b border-[color:var(--color-border)]">
           <div className="flex items-center justify-between gap-4 px-4 sm:px-6 py-3">
-            <div className="min-w-0">
-              <p className="md:hidden text-[13px] font-medium uppercase tracking-wide text-[color:var(--color-text-muted)]">
-                {brand}
-              </p>
-              <p className="text-[15px] font-semibold text-[color:var(--color-brand-navy)] truncate">
+            <div className="min-w-0 flex items-center gap-3">
+              <Link
+                href="/"
+                aria-label="Về trang chủ levienlanhuong.com"
+                className="md:hidden inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] rounded"
+              >
+                <BrandLogo size="sm" />
+              </Link>
+              <p className="hidden md:block text-[15px] font-semibold text-[color:var(--color-primary)] truncate">
                 {ROLE_LABEL[role]}
               </p>
             </div>

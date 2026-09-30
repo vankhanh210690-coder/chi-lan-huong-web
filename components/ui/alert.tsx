@@ -13,9 +13,9 @@ interface AlertProps {
 
 const tones: Record<Tone, { bg: string; border: string; text: string; icon: string }> = {
   info: {
-    bg: "bg-[#EEF4F9]",
-    border: "border-[#C9DAE7]",
-    text: "text-[color:var(--color-brand-navy)]",
+    bg: "bg-[color:var(--color-primary-soft)]",
+    border: "border-[color:var(--color-border)]",
+    text: "text-[color:var(--color-primary)]",
     icon: "ⓘ",
   },
   success: {
