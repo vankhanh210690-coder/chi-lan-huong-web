@@ -1,0 +1,239 @@
+/**
+ * Kiểu dữ liệu chung cho module quản lý bài giảng (S2C3 platform).
+ *
+ * Nguyên tắc:
+ *  - Chỉ định nghĩa shape read-only từ SELECT. Đường ghi đi qua 8 RPC S2C2 —
+ *    không định nghĩa "input row" cho bảng để tránh lộ khả năng ghi trực tiếp.
+ *  - Constants mirror rule server-side để UI validate sớm (title max, slug
+ *    regex, URL length…), nhưng KHÔNG tin client — server-side vẫn RAISE nếu
+ *    lệch.
+ *  - KHÔNG expose `source_url` trong list học viên. `source_url` chỉ được cấp
+ *    qua `record_lesson_view` (trả về sau khi audit ghi thành công).
+ *  - KHÔNG có logic trình bày (format ngày, nhãn màu). Đó là trách nhiệm UI.
+ *  - KHÔNG bao gồm trường tra cứu tên qua join (creator_name, grantor_name,
+ *    student_name, class_name) vì RLS không đảm bảo mọi role SELECT được
+ *    `profiles`/`classes` của người khác. Cần RPC đọc riêng ở vòng sau nếu
+ *    UI muốn hiển thị tên cho teacher/student.
+ */
+
+/* ---------------------------------------------------------------- Enums */
+
+export type LessonSkill = "writing" | "vocabulary" | "grammar" | "listening" | "reading";
+
+/** MVP chỉ 1 giá trị (Q044 — external HTTPS link). */
+export type LessonSourceType = "external_link";
+
+export type LessonStatus = "active" | "archived";
+
+/* ---------------------------------------------------------------- Rows */
+
+/**
+ * Row đầy đủ của bảng `lessons` khi SELECT trực tiếp.
+ * `updated_at` dùng làm `expected_updated_at` cho `update_lesson` (optimistic
+ * lock — nếu server-side đã đổi thì RPC RAISE `lock_not_available`).
+ */
+export interface LessonRow {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  program: string | null;
+  level: string | null;
+  skill: LessonSkill;
+  topic: string | null;
+  order_no: number | null;
+  source_type: LessonSourceType;
+  source_url: string;
+  is_public_warning: boolean;
+  status: LessonStatus;
+  archived_at: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Enriched row cho danh sách admin/teacher (management view).
+ *
+ * KHÔNG bao gồm `creator_name` — chỉ trả `created_by` UUID. Với admin dùng
+ * bảng quản trị, phải join phía admin (RLS đã cho admin SELECT profiles);
+ * với teacher, lesson chỉ do chính teacher tạo nên UI có thể hiển thị "Tôi".
+ */
+export interface LessonListItem extends LessonRow {
+  active_class_permission_count: number;
+  active_user_permission_count: number;
+}
+
+/**
+ * Row rút gọn dành cho học viên. TUYỆT ĐỐI không có `source_url`, `slug`,
+ * `created_by`, `updated_at`, `archived_at` — học viên không cần và không
+ * nên có các trường này.
+ */
+export interface LessonForStudent {
+  id: string;
+  title: string;
+  description: string | null;
+  program: string | null;
+  level: string | null;
+  skill: LessonSkill;
+  topic: string | null;
+  is_public_warning: boolean;
+  created_at: string;
+}
+
+/**
+ * Row LCP để hiển thị bảng phân quyền lớp cho 1 bài giảng.
+ * KHÔNG có `class_code/class_name/grantor_name/active_student_count` — RLS
+ * không đảm bảo teacher-creator SELECT được `classes`/`profiles` của lớp
+ * mình không phụ trách. Admin/teacher-of-class có thể join thêm phía trên
+ * nếu cần.
+ */
+export interface LessonClassPermissionRow {
+  id: string;
+  lesson_id: string;
+  class_id: string;
+  granted_by: string;
+  granted_at: string;
+}
+
+/**
+ * Row LUP để hiển thị bảng phân quyền cá nhân cho 1 bài giảng.
+ * Không có `student_name/grantor_name` (RLS profiles giới hạn).
+ */
+export interface LessonUserPermissionRow {
+  id: string;
+  lesson_id: string;
+  user_id: string;
+  granted_by: string;
+  granted_at: string;
+}
+
+/** Trả về từ RPC `record_lesson_view` — chứa URL để UI mở tab. */
+export interface LessonViewResult {
+  lesson_id: string;
+  title: string;
+  source_url: string;
+  is_public_warning: boolean;
+}
+
+/* ---------------------------------------------------------------- Filters */
+
+export interface LessonListFilter {
+  status: LessonStatus | "all";
+  skill: LessonSkill | "all";
+  search: string;
+  page: number;
+  pageSize: number;
+}
+
+/* ---------------------------------------------------------------- Constants */
+
+export const LESSON_TITLE_MAX = 200;
+export const LESSON_SLUG_MAX = 120;
+export const LESSON_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const LESSON_DESCRIPTION_MAX = 4000;
+export const LESSON_SOURCE_URL_MIN = 12;
+export const LESSON_SOURCE_URL_MAX = 2048;
+
+export const LESSON_SKILLS: readonly LessonSkill[] = [
+  "writing",
+  "vocabulary",
+  "grammar",
+  "listening",
+  "reading",
+];
+
+export const LESSON_STATUSES: readonly LessonStatus[] = ["active", "archived"];
+
+export const DEFAULT_PAGE_SIZE = 20;
+export const MAX_PAGE_SIZE = 50;
+export const MAX_SEARCH_LEN = 100;
+
+/* ---------------------------------------------------------------- ActionState */
+
+/**
+ * Loại kết quả ổn định để UI phân biệt — KHÔNG cần đọc/parsing nội dung lỗi
+ * SQL thô. UI switch theo `kind` để chọn cách hiển thị (toast, inline error,
+ * redirect, banner).
+ */
+export type LessonActionKind =
+  "success" | "validation_error" | "denied" | "conflict" | "not_found" | "error";
+
+/**
+ * Tên trường form cho `fieldErrors` — mirror param RPC + input UI có thể có.
+ * KHÔNG bao gồm `actor_id`, `created_by`, `granted_by`, `updated_at` — client
+ * không được gán các trường này.
+ */
+export type LessonFieldName =
+  | "title"
+  | "slug"
+  | "description"
+  | "program"
+  | "level"
+  | "skill"
+  | "topic"
+  | "order_no"
+  | "source_url"
+  | "is_public_warning"
+  | "lesson_id"
+  | "class_id"
+  | "student_id"
+  | "expected_updated_at"
+  | "patch";
+
+export interface LessonActionState {
+  ok: boolean;
+  kind: LessonActionKind;
+  message?: string;
+  fieldErrors?: Partial<Record<LessonFieldName, string>>;
+  createdId?: string;
+  newUpdatedAt?: string;
+  viewResult?: LessonViewResult;
+}
+
+/* ---------------------------------------------------------------- RPC result */
+
+/**
+ * Kết quả trả về từ 8 wrapper trong `rpc.ts`. Wrapper không throw để caller
+ * (server action ở phiên UI) tự quyết cách điều hướng/hiển thị.
+ */
+export type RpcResult<T> =
+  | { ok: true; kind: "success"; data: T }
+  | {
+      ok: false;
+      kind: Exclude<LessonActionKind, "success">;
+      message: string;
+      fieldErrors?: Partial<Record<LessonFieldName, string>>;
+    };
+
+/* ---------------------------------------------------------------- Inputs */
+
+/** Input cho `callCreateLesson`. Không có trường hệ thống. */
+export interface CreateLessonInput {
+  title: string;
+  slug: string;
+  description: string | null;
+  program: string | null;
+  level: string | null;
+  skill: LessonSkill;
+  topic: string | null;
+  order_no: number | null;
+  source_url: string;
+  is_public_warning: boolean;
+}
+
+/**
+ * Patch cho `callUpdateLesson`. Whitelist khớp `v_allowed` trong migration
+ * 007 (dòng 453-454). KHÔNG cho `updated_at`, `archived_at`, `created_by`.
+ */
+export type UpdateLessonPatch = Partial<{
+  title: string;
+  description: string | null;
+  program: string | null;
+  level: string | null;
+  skill: LessonSkill;
+  topic: string | null;
+  order_no: number | null;
+  source_url: string;
+  is_public_warning: boolean;
+}>;

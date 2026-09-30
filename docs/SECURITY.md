@@ -83,11 +83,22 @@
 - **Audit trong cùng transaction** qua `log_audit(action, target_type, target_id, meta)`. Meta chỉ chứa key nghiệp vụ tối thiểu (không email, full_name, mfa_enrolled, token, service key).
 - **Idempotency**: `archive_class` (đã archived) và `end_membership` (đã inactive) là no-op, không audit thêm.
 
-### 3.1j RPC quản lý bài giảng + record_lesson_view (Codex S2C2 vòng 1 — migration 007)
+### 3.1k Data-access layer TypeScript cho bài giảng (Codex S2C3 platform vòng 1 — `lib/lessons/**`)
 
-**Trạng thái (2026-09-24):** migration 007 SHA `e6b7c2a820c4c9d3edf647c10ad500aac9f23209296b282cd0a44bce832b18e6` — CHƯA apply Supabase dev, chờ Codex nghiệm thu. 78/78 static test PASS. Integration 44 case canonical CHƯA CHẠY.
+**Trạng thái (2026-09-28):** worktree `feat/s2c3-platform` từ base `e01800a`; chưa commit/push. Vòng 1 tạo 4 file `lib/lessons/{types,errors,rpc,queries}.ts` + 4 test file + `docs/S2C3_PLATFORM_CONTRACT.md`.
 
-- **4 helper nội bộ** (`_require_active_lesson_manager`, `_require_lesson_owner_or_admin`, `_require_teacher_class_scope`, `_require_teacher_student_scope`) — REVOKE PUBLIC/anon/authenticated, không GRANT client. Admin bypass ở H3/H4.
+- **Server-only tuyệt đối**: mọi file trong `lib/lessons/**` bắt đầu bằng `import "server-only"`. Guardrail test `tests/s2c3-no-direct-lesson-writes.test.ts` cấm import `createSupabaseAdminClient` và chuỗi `SUPABASE_SERVICE_ROLE_KEY` trong lesson-related module.
+- **Đường ghi**: tuyệt đối qua 8 wrapper `lib/lessons/rpc.ts` → 8 RPC S2C2. Guardrail cấm `.from("lessons"|"lesson_class_permissions"|"lesson_user_permissions").insert|update|delete|upsert` ở `lib/lessons/**`, `app/(dashboard)/*/lessons/**`, `components/lessons/**` (scope tự mở rộng khi thư mục xuất hiện).
+- **Đường đọc**: query `lib/lessons/queries.ts` dùng `createSupabaseServerClient()` (session cookie) — RLS migration 006 tự lọc. Sort cố định `created_at DESC, id DESC` (không nhận cột sort từ client). Filter/search escape 2 tầng (ilike + `.or()`). `getLessonListForStudent` KHÔNG SELECT `source_url` — học viên chỉ nhận URL qua RPC `record_lesson_view`.
+- **RLS-safe contract**: contract vòng 1 KHÔNG bao gồm `creator_name`, `grantor_name`, `student_name`, `class_name` — RLS `profiles` chỉ own + admin nên teacher/student không SELECT được profile khác. UI admin có thể tự join (admin RLS bypass); teacher/student muốn nhãn phải chờ RPC đọc riêng vòng sau nếu Codex duyệt.
+- **Error mapping** (`lib/lessons/errors.ts`): map theo SQLSTATE + message regex có bằng chứng grep migration 006/007. Trả `{ kind, message, fieldErrors? }` với `kind ∈ {success, validation_error, denied, conflict, not_found, error}`. UI switch theo `kind` — KHÔNG parse SQL. Bao gồm 55P03 → `conflict` với `fieldError expected_updated_at` để UI biết force reload.
+- **KHÔNG "use server"** trong `lib/lessons/**` — server action ở phiên UI (`app/(dashboard)/*/lessons/actions.ts`, chưa tạo). KHÔNG `format.ts`/`mock.ts` — UI concerns.
+
+### 3.1j RPC quản lý bài giảng + record_lesson_view (Codex S2C2 vòng 4 — migration 007)
+
+**Trạng thái vòng 4 (2026-09-28):** migration 007 SHA `d0d83e5321b835eba26fdd451653834a2f1c87bbd4f14d3dc24018810ad80f88` **ĐÃ apply** Supabase dev `chi-lan-huong-web-dev` (ref `uumqymwawytbfmiryqeo`). Integration runtime **57/57 PASS, 0 FAIL, 0 DEFERRED**. Rollback sạch 8/8 bảng, 13/13 function preserved. Codex nghiệm thu commit `e01800a`, CI xanh.
+
+- **5 helper nội bộ** (`_require_active_lesson_manager`, `_require_lesson_owner_or_admin`, `_require_teacher_class_scope`, `_require_teacher_student_scope`, `_validate_lesson_source_url` [INVOKER + IMMUTABLE]) — REVOKE PUBLIC/anon/authenticated, không GRANT client. Admin bypass ở H3/H4.
 - **8 RPC public** (`create_lesson`, `update_lesson`, `archive_lesson`, `grant_lesson_to_class`, `revoke_lesson_from_class`, `grant_lesson_to_student`, `revoke_lesson_from_student`, `record_lesson_view`) — SECURITY DEFINER + SET search_path + REVOKE ALL + GRANT EXECUTE TO authenticated.
 - **Actor luôn server-set**: `created_by = auth.uid()`, `granted_by = auth.uid()`, `revoked_by = auth.uid()`. Không có parameter `p_actor_id`/`p_created_by`/`p_granted_by`/`p_revoked_by`/`p_*_at`.
 - **Optimistic lock**: `update_lesson` yêu cầu `p_expected_updated_at`; sai → RAISE `lock_not_available` (55P03).
