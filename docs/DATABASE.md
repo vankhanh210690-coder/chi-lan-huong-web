@@ -799,6 +799,8 @@ CREATE INDEX idx_audit_action ON audit_logs(action, created_at DESC);
 
 **S2C3 platform vòng 1 (2026-09-28):** KHÔNG tạo migration mới. Data-access layer `lib/lessons/**` (types + errors + rpc + queries) là lớp TypeScript wrapper cho 8 RPC S2C2 + SELECT với RLS. Contract chi tiết ở `docs/S2C3_PLATFORM_CONTRACT.md`. RLS giới hạn cho teacher/student SELECT `profiles`/`classes` khác → giảm contract vòng 1 (bỏ join tên); vòng sau có thể cần RPC đọc riêng cho enrich metadata nếu Codex duyệt.
 
+**Migration 008 (S2C3.5 Picker Platform vòng 1, CHƯA apply — 2026-10-01):** 1 helper `_escape_ilike_literal(TEXT)` INVOKER + IMMUTABLE + 1 RPC public `search_lesson_student_candidates(TEXT, UUID, INT)` DEFINER + STABLE. File: `supabase/migrations/20261001120000_lesson_candidate_search.sql`. Mục đích: cho UI picker thay thế việc paste UUID. Class picker tái sử dụng RLS `classes` (không cần RPC mới). Student picker bắt buộc RPC vì RLS `profiles` chỉ cho admin + own → teacher không SELECT được profile student khác. Guard DB: auth + active + role ∈ {admin,teacher} + teacher scope qua `class_memberships`. Trả `TABLE(student_id, display_name, class_ids[], class_codes[])` — không email/phone/role/password. Validate input: cap 100 ký tự + chặn control char, escape wildcard, limit clamp [1,50]. Static test 30 case. **CHƯA apply Supabase dev**. Xem `docs/S2C3_PLATFORM_CONTRACT.md` §4a và `docs/SECURITY.md` §3.1l.
+
 - Thư mục: `supabase/migrations/YYYYMMDDHHMM_<name>.sql`
 - Seed cơ bản (không dùng dữ liệu thật):
   - 1 admin `admin@example.local`
