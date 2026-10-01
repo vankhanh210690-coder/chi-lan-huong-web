@@ -2,29 +2,37 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BrandLogo } from "@/components/brand/brand-logo";
 import { cn } from "@/lib/ui/cn";
 import type { NavItem } from "./nav-config";
 
 interface SidebarProps {
   items: NavItem[];
-  brand: string;
+  /**
+   * Giữ prop `brand` cho tương thích chữ ký cũ (S1C/S2B2 truyền vào), nhưng
+   * hiển thị dùng ảnh logo chính thức thay cho chuỗi text. Prop có thể bỏ ở
+   * sprint sau khi mọi caller không truyền nữa.
+   */
+  brand?: string;
 }
 
-export function Sidebar({ items, brand }: SidebarProps) {
+export function Sidebar(_props: SidebarProps) {
+  const { items } = _props;
   const pathname = usePathname();
 
   return (
     <aside
       aria-label="Điều hướng chính"
-      className="hidden md:flex md:w-64 md:flex-shrink-0 md:flex-col bg-white border-r border-[color:var(--color-border)]"
+      className="hidden md:flex md:w-64 md:flex-shrink-0 md:flex-col bg-[color:var(--color-surface)] border-r border-[color:var(--color-border)]"
     >
-      <div className="px-6 py-5 border-b border-[color:var(--color-border)]">
-        <p className="text-[13px] font-medium uppercase tracking-wide text-[color:var(--color-text-muted)]">
-          Lớp cô
-        </p>
-        <p className="mt-0.5 text-[18px] font-semibold text-[color:var(--color-brand-navy)]">
-          {brand}
-        </p>
+      <div className="px-5 py-5 border-b border-[color:var(--color-border)]">
+        <Link
+          href="/"
+          aria-label="Về trang chủ levienlanhuong.com"
+          className="inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] rounded"
+        >
+          <BrandLogo size="sm" priority />
+        </Link>
       </div>
       <nav className="flex-1 overflow-y-auto py-4">
         <ul className="flex flex-col gap-1 px-3">
@@ -41,15 +49,15 @@ export function Sidebar({ items, brand }: SidebarProps) {
                     "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
                     "focus-visible:outline-[color:var(--color-focus-ring)]",
                     isActive
-                      ? "bg-[color:var(--color-brand-navy)] text-white font-medium"
-                      : "text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-bg)]",
+                      ? "bg-[color:var(--color-primary-soft)] text-[color:var(--color-primary)] font-semibold"
+                      : "text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-primary-soft)]",
                   )}
                 >
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "inline-block w-1.5 h-1.5 rounded-full mr-3 flex-shrink-0",
-                      isActive ? "bg-white" : "bg-[color:var(--color-brand-teal)]",
+                      "inline-block w-1.5 h-6 rounded-full mr-3 flex-shrink-0 transition-colors",
+                      isActive ? "bg-[color:var(--color-primary)]" : "bg-transparent",
                     )}
                   />
                   <span>{item.label}</span>

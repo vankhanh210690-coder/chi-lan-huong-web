@@ -16,33 +16,31 @@ export function BottomNav({ items }: BottomNavProps) {
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[color:var(--color-border)] pb-[env(safe-area-inset-bottom)]"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[color:var(--color-surface)] border-t border-[color:var(--color-border)] pb-[env(safe-area-inset-bottom)]"
     >
       <ul className="grid grid-flow-col auto-cols-fr">
         {mobileItems.map((item) => {
           const isActive =
             pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
           return (
-            <li key={item.href} className="min-w-0">
+            <li key={item.href} className="min-w-0 px-1 py-1">
               <Link
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px]",
+                  "flex flex-col items-center justify-center gap-1 py-2 min-h-[52px] rounded-[10px]",
                   "text-[12px] focus-visible:outline-2 focus-visible:outline-offset-2",
                   "focus-visible:outline-[color:var(--color-focus-ring)]",
                   isActive
-                    ? "text-[color:var(--color-brand-navy)] font-semibold"
+                    ? "bg-[color:var(--color-primary-soft)] text-[color:var(--color-primary)] font-semibold"
                     : "text-[color:var(--color-text-muted)]",
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "inline-block w-2 h-2 rounded-full",
-                    isActive
-                      ? "bg-[color:var(--color-brand-navy)]"
-                      : "bg-[color:var(--color-border)]",
+                    "inline-block w-1.5 h-1.5 rounded-full",
+                    isActive ? "bg-[color:var(--color-primary)]" : "bg-[color:var(--color-border)]",
                   )}
                 />
                 <span className="truncate max-w-full px-1">{item.short}</span>
