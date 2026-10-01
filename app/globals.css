@@ -28,10 +28,20 @@
   /* Điểm nhấn nhỏ */
   --color-champagne: #c0ac7d;
 
-  /* Trạng thái */
+  /* Trạng thái — màu thương hiệu gốc (chấm, icon lớn, biểu đồ, điểm nhấn) */
   --color-success: #3d8063;
   --color-warning: #c68132;
   --color-danger: #c24b5a;
+
+  /* Trạng thái — token chữ dẫn xuất (Codex a11y):
+     đậm hơn brand gốc để bảo đảm contrast WCAG AA trên tint nền tương ứng.
+       success-text  #2F654D  trên  #E6F4EC  ≈  5,99:1
+       warning-text  #8A4F0F  trên  #FBEEDD  ≈  5,73:1
+       danger-text   #9F3040  trên  #FBE5E7  ≈  5,88:1
+     KHÔNG thay thế màu brand gốc; chỉ dùng cho text/tiêu đề/icon chú thích. */
+  --color-success-text: #2f654d;
+  --color-warning-text: #8a4f0f;
+  --color-danger-text: #9f3040;
 
   /* Alias giữ tương thích với code S1C/S2B2
      (các component cũ vẫn dùng tên --color-brand-navy/-teal/…) */

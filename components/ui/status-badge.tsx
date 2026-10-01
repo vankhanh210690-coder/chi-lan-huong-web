@@ -15,9 +15,9 @@ const tones: Record<Tone, string> = {
     "bg-[color:var(--color-bg)] text-[color:var(--color-text-primary)] " +
     "border-[color:var(--color-border)]",
   info: "bg-[color:var(--color-primary-soft)] text-[color:var(--color-primary)] border-[color:var(--color-border)]",
-  success: "bg-[#E6F4EC] text-[color:var(--color-success)] border-[#C5E5D2]",
-  warning: "bg-[#FBEEDD] text-[color:var(--color-warning)] border-[#EFD3AA]",
-  danger: "bg-[#FBE5E7] text-[color:var(--color-danger)] border-[#EFC0C6]",
+  success: "bg-[#E6F4EC] text-[color:var(--color-success-text)] border-[#C5E5D2]",
+  warning: "bg-[#FBEEDD] text-[color:var(--color-warning-text)] border-[#EFD3AA]",
+  danger: "bg-[#FBE5E7] text-[color:var(--color-danger-text)] border-[#EFC0C6]",
 };
 
 const toneIcons: Record<Tone, string> = {
