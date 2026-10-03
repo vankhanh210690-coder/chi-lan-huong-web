@@ -109,20 +109,18 @@ export function GrantClassPermissionForm({ lessonId, action }: GrantClassFormPro
         required
       >
         {/*
-         * `htmlFor` của FormField trỏ tới id của trigger button bên trong
-         * LessonClassPicker không khả thi vì button do component tự quản.
-         * Thay vì vậy, bọc picker trong div có id — label vẫn associate
-         * đúng (click label focus vào vùng picker) + describedById giúp
-         * screen reader đọc hint/error khi focus vào nút chọn.
+         * `htmlFor` của FormField trỏ TRỰC TIẾP vào id của trigger button
+         * (prop `triggerId` của Picker). Click label → focus/kích hoạt
+         * đúng nút "Chọn lớp…" thay vì focus một `<div>` không focusable
+         * (QA L1 2026-10-03).
          */}
-        <div id={fieldId}>
-          <LessonClassPicker
-            value={selected}
-            onChange={setSelected}
-            invalid={Boolean(classIdError)}
-            describedById={classIdError ? `${fieldId}-error` : `${fieldId}-hint`}
-          />
-        </div>
+        <LessonClassPicker
+          value={selected}
+          onChange={setSelected}
+          invalid={Boolean(classIdError)}
+          describedById={classIdError ? `${fieldId}-error` : `${fieldId}-hint`}
+          triggerId={fieldId}
+        />
       </FormField>
 
       <div>
@@ -184,14 +182,14 @@ export function GrantStudentPermissionForm({ lessonId, action }: GrantStudentFor
         hint="Bộ chọn chỉ hiện học viên đang hoạt động trong phạm vi em được quản lý."
         required
       >
-        <div id={fieldId}>
-          <LessonStudentPicker
-            value={selected}
-            onChange={setSelected}
-            invalid={Boolean(studentIdError)}
-            describedById={studentIdError ? `${fieldId}-error` : `${fieldId}-hint`}
-          />
-        </div>
+        {/* htmlFor trỏ trực tiếp vào trigger button (QA L1 2026-10-03). */}
+        <LessonStudentPicker
+          value={selected}
+          onChange={setSelected}
+          invalid={Boolean(studentIdError)}
+          describedById={studentIdError ? `${fieldId}-error` : `${fieldId}-hint`}
+          triggerId={fieldId}
+        />
       </FormField>
 
       <div>

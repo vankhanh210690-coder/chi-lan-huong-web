@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,13 @@ interface LessonClassPickerProps {
   describedById?: string;
   /** Có đang invalid (viền đỏ nút) hay không — map từ fieldError server. */
   invalid?: boolean;
+  /**
+   * Id gán cho nút trigger "Chọn lớp…". FormField parent dùng id này cho
+   * `<label htmlFor={triggerId}>` để click vào label focus/click đúng
+   * trigger button (thay vì focus một `<div>` không focusable). Nếu omit,
+   * nút không có id — label chỉ liên kết bằng text proximity.
+   */
+  triggerId?: string;
 }
 
 const DEBOUNCE_MS = 250;
@@ -43,6 +50,7 @@ export function LessonClassPicker({
   busy = false,
   describedById,
   invalid = false,
+  triggerId,
 }: LessonClassPickerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -50,6 +58,13 @@ export function LessonClassPicker({
   const [selected, setSelected] = useState<LessonClassCandidate | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Id duy nhất per picker instance — tránh trùng khi 2 picker cùng render
+  // trên 1 trang (ví dụ form class + form student mở cùng lúc trong UI
+  // tương lai, hoặc dialog của picker này không chèn vào DOM của picker
+  // kia nhưng id vẫn phải không trùng để assistive tech lọc đúng).
+  const searchInputId = useId();
+  const radioGroupName = useId();
 
   const seqRef = useRef(0);
   const abortedRef = useRef(false);
@@ -111,6 +126,7 @@ export function LessonClassPicker({
       <div className="flex flex-wrap items-start gap-2">
         <Button
           type="button"
+          id={triggerId}
           variant="secondary"
           onClick={openDialog}
           disabled={disabled || busy}
@@ -162,9 +178,9 @@ export function LessonClassPicker({
           </>
         }
       >
-        <FormField label="Tìm lớp" htmlFor="lesson-class-picker-search">
+        <FormField label="Tìm lớp" htmlFor={searchInputId}>
           <Input
-            id="lesson-class-picker-search"
+            id={searchInputId}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -226,7 +242,7 @@ export function LessonClassPicker({
                     >
                       <input
                         type="radio"
-                        name="lesson-class-picker-option"
+                        name={radioGroupName}
                         value={item.id}
                         checked={isSelected}
                         onChange={() => setSelected(item)}

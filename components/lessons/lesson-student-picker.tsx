@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,12 @@ interface LessonStudentPickerProps {
    * mở rộng không phải viết lại component).
    */
   classId?: string | null;
+  /**
+   * Id gán cho nút trigger "Chọn học viên…". FormField parent dùng id này
+   * cho `<label htmlFor={triggerId}>` để click vào label focus/click
+   * đúng trigger button (thay vì focus một `<div>` không focusable).
+   */
+  triggerId?: string;
 }
 
 const DEBOUNCE_MS = 250;
@@ -48,6 +54,7 @@ export function LessonStudentPicker({
   describedById,
   invalid = false,
   classId = null,
+  triggerId,
 }: LessonStudentPickerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -55,6 +62,10 @@ export function LessonStudentPicker({
   const [selected, setSelected] = useState<LessonStudentCandidate | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Id duy nhất per picker instance — tránh trùng khi 2 picker cùng render.
+  const searchInputId = useId();
+  const radioGroupName = useId();
 
   const seqRef = useRef(0);
   const abortedRef = useRef(false);
@@ -122,6 +133,7 @@ export function LessonStudentPicker({
       <div className="flex flex-wrap items-start gap-2">
         <Button
           type="button"
+          id={triggerId}
           variant="secondary"
           onClick={openDialog}
           disabled={disabled || busy}
@@ -183,9 +195,9 @@ export function LessonStudentPicker({
           </>
         }
       >
-        <FormField label="Tìm học viên" htmlFor="lesson-student-picker-search">
+        <FormField label="Tìm học viên" htmlFor={searchInputId}>
           <Input
-            id="lesson-student-picker-search"
+            id={searchInputId}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -247,7 +259,7 @@ export function LessonStudentPicker({
                     >
                       <input
                         type="radio"
-                        name="lesson-student-picker-option"
+                        name={radioGroupName}
                         value={item.student_id}
                         checked={isSelected}
                         onChange={() => setSelected(item)}
