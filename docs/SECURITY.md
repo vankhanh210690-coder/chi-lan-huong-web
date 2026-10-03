@@ -83,11 +83,25 @@
 - **Audit trong cùng transaction** qua `log_audit(action, target_type, target_id, meta)`. Meta chỉ chứa key nghiệp vụ tối thiểu (không email, full_name, mfa_enrolled, token, service key).
 - **Idempotency**: `archive_class` (đã archived) và `end_membership` (đã inactive) là no-op, không audit thêm.
 
-### 3.1k Data-access layer TypeScript cho bài giảng (Codex S2C3 platform vòng 1 — `lib/lessons/**`)
+### 3.1l Candidate picker — class/student search cho UI grant (Codex S2C3.5 Picker Platform vòng 1 — migration 008)
 
-**Trạng thái (2026-09-28):** worktree `feat/s2c3-platform` từ base `e01800a`; chưa commit/push. Vòng 1 tạo 4 file `lib/lessons/{types,errors,rpc,queries}.ts` + 4 test file + `docs/S2C3_PLATFORM_CONTRACT.md`.
+**Trạng thái (2026-10-01):** worktree `feat/s2c3-picker-platform` từ `78748d4` (origin/main). Migration 008 CHƯA apply Supabase dev. Static test 30 case + wrapper unit 26 case PASS.
 
-- **Server-only tuyệt đối**: mọi file trong `lib/lessons/**` bắt đầu bằng `import "server-only"`. Guardrail test `tests/s2c3-no-direct-lesson-writes.test.ts` cấm import `createSupabaseAdminClient` và chuỗi `SUPABASE_SERVICE_ROLE_KEY` trong lesson-related module.
+- **Class picker — không RPC mới**: `searchClassCandidatesForLesson` dùng `createSupabaseServerClient` + `.from("classes").select("id,code,name").eq("status","active")`. RLS classes (migration 004) tự lọc: admin → tất cả, teacher → class mình teach active. Trả tối thiểu 3 cột. Escape wildcard 2 tầng.
+- **Student picker — RPC mới**: `search_lesson_student_candidates(TEXT, UUID, INT)` migration 008 vì RLS `profiles` chỉ cho own + admin → teacher không SELECT được profile student khác. RPC SECURITY DEFINER để bypass RLS NHƯNG kiểm scope ở function body (teacher phải có membership teacher active trong class active cùng student).
+- **Helper `_escape_ilike_literal`** INVOKER + IMMUTABLE, 0 grant client. Escape `\`, `%`, `_` (backslash FIRST).
+- **Guard DB**: `auth.uid()` + `is_active=TRUE` + `role ∈ {admin,teacher}` + nếu `p_class_id` thì teacher phải pass `is_class_teacher()`.
+- **Validate input**: `p_search` cap 100 ký tự sau btrim (hard cap 200 trước), chặn control char (0x00-0x1F, 0x7F); `p_limit` clamp [1, 50]; escape wildcard trước ILIKE.
+- **Dữ liệu trả về tối thiểu**: `student_id, display_name, class_ids[], class_codes[]`. KHÔNG trả email, phone, password, consent, role, user ngoài scope. Wrapper TypeScript lọc defense-in-depth nếu RPC lỡ trả thừa field.
+- **DISTINCT + ORDER ổn định**: student trùng nhiều lớp chỉ 1 row, aggregate class list trong scope. Order `display_name, student_id`.
+- **KHÔNG dynamic SQL. KHÔNG log_audit** (read-only search). **KHÔNG sửa migration 001-007**.
+- **Server-only**: `lib/lessons/candidates.ts` có `import "server-only"`.
+
+### 3.1k Data-access layer TypeScript cho bài giảng (Codex S2C3 platform vòng 1 → S2C3.5 QA deviation — `lib/lessons/**`)
+
+**Trạng thái (2026-10-01, cập nhật QA-S2C3-001):** worktree `feat/s2c3-platform` (vòng 1-2 nghiệm thu `6b2d7fc`), bổ sung candidates layer ở `feat/s2c3-picker-platform` (`candidates.ts`, server-only).
+
+- **Server-only SELECTIVE** (QA-S2C3-001): `queries.ts`, `rpc.ts`, `candidates.ts` BẮT BUỘC `import "server-only"` (chạm Supabase + session). `types.ts` và `errors.ts` KHÔNG cần — chỉ types + constants + mapping chuỗi an toàn, UI import được. Guardrail test `tests/s2c3-no-direct-lesson-writes.test.ts` cấm import `createSupabaseAdminClient` và chuỗi `SUPABASE_SERVICE_ROLE_KEY` trong lesson-related module.
 - **Đường ghi**: tuyệt đối qua 8 wrapper `lib/lessons/rpc.ts` → 8 RPC S2C2. Guardrail cấm `.from("lessons"|"lesson_class_permissions"|"lesson_user_permissions").insert|update|delete|upsert` ở `lib/lessons/**`, `app/(dashboard)/*/lessons/**`, `components/lessons/**` (scope tự mở rộng khi thư mục xuất hiện).
 - **Đường đọc**: query `lib/lessons/queries.ts` dùng `createSupabaseServerClient()` (session cookie) — RLS migration 006 tự lọc. Sort cố định `created_at DESC, id DESC` (không nhận cột sort từ client). Filter/search escape 2 tầng (ilike + `.or()`). `getLessonListForStudent` KHÔNG SELECT `source_url` — học viên chỉ nhận URL qua RPC `record_lesson_view`.
 - **RLS-safe contract**: contract vòng 1 KHÔNG bao gồm `creator_name`, `grantor_name`, `student_name`, `class_name` — RLS `profiles` chỉ own + admin nên teacher/student không SELECT được profile khác. UI admin có thể tự join (admin RLS bypass); teacher/student muốn nhãn phải chờ RPC đọc riêng vòng sau nếu Codex duyệt.

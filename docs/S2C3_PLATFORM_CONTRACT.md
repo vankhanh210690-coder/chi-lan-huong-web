@@ -241,6 +241,58 @@ export class LessonQueryError extends Error {
 
 ---
 
+## 4a. API `@/lib/lessons/candidates` — picker (S2C3.5 vòng 1)
+
+Thay cho việc paste UUID trong form grant, UI tiếp theo sẽ dùng 2 wrapper này qua server action riêng:
+
+```typescript
+export interface LessonClassCandidate {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface LessonStudentCandidate {
+  student_id: string;
+  display_name: string;
+  class_ids: string[];
+  class_codes: string[];
+}
+```
+
+| Function | Guard | Vai trò | Output |
+|---|---|---|---|
+| `searchClassCandidatesForLesson({search, limit})` | `requireManagerSession()` | Admin/teacher active | `LessonClassCandidate[]` (RLS classes lọc theo role) |
+| `searchStudentsInManagerScope({search, classId, limit})` | `requireManagerSession()` | Admin/teacher active | `LessonStudentCandidate[]` (RPC migration 008) |
+| `normalizeClassCandidateFilter(input)` | – | – | `LessonClassCandidateFilter` |
+| `normalizeStudentCandidateFilter(input)` | – | – | `LessonStudentCandidateFilter` |
+
+**Normalize rules:**
+- `search`: chặn control char `[\x00-\x1F\x7F]` → throw `LessonQueryError kind="validation_error"`. btrim + cap 100 ký tự.
+- `limit`: clamp `[1, 50]`, default 20.
+- `classId`: UUID validate; invalid → throw.
+
+**Class picker (RLS reuse):**
+- `.from("classes").select("id, code, name").eq("status", "active")`.
+- RLS tự lọc: admin thấy tất cả, teacher thấy class mình teach active.
+- Search escape 2 tầng (`escapeIlikeLiteral` + `.or()` quote).
+- Order `code ASC, id ASC`. Limit cap 50.
+
+**Student picker (RPC migration 008):**
+- `search_lesson_student_candidates(p_search, p_class_id, p_limit)`.
+- Guard DB: `auth.uid()` + active + role ∈ {admin, teacher} + teacher scope qua `class_memberships`.
+- Teacher scope: student thuộc ≥ 1 class active mình teach active.
+- Admin + `p_class_id` → student thuộc class đó (dù admin không teach).
+- Teacher + `p_class_id` → verify `is_class_teacher()` trước query.
+- DISTINCT student + aggregate class_ids/class_codes trong scope.
+- Order `display_name ASC, student_id ASC`. Limit clamp [1, 50].
+
+**Dữ liệu trả về tối thiểu — không rò:**
+- Email, phone, password, consent, role, user ngoài scope.
+- Wrapper có defense-in-depth filter: nếu RPC lỡ trả thừa field, wrapper lọc bỏ.
+
+---
+
 ## 5. Ma trận quyền (RLS + RPC)
 
 ### 5.1. Quyền đọc (RLS SELECT)
@@ -331,6 +383,31 @@ export class LessonQueryError extends Error {
 - `lib/lessons/mock.ts` — UI tạo nếu cần.
 - Bất kỳ `.tsx` nào.
 - `app/(dashboard)/*/lessons/actions.ts` — UI session tạo.
+
+### Vòng 3 (S2C3.5 Picker Platform — 2026-10-01)
+
+- **Mới:** `lib/lessons/candidates.ts` — class/student picker wrappers.
+- **Mới:** `supabase/migrations/20261001120000_lesson_candidate_search.sql` — RPC `search_lesson_student_candidates` + helper `_escape_ilike_literal`.
+- **Mới:** `tests/migration-008-static.test.ts` (30 case) + `tests/s2c3-picker-candidates.test.ts` (26 case) + `tests/S2C3_PICKER_INTEGRATION_PLAN.md`.
+
+---
+
+## 7a. Documentation deviation QA-S2C3-001 — `server-only` không bắt buộc cho types/errors
+
+**Vấn đề đã được QA xác nhận chấp nhận (Codex S2C3.5 vòng 1):**
+
+Tài liệu vòng 1 nói "mọi file trong `lib/lessons/**` server-only". Thực tế code `types.ts` và `errors.ts` không có `import "server-only"` — và điều này là ĐÚNG, không phải bug:
+
+- **`lib/lessons/types.ts`**: pure TypeScript types + constants (LESSON_SKILLS, LESSON_SOURCE_URL_MAX, LESSON_SLUG_REGEX, LessonActionKind…). KHÔNG truy cập DB, KHÔNG dùng session, KHÔNG đọc env. An toàn để UI import ở cả server và client component (ví dụ: validate FormData phía client trước khi submit).
+- **`lib/lessons/errors.ts`**: `mapPostgresError`/`mapUnknownError` nhận object error và trả `{kind, message, fieldErrors}`. Chỉ xử lý chuỗi, không I/O. Nếu UI muốn phân loại lỗi phía client (ví dụ switch Alert tone theo kind), có thể import.
+
+**Bắt buộc server-only (có `import "server-only"`):**
+
+- `lib/lessons/queries.ts` — chạm `createSupabaseServerClient` + session.
+- `lib/lessons/rpc.ts` — chạm `createSupabaseServerClient`.
+- `lib/lessons/candidates.ts` — chạm Supabase + session.
+
+**Không sửa code `types.ts`/`errors.ts` chỉ để khớp tài liệu cũ.**
 
 ---
 
