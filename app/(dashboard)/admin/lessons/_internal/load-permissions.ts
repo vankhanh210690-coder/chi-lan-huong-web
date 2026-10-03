@@ -8,29 +8,29 @@ import {
 } from "@/lib/lessons/queries";
 import type { LessonClassPermissionRow, LessonUserPermissionRow } from "@/lib/lessons/types";
 
-import type { GrantClassOption } from "@/components/lessons/grant-permission-form";
-
 /**
- * Codex vòng 2 mục I.1 + IV: tải song song 3 nguồn dữ liệu cho panel phân
- * quyền bài giảng, dùng `Promise.allSettled` để KHÔNG biến lỗi tải thành
- * danh sách rỗng. Mỗi nguồn có error state riêng để panel hiển thị Alert
- * đúng ngữ cảnh, giữ các panel còn lại hoạt động nếu chỉ một bị lỗi.
+ * Load song song dữ liệu cho panel phân quyền:
+ *  - classPermissions / userPermissions: 2 bảng quyền của bài giảng.
+ *  - classDirectory: map `class_id → {code, name}` để hiển thị tên lớp trong
+ *    danh sách "Lớp đang có quyền". Trước S2C3.5, directory này còn được
+ *    dùng để pre-load picker lớp; từ S2C3.5 picker tự lazy-fetch qua
+ *    `searchLessonClassCandidatesAction`, nên directory chỉ phục vụ hiển
+ *    thị lịch sử.
  *
- * Dùng chung cho admin + teacher — RLS tự giới hạn phạm vi theo session.
- * listClasses MVP tải tối đa 100 lớp active (đủ cho pilot nhỏ); nếu quy
- * mô tăng cần đổi sang picker dialog có server-side search riêng.
+ * Dùng `Promise.allSettled` để lỗi một nguồn không biến các nguồn khác
+ * thành danh sách rỗng. Dùng chung cho admin + teacher — RLS giới hạn
+ * phạm vi theo session.
  */
 
-const CLASS_PICKER_MAX = 100;
+const CLASS_DIRECTORY_MAX = 100;
 
 export interface LessonPermissionsPanelData {
   classPermissions: LessonClassPermissionRow[] | null;
   classPermissionsError: string | null;
   userPermissions: LessonUserPermissionRow[] | null;
   userPermissionsError: string | null;
-  availableClasses: GrantClassOption[];
-  availableClassesError: string | null;
   classDirectory: Map<string, { code: string; name: string }>;
+  classDirectoryError: string | null;
 }
 
 function friendlyError(reason: unknown, fallback: string): string {
@@ -46,7 +46,7 @@ export async function loadLessonPermissionsPanelData(
   const [classPermsRes, userPermsRes, classesRes] = await Promise.allSettled([
     getLessonClassPermissions(lessonId),
     getLessonUserPermissions(lessonId),
-    listClasses({ status: "active", search: "", page: 1, pageSize: CLASS_PICKER_MAX }),
+    listClasses({ status: "active", search: "", page: 1, pageSize: CLASS_DIRECTORY_MAX }),
   ]);
 
   const classPermissions = classPermsRes.status === "fulfilled" ? classPermsRes.value : null;
@@ -62,20 +62,13 @@ export async function loadLessonPermissionsPanelData(
       : null;
 
   const classesPage = classesRes.status === "fulfilled" ? classesRes.value : null;
-  const availableClassesError =
+  const classDirectoryError =
     classesRes.status === "rejected"
-      ? friendlyError(classesRes.reason, "Không tải được danh sách lớp.")
+      ? friendlyError(classesRes.reason, "Không tải được tên lớp.")
       : null;
 
-  const availableClasses: GrantClassOption[] =
-    classesPage?.items.map((cls) => ({
-      id: cls.id,
-      code: cls.code,
-      name: cls.name,
-    })) ?? [];
-
   const classDirectory = new Map<string, { code: string; name: string }>(
-    availableClasses.map((cls) => [cls.id, { code: cls.code, name: cls.name }]),
+    (classesPage?.items ?? []).map((cls) => [cls.id, { code: cls.code, name: cls.name }]),
   );
 
   return {
@@ -83,8 +76,7 @@ export async function loadLessonPermissionsPanelData(
     classPermissionsError,
     userPermissions,
     userPermissionsError,
-    availableClasses,
-    availableClassesError,
     classDirectory,
+    classDirectoryError,
   };
 }

@@ -9,7 +9,7 @@ import type {
 
 import { ConfirmActionButton } from "./confirm-action-button";
 import { formatDateTime } from "./format";
-import { GrantClassPermissionForm, type GrantClassOption } from "./grant-permission-form";
+import { GrantClassPermissionForm, GrantStudentPermissionForm } from "./grant-permission-form";
 
 type GrantAction = (prev: LessonActionState, fd: FormData) => Promise<LessonActionState>;
 type RevokeAction = () => Promise<LessonActionState>;
@@ -24,16 +24,16 @@ interface PermissionsPanelProps {
   userPermissionsError: string | null;
   grantClassAction: GrantAction;
   buildRevokeClassAction: (classId: string) => RevokeAction;
-  /** Danh sách lớp active em được quản lý. Dùng cho picker tên lớp. */
-  availableClasses: GrantClassOption[];
-  /** Lỗi khi tải danh sách lớp (RLS/network). */
-  availableClassesError: string | null;
+  grantStudentAction: GrantAction;
+  buildRevokeStudentAction: (studentId: string) => RevokeAction;
   /**
    * Map `class_id` → `{code, name}` để hiển thị tên lớp thay cho UUID trong danh
    * sách "Lớp đang có quyền". Lớp không có trong map (đã archived hoặc ngoài
    * phạm vi RLS hiện tại) hiển thị fallback "Lớp không nằm trong danh sách quản lý".
    */
   classDirectory: Map<string, { code: string; name: string }>;
+  /** Lỗi tải directory tên lớp — hiển thị inline, không chặn form (form dùng picker tự lazy). */
+  classDirectoryError: string | null;
 }
 
 export function LessonPermissionsPanel({
@@ -44,12 +44,13 @@ export function LessonPermissionsPanel({
   userPermissionsError,
   grantClassAction,
   buildRevokeClassAction,
-  availableClasses,
-  availableClassesError,
+  grantStudentAction,
+  buildRevokeStudentAction,
   classDirectory,
+  classDirectoryError,
 }: PermissionsPanelProps) {
   const classItems = classPermissions ?? [];
-  const userCount = userPermissions?.length ?? 0;
+  const userItems = userPermissions ?? [];
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -58,12 +59,7 @@ export function LessonPermissionsPanel({
           title="Cấp cho lớp"
           description="Tất cả học viên trong lớp active sẽ thấy bài giảng này."
         />
-        <GrantClassPermissionForm
-          lessonId={lessonId}
-          action={grantClassAction}
-          availableClasses={availableClasses}
-          availableClassesError={availableClassesError}
-        />
+        <GrantClassPermissionForm lessonId={lessonId} action={grantClassAction} />
 
         <div className="mt-6">
           <h3 className="text-[14px] font-semibold text-[color:var(--color-text-primary)]">
@@ -71,6 +67,15 @@ export function LessonPermissionsPanel({
               ? "Lớp đang có quyền"
               : `Lớp đang có quyền (${classItems.length})`}
           </h3>
+          {classDirectoryError && (
+            <Alert tone="warning" title="Chưa tải được tên lớp" className="mt-3">
+              <p>{classDirectoryError}</p>
+              <p className="mt-1">
+                Danh sách bên dưới có thể hiển thị &quot;Lớp không nằm trong danh sách quản lý&quot;
+                cho đến khi tải lại trang.
+              </p>
+            </Alert>
+          )}
           {classPermissionsError ? (
             <Alert tone="danger" title="Không tải được quyền theo lớp" className="mt-3">
               <p>{classPermissionsError}</p>
@@ -130,41 +135,52 @@ export function LessonPermissionsPanel({
           description="Cấp quyền ngoài lớp cho từng học viên cụ thể."
         />
 
-        {/*
-         * Codex vòng 2 mục I.2: platform hiện CHƯA có query tìm học viên trong
-         * phạm vi giáo viên. Ẩn form "Cấp cho học viên" ở vòng UI này để tránh
-         * ép dán UUID. RPC nền tảng vẫn giữ nguyên — chức năng chỉ bị ẩn khỏi
-         * UI, không bị xoá.
-         */}
-        <Alert tone="info" title="Chức năng đang được bổ sung">
-          <p>
-            Cấp riêng cho từng học viên sẽ được bổ sung sau. Hiện tại, hãy cấp bài giảng theo lớp.
-          </p>
-        </Alert>
+        <GrantStudentPermissionForm lessonId={lessonId} action={grantStudentAction} />
 
         <div className="mt-6">
           <h3 className="text-[14px] font-semibold text-[color:var(--color-text-primary)]">
             {userPermissionsError
               ? "Học viên đang có quyền riêng"
-              : `Học viên đang có quyền riêng (${userCount})`}
+              : `Học viên đang có quyền riêng (${userItems.length})`}
           </h3>
           {userPermissionsError ? (
             <Alert tone="danger" title="Không tải được quyền theo học viên" className="mt-3">
               <p>{userPermissionsError}</p>
             </Alert>
-          ) : userCount === 0 ? (
+          ) : userItems.length === 0 ? (
             <EmptyState title="Chưa cấp riêng cho học viên nào" />
           ) : (
-            <Alert
-              tone="info"
-              title={`Có ${userCount} học viên đang có quyền riêng`}
-              className="mt-3"
-            >
-              <p>
-                Danh sách chi tiết sẽ hiển thị trong khu vực quản trị viên ở phiên bản sau. UI hiện
-                tại không hiển thị mã học viên để tránh lộ dữ liệu cá nhân.
-              </p>
-            </Alert>
+            // Danh sách này chỉ hiển thị thời gian cấp + nút thu hồi — chưa
+            // hiển thị tên học viên vì contract chưa có batch resolve
+            // display_name theo student_id (sẽ bổ sung ở vòng platform
+            // tiếp). Không hiện UUID để tránh lộ định danh cho vai trò
+            // không cần biết.
+            <ul className="mt-3 flex flex-col gap-2">
+              {userItems.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[color:var(--color-border)] px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[14px] font-medium text-[color:var(--color-text-primary)]">
+                      Quyền cá nhân đang hiệu lực
+                    </p>
+                    <p className="text-[12px] text-[color:var(--color-text-muted)]">
+                      Cấp lúc {formatDateTime(p.granted_at)}
+                    </p>
+                  </div>
+                  <ConfirmActionButton
+                    label="Thu hồi"
+                    buttonVariant="danger"
+                    dialogTitle="Xác nhận thu hồi"
+                    dialogDescription="Sau khi thu hồi, học viên này sẽ không còn xem được bài giảng qua đường cá nhân. Có thể cấp lại sau."
+                    confirmLabel="Thu hồi"
+                    action={buildRevokeStudentAction(p.user_id)}
+                    successMessage="Đã thu hồi quyền cho học viên."
+                  />
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </Card>

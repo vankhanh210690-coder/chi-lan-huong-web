@@ -20,7 +20,9 @@ import { getLessonDetailForManagement, LessonQueryError } from "@/lib/lessons/qu
 import {
   archiveLessonAction,
   grantLessonToClassAction,
+  grantLessonToStudentAction,
   revokeLessonFromClassAction,
+  revokeLessonFromStudentAction,
 } from "../actions";
 import { loadLessonPermissionsPanelData } from "../_internal/load-permissions";
 
@@ -149,9 +151,12 @@ export default async function AdminLessonDetailPage({ params }: PageProps) {
           buildRevokeClassAction={(classId) => () =>
             revokeLessonFromClassAction(lesson.id, classId)
           }
-          availableClasses={panelData.availableClasses}
-          availableClassesError={panelData.availableClassesError}
+          grantStudentAction={grantLessonToStudentAction}
+          buildRevokeStudentAction={(studentId) => () =>
+            revokeLessonFromStudentAction(lesson.id, studentId)
+          }
           classDirectory={panelData.classDirectory}
+          classDirectoryError={panelData.classDirectoryError}
         />
       </div>
 

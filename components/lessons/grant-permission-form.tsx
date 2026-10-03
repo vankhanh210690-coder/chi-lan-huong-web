@@ -7,36 +7,27 @@ import { useRouter } from "next/navigation";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
-import { Select } from "@/components/ui/select";
+import type { LessonClassCandidate, LessonStudentCandidate } from "@/lib/lessons/candidates";
 import type { LessonActionState } from "@/lib/lessons/types";
 
-type GrantAction = (prev: LessonActionState, fd: FormData) => Promise<LessonActionState>;
+import { LessonClassPicker } from "./lesson-class-picker";
+import { LessonStudentPicker } from "./lesson-student-picker";
 
-/**
- * Lớp hiển thị trong picker. UI chỉ nhận các cột an toàn (code + name).
- * Server action vẫn validate `class_id` nhận được — dữ liệu client KHÔNG đáng tin.
- */
-export interface GrantClassOption {
-  id: string;
-  code: string;
-  name: string;
-}
+type GrantAction = (prev: LessonActionState, fd: FormData) => Promise<LessonActionState>;
 
 interface GrantClassFormProps {
   lessonId: string;
   action: GrantAction;
-  /** Danh sách lớp active trong phạm vi RLS của user hiện tại. */
-  availableClasses: GrantClassOption[];
-  /**
-   * Lỗi khi tải danh sách lớp (từ parent). Nếu không null, form hiện Alert
-   * và vô hiệu hoá — KHÔNG hiển thị picker rỗng (gây hiểu nhầm "chưa có lớp").
-   */
-  availableClassesError?: string | null;
+}
+
+interface GrantStudentFormProps {
+  lessonId: string;
+  action: GrantAction;
 }
 
 const INITIAL: LessonActionState = { ok: false, kind: "error" };
 
-function SubmitButton({ disabled }: { disabled: boolean }) {
+function ClassSubmitButton({ disabled }: { disabled: boolean }) {
   const { pending } = useFormStatus();
   return (
     <Button
@@ -52,56 +43,52 @@ function SubmitButton({ disabled }: { disabled: boolean }) {
   );
 }
 
+function StudentSubmitButton({ disabled }: { disabled: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button
+      type="submit"
+      variant="primary"
+      size="md"
+      loading={pending}
+      loadingText="Đang cấp…"
+      disabled={disabled}
+    >
+      Cấp cho học viên
+    </Button>
+  );
+}
+
 /**
- * Form cấp bài giảng cho LỚP — picker tên lớp (code · name), không dán UUID.
+ * Form cấp bài giảng cho LỚP — dùng dialog picker có tìm kiếm thay cho
+ * input UUID / select pre-load. Picker chỉ hiện lớp trong phạm vi RLS của
+ * session (admin tất cả; teacher chỉ lớp mình teach).
  *
- * Codex vòng 2 mục I.1: giáo viên không hiểu kỹ thuật phải chọn được lớp
- * bằng tên; server action vẫn validate UUID vì dữ liệu client không đáng tin.
- *
- * Codex vòng 2 mục III: logic reset sau success chạy trong `useEffect` + ref
- * marker để chỉ chạy ĐÚNG MỘT LẦN cho mỗi `createdId` — tránh refresh loop.
+ * Server action vẫn validate UUID vì dữ liệu client không đáng tin.
+ * Reset sau success chạy trong `useEffect` + ref marker để chỉ chạy đúng
+ * một lần cho mỗi `createdId` — tránh refresh loop.
  */
-export function GrantClassPermissionForm({
-  lessonId,
-  action,
-  availableClasses,
-  availableClassesError,
-}: GrantClassFormProps) {
+export function GrantClassPermissionForm({ lessonId, action }: GrantClassFormProps) {
   const router = useRouter();
   const [state, formAction] = useActionState<LessonActionState, FormData>(action, INITIAL);
-  const [selectedId, setSelectedId] = useState<string>("");
-  const selectId = useId();
-  // Marker ID đã handled — chỉ reset + refresh một lần cho mỗi createdId mới.
+  const [selected, setSelected] = useState<LessonClassCandidate | null>(null);
+  const fieldId = useId();
   const handledIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (state.ok && state.createdId && state.createdId !== handledIdRef.current) {
       handledIdRef.current = state.createdId;
-      setSelectedId("");
+      setSelected(null);
       router.refresh();
     }
   }, [state.ok, state.createdId, router]);
 
-  if (availableClassesError) {
-    return (
-      <Alert tone="danger" title="Không tải được danh sách lớp">
-        <p>{availableClassesError}</p>
-        <p className="mt-1">Vui lòng tải lại trang. Nếu vẫn lỗi, báo cho quản trị viên.</p>
-      </Alert>
-    );
-  }
-
-  if (availableClasses.length === 0) {
-    return (
-      <Alert tone="info" title="Chưa có lớp phù hợp để cấp bài giảng">
-        <p>Hiện không có lớp active nào trong phạm vi em được phép quản lý.</p>
-      </Alert>
-    );
-  }
+  const classIdError = state.fieldErrors?.class_id;
 
   return (
     <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="lesson_id" value={lessonId} />
+      <input type="hidden" name="class_id" value={selected?.id ?? ""} />
 
       {state.ok && state.createdId && (
         <Alert tone="success" title="Đã cấp quyền cho lớp">
@@ -115,34 +102,100 @@ export function GrantClassPermissionForm({
       )}
 
       <FormField
-        label="Chọn lớp"
-        htmlFor={selectId}
-        error={state.fieldErrors?.class_id}
-        hint="Chọn lớp cần cấp quyền xem bài giảng. Chỉ hiện các lớp em được phép quản lý."
+        label="Lớp cần cấp"
+        htmlFor={fieldId}
+        error={classIdError}
+        hint="Bộ chọn chỉ hiện lớp đang hoạt động trong phạm vi em được quản lý."
         required
       >
-        <Select
-          id={selectId}
-          name="class_id"
-          required
-          value={selectedId}
-          onChange={(event) => setSelectedId(event.currentTarget.value)}
-          invalid={Boolean(state.fieldErrors?.class_id)}
-          aria-describedby={state.fieldErrors?.class_id ? `${selectId}-error` : undefined}
-        >
-          <option value="" disabled>
-            — Chọn lớp —
-          </option>
-          {availableClasses.map((cls) => (
-            <option key={cls.id} value={cls.id}>
-              {cls.code} · {cls.name}
-            </option>
-          ))}
-        </Select>
+        {/*
+         * `htmlFor` của FormField trỏ tới id của trigger button bên trong
+         * LessonClassPicker không khả thi vì button do component tự quản.
+         * Thay vì vậy, bọc picker trong div có id — label vẫn associate
+         * đúng (click label focus vào vùng picker) + describedById giúp
+         * screen reader đọc hint/error khi focus vào nút chọn.
+         */}
+        <div id={fieldId}>
+          <LessonClassPicker
+            value={selected}
+            onChange={setSelected}
+            invalid={Boolean(classIdError)}
+            describedById={classIdError ? `${fieldId}-error` : `${fieldId}-hint`}
+          />
+        </div>
       </FormField>
 
       <div>
-        <SubmitButton disabled={!selectedId} />
+        <ClassSubmitButton disabled={!selected} />
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Form cấp bài giảng cho TỪNG HỌC VIÊN (LUP). Dùng dialog picker có tìm
+ * kiếm; không ép dán UUID.
+ *
+ * Picker gọi RPC `search_lesson_student_candidates` qua wrapper
+ * `searchLessonStudentCandidatesAction`:
+ *  - Admin: thấy mọi student active (kể cả orphan chưa thuộc lớp).
+ *  - Teacher: chỉ student thuộc ≥ 1 class active mình teach.
+ *
+ * Server action `grantLessonToStudentAction` vẫn re-validate UUID — client
+ * data không đáng tin, kể cả qua picker.
+ */
+export function GrantStudentPermissionForm({ lessonId, action }: GrantStudentFormProps) {
+  const router = useRouter();
+  const [state, formAction] = useActionState<LessonActionState, FormData>(action, INITIAL);
+  const [selected, setSelected] = useState<LessonStudentCandidate | null>(null);
+  const fieldId = useId();
+  const handledIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (state.ok && state.createdId && state.createdId !== handledIdRef.current) {
+      handledIdRef.current = state.createdId;
+      setSelected(null);
+      router.refresh();
+    }
+  }, [state.ok, state.createdId, router]);
+
+  const studentIdError = state.fieldErrors?.student_id;
+
+  return (
+    <form action={formAction} className="flex flex-col gap-3">
+      <input type="hidden" name="lesson_id" value={lessonId} />
+      <input type="hidden" name="student_id" value={selected?.student_id ?? ""} />
+
+      {state.ok && state.createdId && (
+        <Alert tone="success" title="Đã cấp quyền cho học viên">
+          <p>Học viên vừa chọn đã có quyền xem riêng bài giảng này.</p>
+        </Alert>
+      )}
+      {!state.ok && state.message && (
+        <Alert tone={state.kind === "denied" ? "warning" : "danger"} title="Không cấp được quyền">
+          <p>{state.message}</p>
+        </Alert>
+      )}
+
+      <FormField
+        label="Học viên cần cấp"
+        htmlFor={fieldId}
+        error={studentIdError}
+        hint="Bộ chọn chỉ hiện học viên đang hoạt động trong phạm vi em được quản lý."
+        required
+      >
+        <div id={fieldId}>
+          <LessonStudentPicker
+            value={selected}
+            onChange={setSelected}
+            invalid={Boolean(studentIdError)}
+            describedById={studentIdError ? `${fieldId}-error` : `${fieldId}-hint`}
+          />
+        </div>
+      </FormField>
+
+      <div>
+        <StudentSubmitButton disabled={!selected} />
       </div>
     </form>
   );
