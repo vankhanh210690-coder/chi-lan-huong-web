@@ -4,6 +4,73 @@ Mỗi quyết định có: **mã Q**, ngày, người quyết, bối cảnh, quy
 
 ---
 
+## Q077 — S2C3.6 Private Staging Guard + staging infra decisions (2026-10-03)
+
+**Người quyết:** Codex giao task Private Staging Preflight → chốt hạ tầng chọn Vercel Hobby + tái dùng Supabase dev, bảo vệ bằng app-level Basic Auth.
+
+**Bối cảnh:**
+- Preflight (báo cáo `/Users/macbook/Desktop/levienlanhuong-qa/S2C3_PRIVATE_STAGING_PREFLIGHT.md`) kết luận `BLOCKED — NEED ACCOUNT CONNECTION` do Vercel CLI/project/integration chưa có.
+- Trước khi deploy, cần implement lớp bảo vệ sẵn trong code để staging preview không public cả khi URL lọt.
+- Vercel Deployment Protection kiểu share-link có password yêu cầu plan Pro ($20/user/month) — Sếp chọn Hobby free cho giai đoạn kiểm thử → cần app-level gate thay thế.
+
+**Quyết định thi hành:**
+
+1. **Hạ tầng staging (giai đoạn kiểm thử — Codex chốt):**
+   - Vercel Hobby (free). KHÔNG mua Pro trong vòng này.
+   - Tái dùng Supabase dev project `uumqymwawytbfmiryqeo` (chi-lan-huong-web-dev).
+   - KHÔNG kết nối tên miền chính `levienlanhuong.com`.
+   - KHÔNG dùng dữ liệu thật.
+   - Bảo vệ bằng app-level Basic Authentication (section này).
+   - Bắt buộc noindex/nofollow/noarchive.
+
+2. **Hạ tầng production (dự kiến — chưa triển khai):**
+   - Vercel Pro cho ứng dụng Next.js, Supabase Pro cho DB/auth/backup.
+   - AI trả phí theo hạn mức.
+   - Monitoring, logging, backup, rollback phù hợp.
+   - Chỉ nâng cấp/mua gói sau khi (i) staging được nghiệm thu, (ii) có dự toán chi phí, (iii) chủ dự án phê duyệt, (iv) có kế hoạch backup/monitoring/rollback.
+   - **KHÔNG tự mua/nâng cấp** dịch vụ trong các nhiệm vụ sắp tới.
+   - **KHÔNG ghi giá dịch vụ cố định vào source** vì giá có thể thay đổi.
+
+3. **Tách biệt staging ↔ production:**
+   - Project Vercel riêng.
+   - Project Supabase riêng (khi production).
+   - Database riêng.
+   - Biến môi trường riêng (preview/production scope ở Vercel).
+   - URL callback riêng (`uri_allow_list` Supabase).
+   - Tài khoản + dữ liệu + hạn mức AI + logging + backup riêng.
+   - Thiết kế hiện tại cho phép chuyển staging → production **không phải viết lại**.
+
+4. **App-level Basic Auth guard:**
+   - File: `lib/security/staging-guard.ts` (pure logic, không import `next/server` để test ở Node runtime).
+   - Entry: `proxy.ts` gọi `evaluateStagingProtection` **TRƯỚC** `updateSession` Supabase.
+   - 3 biến server-only: `STAGING_PROTECTION_ENABLED` (literal `"true"` mới bật), `STAGING_BASIC_AUTH_USER`, `STAGING_BASIC_AUTH_PASSWORD`.
+   - Fail-closed: bật mà thiếu config → mọi request 401.
+   - Timing-safe compare qua XOR byte-by-byte (TextEncoder + Uint8Array) — tương thích Edge Runtime. KHÔNG đổi runtime middleware.
+   - 401 response có `WWW-Authenticate` + `X-Robots-Tag` + `Cache-Control: no-store`.
+   - Cho qua → thêm `X-Robots-Tag: noindex, nofollow, noarchive` ở middleware.
+   - Production KHÔNG set `STAGING_PROTECTION_ENABLED` → guard bypass hoàn toàn, hệ thống hoạt động như cũ.
+
+5. **Test regression:** 36 case trong `tests/s2c3-staging-guard.test.ts`.
+
+6. **Không mở rộng ngoài phạm vi:**
+   - KHÔNG mutation Supabase (không set `disable_signup`, `uri_allow_list`, `site_url` trong task này).
+   - KHÔNG deploy Vercel.
+   - KHÔNG tạo/link project.
+   - KHÔNG cài CLI.
+   - KHÔNG tạo tài khoản/fixture.
+   - KHÔNG đụng DNS/domain/hosting PA.
+
+**Hệ quả:**
+- PR Draft `chore/private-staging-guard` sẵn sàng merge trước vòng deploy. Code đã có guard, không ảnh hưởng production (biến tắt mặc định).
+- Trước deploy staging, Codex phải giao thêm: (i) cài Vercel CLI, (ii) link project, (iii) set 4 env vars (3 staging + Supabase URL/anon/service-role/site-url), (iv) cấu hình Supabase `disable_signup=true` + `uri_allow_list`, (v) bootstrap tài khoản test, (vi) smoke test theo checklist §10 preflight.
+
+**Tham chiếu:**
+- `docs/SECURITY.md` §14 — mô tả đầy đủ guard behavior.
+- `docs/ARCHITECTURE.md` §3 — row Staging + Production trong bảng Stack.
+- `S2C3_PRIVATE_STAGING_PREFLIGHT.md` (ngoài repo) — bối cảnh preflight.
+
+---
+
 ## Q076 — S2C3.5 Picker Platform vòng 1: class picker tái sử dụng RLS + student picker RPC migration 008 + QA-S2C3-001 doc deviation (2026-10-01)
 
 **Người quyết:** Codex giao task Picker Foundation sau khi S2C3 UI vòng 2 phát hiện UX problem (form grant yêu cầu paste UUID).
