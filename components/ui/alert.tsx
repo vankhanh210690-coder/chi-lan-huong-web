@@ -21,19 +21,19 @@ const tones: Record<Tone, { bg: string; border: string; text: string; icon: stri
   success: {
     bg: "bg-[#E6F4EC]",
     border: "border-[#C5E5D2]",
-    text: "text-[color:var(--color-success)]",
+    text: "text-[color:var(--color-success-text)]",
     icon: "✓",
   },
   warning: {
     bg: "bg-[#FBEEDD]",
     border: "border-[#EFD3AA]",
-    text: "text-[color:var(--color-warning)]",
+    text: "text-[color:var(--color-warning-text)]",
     icon: "⚠",
   },
   danger: {
     bg: "bg-[#FBE5E7]",
     border: "border-[#EFC0C6]",
-    text: "text-[color:var(--color-danger)]",
+    text: "text-[color:var(--color-danger-text)]",
     icon: "!",
   },
 };

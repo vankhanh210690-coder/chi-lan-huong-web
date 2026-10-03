@@ -4,6 +4,69 @@ Mỗi quyết định có: **mã Q**, ngày, người quyết, bối cảnh, quy
 
 ---
 
+## Q076 — S2C3.5 Picker Platform vòng 1: class picker tái sử dụng RLS + student picker RPC migration 008 + QA-S2C3-001 doc deviation (2026-10-01)
+
+**Người quyết:** Codex giao task Picker Foundation sau khi S2C3 UI vòng 2 phát hiện UX problem (form grant yêu cầu paste UUID).
+
+**Bối cảnh:**
+- UI vòng 2 (uncommitted trên UI worktree) có `GrantPermissionForm` yêu cầu paste UUID lớp/học viên — không thân thiện.
+- Codex điều tra: `listClasses` CÓ sẵn (RLS lọc theo role) → dùng được cho class picker. `searchCandidates` KHÔNG đủ cho student picker (chỉ hoạt động với classId pre-set).
+- RLS `profiles` chỉ cho admin + own → teacher KHÔNG select được profile của student khác → bắt buộc cần RPC bypass RLS kiểm scope ở DB.
+
+**Quyết định thi hành:**
+
+1. **Worktree + branch tách biệt:**
+   - `chi-lan-huong-web-picker` branch `feat/s2c3-picker-platform` từ `78748d4` (origin/main sau merge PR #2 Brand UI).
+   - Không đụng worktree UI (`chi-lan-huong-web-s2c3-ui`), không đụng worktree platform cũ (`chi-lan-huong-web-platform` ở `6b2d7fc`).
+
+2. **Class picker — TÁI SỬ DỤNG, không RPC mới:**
+   - Wrapper `searchClassCandidatesForLesson(filter)` trong `lib/lessons/candidates.ts`.
+   - Dùng `createSupabaseServerClient` + `.from("classes").select("id, code, name").eq("status","active")`.
+   - RLS tự lọc: admin thấy tất cả (`classes_select_admin`), teacher thấy class mình teach (`classes_select_teacher` qua `is_class_teacher(id)`).
+   - Trả tối thiểu `{id, code, name}` — không description, dates, created_by.
+   - Search escape wildcard `escapeIlikeLiteral` (TS); limit cap 50.
+
+3. **Student picker — Migration 008 mới + wrapper:**
+   - Migration `20261001120000_lesson_candidate_search.sql`.
+   - 1 helper nội bộ `_escape_ilike_literal(TEXT)` INVOKER + IMMUTABLE (không grant client).
+   - 1 RPC public `search_lesson_student_candidates(p_search TEXT, p_class_id UUID, p_limit INT)` DEFINER + STABLE.
+   - Signature: trả `TABLE(student_id UUID, display_name TEXT, class_ids UUID[], class_codes TEXT[])`. KHÔNG trả email/phone/role/password.
+   - Guard: `auth.uid()` + `is_active=TRUE` + `role ∈ {admin,teacher}` + teacher scope qua `class_memberships`.
+   - Teacher scope: student phải thuộc ≥ 1 class active mà teacher đang teach active. Nếu `p_class_id`, teacher phải pass `is_class_teacher()`.
+   - Validate input: search cap 100 chars, chặn control char (0x00-0x1F, 0x7F), hard cap 200 trước regex (chống DoS), escape `%` `_` `\` qua `_escape_ilike_literal`, limit clamp [1,50].
+   - DISTINCT student + aggregate class_ids/class_codes trong scope (teacher không thấy class mình không phụ trách).
+   - Order ổn định `display_name, student_id`.
+   - KHÔNG dynamic SQL, KHÔNG log_audit (read-only), KHÔNG sửa migration 001-007.
+   - REVOKE PUBLIC/anon/authenticated; GRANT EXECUTE TO authenticated chỉ cho RPC (helper 0 grant).
+
+4. **Wrapper TypeScript `lib/lessons/candidates.ts`:**
+   - Server-only (`import "server-only"`).
+   - `normalizeClassCandidateFilter` + `normalizeStudentCandidateFilter` validate client-side.
+   - `requireManagerSession()` guard trước Supabase client.
+   - Parse response RPC + defense-in-depth filter row sai shape (lọc email/phone/role nếu lỡ trả).
+   - Shape output: `LessonClassCandidate` (3 field) và `LessonStudentCandidate` (4 field).
+   - Lỗi parse qua `LessonQueryError` + `mapPostgresError`.
+
+5. **QA-S2C3-001 documentation deviation:**
+   - Bối cảnh: contract vòng 1-2 nói "mọi file trong `lib/lessons/**` server-only" nhưng thực tế `types.ts` và `errors.ts` không có `import "server-only"` (chỉ types + mapping constant — không chạm DB/secret).
+   - Quyết định: cho phép UI import `lib/lessons/types.ts` + `lib/lessons/errors.ts`. CHỈ các module truy vấn/mutation (`queries.ts`, `rpc.ts`, `candidates.ts`) bắt buộc server-only.
+   - Không sửa code types/errors chỉ để khớp tài liệu cũ.
+   - Cập nhật contract rõ ràng điều kiện.
+
+6. **Test:**
+   - `tests/migration-008-static.test.ts` — 30 case (helper + RPC signature + guard + search_path + grants + escape + no dynamic SQL + migration 001-007 SHA không đổi).
+   - `tests/s2c3-picker-candidates.test.ts` — 26 case (normalize, escape, guard role, mock Supabase, parse shape, filter row sai).
+   - `tests/S2C3_PICKER_INTEGRATION_PLAN.md` — 15 case canonical plan. **CHƯA CHẠY** (chờ Codex duyệt apply).
+
+**Hệ quả:**
+- UI vòng kế tiếp (Codex giao sau khi nghiệm thu) có thể dùng `searchClassCandidatesForLesson` + `searchStudentsInManagerScope` thay vì paste UUID.
+- Migration 008 là migration mới đầu tiên sau S2C2 vòng 4; cần runtime verification trước khi apply chính thức.
+- Cross-ref: Q075 (S2C3 vòng 2), Q073 (S2C2 vòng 4), Q070 (S2C2 vòng 1), docs/S2C3_PLATFORM_CONTRACT.md.
+
+**Trạng thái:** CHƯA apply migration, CHƯA commit, CHƯA push. Chờ Codex nghiệm thu ZIP v1 (`chi-lan-huong-s2c3-picker-platform-v1.zip`).
+
+---
+
 ## Q075 — S2C3 platform vòng 2: gia cố manager guard + guardrail + LessonQueryError.kind (2026-09-28)
 
 **Người quyết:** Codex flag 5 nhóm lỗi/gia cố sau khi kiểm tra ZIP v1 (SHA `84012bb4…234a`); yêu cầu sửa TRƯỚC khi nghiệm thu.
