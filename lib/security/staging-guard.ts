@@ -13,15 +13,21 @@
  * Nguyên tắc:
  *  - Fail-closed: bật nhưng thiếu user/password → luôn 401.
  *  - Không log credential. Không trả credential trong response body/header.
- *  - Timing-safe compare qua XOR byte-by-byte (TextEncoder + Uint8Array)
- *    — tương thích cả Edge Runtime (không có `node:crypto`) lẫn Node
- *    runtime; KHÔNG đổi runtime middleware chỉ để dùng `timingSafeEqual`.
+ *  - Best-effort timing-resistant compare qua XOR byte-by-byte
+ *    (TextEncoder + Uint8Array) — tương thích cả Edge Runtime (không có
+ *    `node:crypto`) lẫn Node runtime; KHÔNG đổi runtime middleware chỉ
+ *    để dùng `timingSafeEqual`. Giới hạn JavaScript/V8/JIT xem JSDoc của
+ *    `timingSafeEqualStr`.
  *  - Không short-circuit khi user sai: tính cả password compare rồi mới
  *    `&&` kết quả.
+ *  - Scheme name case-INSENSITIVE theo RFC 7235 §2.1 (`Basic` ↔ `basic`
+ *    ↔ `BASIC` ↔ `bAsIc`). Payload giữ nguyên strict.
  *  - Decoded Basic payload: tách tại DẤU `:` ĐẦU TIÊN (password có thể
  *    chứa `:`). Không reject chỉ vì vài byte sai — mà vì compare thất bại.
  *  - Base64 decode via `atob` (có trong Edge + Node 24). Invalid base64 /
  *    non-UTF8 payload → 401 (không throw).
+ *  - Lớp bảo vệ staging — KHÔNG thay thế Supabase Authentication,
+ *    session validation, RBAC, RLS hay authorization server-side.
  */
 
 export const STAGING_REALM = "Staging";
@@ -85,9 +91,24 @@ export const STAGING_ROBOTS_TAG = ROBOTS_TAG;
 /* -------------------------------------------------------- Timing-safe compare */
 
 /**
- * Constant-time string compare qua XOR trên byte. Luôn xử lý
- * `max(a.length, b.length)` byte. Mismatch length cũng rơi vào `diff`
- * ngay từ XOR của length — không short-circuit.
+ * Best-effort timing-resistant string compare qua XOR trên byte.
+ *
+ * Thuật toán:
+ *  - Encode cả 2 chuỗi qua `TextEncoder` → `Uint8Array`.
+ *  - XOR mọi byte đến `max(a.length, b.length)`; byte thiếu coi là 0.
+ *  - XOR cả `length ^ length` vào `diff` để mismatch độ dài không
+ *    short-circuit.
+ *  - KHÔNG intentional early return.
+ *
+ * **Giới hạn (phải mô tả trung thực — QA L2 2026-10-03):** đây là
+ * best-effort trong JavaScript, KHÔNG phải constant-time tuyệt đối.
+ * Runtime (V8/JIT) có thể micro-optimize ngoài kiểm soát, GC pause
+ * có thể gây jitter, allocation `TextEncoder`/`Uint8Array` không được
+ * đảm bảo constant-time. Mục tiêu là bảo vệ staging guard trước
+ * crawler + attacker thông thường. KHÔNG đủ cho primitive mật mã
+ * chính thức — chỗ nào cần crypto hãy dùng Node `crypto.timingSafeEqual`
+ * hoặc WebCrypto thay vì hàm này. Basic Auth của staging không phải
+ * cơ chế xác thực nghiệp vụ (Supabase Auth + RLS mới là).
  */
 export function timingSafeEqualStr(a: string, b: string): boolean {
   const enc = new TextEncoder();
@@ -104,6 +125,24 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
 }
 
 /* -------------------------------------------------------- Basic auth parse */
+
+/**
+ * Scheme compare theo RFC 7235 §2.1 (case-insensitive token). So sánh
+ * byte-code lowercase (không `toLocaleLowerCase`) → tránh locale quirk
+ * (vd Turkish 'I' ↔ 'ı'). Chỉ chấp nhận chuỗi khớp đúng "basic" sau khi
+ * lowercase byte-code; `Basics`/`Bearer`/`BasicX` → reject.
+ */
+function schemeIsBasic(scheme: string): boolean {
+  if (scheme.length !== 5) return false;
+  const BASIC = "basic";
+  for (let i = 0; i < 5; i++) {
+    const code = scheme.charCodeAt(i);
+    // Lowercase 'A'-'Z' (0x41-0x5A) → add 0x20; giữ nguyên khác.
+    const lower = code >= 0x41 && code <= 0x5a ? code + 0x20 : code;
+    if (lower !== BASIC.charCodeAt(i)) return false;
+  }
+  return true;
+}
 
 function decodeBase64Utf8(input: string): string | null {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(input)) return null;
@@ -129,13 +168,17 @@ export function checkBasicAuth(
   expectedPassword: string,
 ): boolean {
   if (typeof header !== "string" || header.length === 0) return false;
-  // Case-sensitive scheme name per RFC 7617: "Basic" is canonical.
-  // Nhưng trình duyệt gửi đúng "Basic" nên strict compare.
+  // Scheme name case-INSENSITIVE theo RFC 7235 §2.1 ("case-insensitive
+  // token"). Chấp nhận "Basic", "basic", "BASIC", "bAsIc"... So sánh
+  // bằng byte-code lowercase (không locale-sensitive — tránh Turkish
+  // dotless-I quirk nếu runtime bất ngờ chạy ở locale non-C). Chỉ scheme
+  // được relax; payload giữ nguyên strict (không trim/normalize ngoài
+  // thiết kế).
   const spaceIdx = header.indexOf(" ");
   if (spaceIdx <= 0) return false;
   const scheme = header.slice(0, spaceIdx);
   const payload = header.slice(spaceIdx + 1).trim();
-  if (scheme !== "Basic") return false;
+  if (!schemeIsBasic(scheme)) return false;
   if (payload.length === 0) return false;
   const decoded = decodeBase64Utf8(payload);
   if (decoded === null) return false;

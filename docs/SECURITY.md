@@ -429,6 +429,22 @@ Chi tiết trong `docs/ARCHITECTURE.md` §7.5. Tóm tắt bảo mật:
 **Mục tiêu:** chặn public truy cập Vercel staging preview trước khi lớp
 Supabase auth xử lý, đồng thời chống Google index staging content.
 
+**Lưu ý quan trọng (vai trò):** Staging Basic Authentication là lớp bảo
+vệ **ngoài cùng**, chỉ dùng để hạn chế truy cập môi trường thử nghiệm.
+Nó **KHÔNG thay thế** Supabase Authentication, session validation,
+RBAC, RLS hoặc kiểm tra quyền ở server. Thứ tự phòng thủ bắt buộc giữ:
+
+```
+Request
+  → Staging Basic Auth          (lớp này — chỉ khi STAGING_PROTECTION_ENABLED=true)
+  → Supabase Auth / session     (verify JWT từ cookie)
+  → RBAC / RLS / server authz   (requireRole + policy + server actions)
+  → Response
+```
+
+Production KHÔNG bật Basic Auth (biến tắt mặc định) — toàn bộ phòng thủ
+dồn vào Supabase Auth + RLS + guard server-side.
+
 ### 14.1. Thiết kế
 
 - Logic thuần: `lib/security/staging-guard.ts` — không import `next/server`
@@ -474,16 +490,40 @@ Khi `STAGING_PROTECTION_ENABLED === "true"`:
 - Response cho qua (auth OK) có thêm `X-Robots-Tag` ở middleware level — áp
   cho mọi route (HTML, JSON, API).
 
-### 14.4. So sánh timing-safe
+### 14.4. So sánh timing-safe (best-effort)
 
 `timingSafeEqualStr(a, b)` — XOR byte-by-byte trên `Uint8Array` sinh bởi
-`TextEncoder`, luôn chạy hết `max(len(a), len(b))` byte, không short-circuit.
-Dùng `atob` + `TextDecoder("utf-8", { fatal: true })` để decode base64 →
-tương thích cả Edge Runtime (không có `node:crypto`) và Node runtime. KHÔNG
-đổi runtime middleware chỉ để dùng `timingSafeEqual`.
+`TextEncoder`, luôn chạy hết `max(len(a), len(b))` byte, không intentional
+early return. Mismatch length cũng XOR vào `diff` ngay từ XOR của `length`
+→ không short-circuit theo độ dài. Dùng `atob` + `TextDecoder("utf-8", {
+fatal: true })` để decode base64 → tương thích cả Edge Runtime (không có
+`node:crypto`) và Node runtime. KHÔNG đổi runtime middleware chỉ để dùng
+`timingSafeEqual`.
 
 Luôn tính cả 2 compare (user + password) trước khi `&&` kết quả → không
 leak timing field user.
+
+**Giới hạn (phải mô tả trung thực):** đây là **best-effort trong
+JavaScript, KHÔNG phải constant-time tuyệt đối**. Runtime (V8/JIT) có
+thể micro-optimize ngoài kiểm soát của ứng dụng; GC pause gây jitter;
+allocation `TextEncoder`/`Uint8Array` không được đảm bảo constant-time
+bởi engine. Mục tiêu của hàm này là bảo vệ staging guard trước
+crawler + lazy attacker — **KHÔNG đủ cho primitive mật mã nghiệp vụ**.
+Chỗ nào cần crypto chính thức hãy dùng Node `crypto.timingSafeEqual`
+hoặc WebCrypto thay cho hàm này. Nhắc lại §14 (vai trò): Basic Auth
+của staging là lớp bảo vệ ngoài cùng, KHÔNG phải cơ chế xác thực
+nghiệp vụ — Supabase Auth + RLS + server authorization mới là.
+
+### 14.4a. Scheme case-insensitive (RFC 7235 §2.1)
+
+Parser trong `checkBasicAuth` chấp nhận scheme name không phân biệt
+hoa/thường (`Basic`, `basic`, `BASIC`, `bAsIc`, ...). Thực hiện qua
+byte-code lowercase (`A-Z` + 0x20) — KHÔNG dùng `toLocaleLowerCase`
+để tránh locale quirk (Turkish `I` ↔ `ı`). Scheme khác (`Bearer`,
+`Basics`, `BasicX`, chuỗi độ dài khác 5) đều bị reject → 401.
+
+Payload giữ **strict** (base64 regex, trim giữa scheme và payload,
+tách tại `:` đầu tiên) — không nới lỏng ngoài scheme.
 
 ### 14.5. Không bypass
 

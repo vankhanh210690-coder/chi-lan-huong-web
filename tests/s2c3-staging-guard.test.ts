@@ -122,7 +122,7 @@ describe("staging guard — pure logic (lib/security/staging-guard.ts)", () => {
     restore();
   });
 
-  it("[7] Scheme không phải Basic → 401", async () => {
+  it("[7] Scheme không phải Basic → 401 (reject khác-5-ký-tự + prefix giống)", async () => {
     const restore = withEnv({
       STAGING_PROTECTION_ENABLED: "true",
       STAGING_BASIC_AUTH_USER: TEST_USER,
@@ -130,8 +130,58 @@ describe("staging guard — pure logic (lib/security/staging-guard.ts)", () => {
     });
     const { evaluateStagingProtection } = await import("@/lib/security/staging-guard");
     expect(evaluateStagingProtection(`Bearer ${TEST_CREDENTIAL}`)?.status).toBe(401);
-    expect(evaluateStagingProtection(`basic ${TEST_CREDENTIAL}`)?.status).toBe(401);
+    // scheme = "Basics" (6 ký tự) KHÔNG được chấp nhận
+    expect(evaluateStagingProtection(`Basics ${TEST_CREDENTIAL}`)?.status).toBe(401);
+    // scheme = "BasicX" (6 ký tự) KHÔNG được chấp nhận
+    expect(evaluateStagingProtection(`BasicX ${TEST_CREDENTIAL}`)?.status).toBe(401);
+    // missing scheme entirely
     expect(evaluateStagingProtection(TEST_CREDENTIAL)?.status).toBe(401);
+    restore();
+  });
+
+  it("[7b] Scheme case-INSENSITIVE theo RFC 7235 — 'Basic'/'basic'/'BASIC'/'bAsIc' đều hợp lệ nếu credential đúng (QA L1 fix)", async () => {
+    const restore = withEnv({
+      STAGING_PROTECTION_ENABLED: "true",
+      STAGING_BASIC_AUTH_USER: TEST_USER,
+      STAGING_BASIC_AUTH_PASSWORD: TEST_PASSWORD,
+    });
+    const { evaluateStagingProtection } = await import("@/lib/security/staging-guard");
+    for (const scheme of ["Basic", "basic", "BASIC", "bAsIc", "BaSiC", "basIC"]) {
+      expect(
+        evaluateStagingProtection(`${scheme} ${TEST_CREDENTIAL}`),
+        `scheme "${scheme}" phải được accept khi credential đúng`,
+      ).toBe(null);
+    }
+    restore();
+  });
+
+  it("[7c] Scheme case-insensitive KHÔNG nới lỏng payload — vẫn phải credential đúng", async () => {
+    const restore = withEnv({
+      STAGING_PROTECTION_ENABLED: "true",
+      STAGING_BASIC_AUTH_USER: TEST_USER,
+      STAGING_BASIC_AUTH_PASSWORD: TEST_PASSWORD,
+    });
+    const { evaluateStagingProtection } = await import("@/lib/security/staging-guard");
+    const wrong = Buffer.from(`${TEST_USER}:XX`).toString("base64");
+    // lowercase scheme + sai password → vẫn 401
+    expect(evaluateStagingProtection(`basic ${wrong}`)?.status).toBe(401);
+    // uppercase scheme + sai username → vẫn 401
+    const wrongUser = Buffer.from(`XX:${TEST_PASSWORD}`).toString("base64");
+    expect(evaluateStagingProtection(`BASIC ${wrongUser}`)?.status).toBe(401);
+    restore();
+  });
+
+  it("[7d] Scheme case-insensitive KHÔNG dùng locale (Turkish I) — 'BASİC' với dotted-I (U+0130) phải REJECT", async () => {
+    const restore = withEnv({
+      STAGING_PROTECTION_ENABLED: "true",
+      STAGING_BASIC_AUTH_USER: TEST_USER,
+      STAGING_BASIC_AUTH_PASSWORD: TEST_PASSWORD,
+    });
+    const { evaluateStagingProtection } = await import("@/lib/security/staging-guard");
+    // U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE lowercase bằng locale
+    // Turkish là "i" (U+0069) — nhưng ta dùng byte-code lowercase, KHÔNG
+    // locale → "BASİC" (6 code-point, length ASCII khác 5) reject.
+    expect(evaluateStagingProtection(`BASİC ${TEST_CREDENTIAL}`)?.status).toBe(401);
     restore();
   });
 
