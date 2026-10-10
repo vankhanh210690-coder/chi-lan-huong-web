@@ -29,16 +29,23 @@ describe("cấu hình dự án S0", () => {
 
   it(".env.example không chứa giá trị secret thật", () => {
     const env = readFileSync(resolve(process.cwd(), ".env.example"), "utf8");
+    // Placeholder an toàn cho flag/boolean (không phải secret): "false" / "true" / "0" / "1".
+    // Mọi biến khác bắt buộc để rỗng.
+    const SAFE_FLAG_VALUES = new Set(["", "false", "true", "0", "1"]);
     for (const line of env.split("\n")) {
       const trimmed = line.trim();
       if (!trimmed || trimmed.startsWith("#")) continue;
       const [name, value] = trimmed.split("=", 2);
       expect(name).toBeTruthy();
-      expect(value ?? "").toBe("");
+      const v = value ?? "";
+      expect(
+        SAFE_FLAG_VALUES.has(v),
+        `biến ${name} có giá trị "${v}" — nếu không phải boolean flag mẫu thì phải để rỗng trong .env.example`,
+      ).toBe(true);
     }
   });
 
-  it(".env.example chỉ khai báo biến Supabase cho S0", () => {
+  it(".env.example khai báo đúng tập biến cần cấu hình (S0 + S2C3.6 staging guard)", () => {
     const env = readFileSync(resolve(process.cwd(), ".env.example"), "utf8");
     const names = env
       .split("\n")
@@ -47,9 +54,16 @@ describe("cấu hình dự án S0", () => {
       .map((line) => line.split("=", 1)[0]);
     expect(names.sort()).toEqual(
       [
+        // S0 — Supabase runtime (public + server-only)
         "NEXT_PUBLIC_SUPABASE_URL",
         "NEXT_PUBLIC_SUPABASE_ANON_KEY",
         "SUPABASE_SERVICE_ROLE_KEY",
+        // S1C — site origin cho auth callback
+        "NEXT_PUBLIC_SITE_URL",
+        // S2C3.6 — private staging guard (server-only)
+        "STAGING_PROTECTION_ENABLED",
+        "STAGING_BASIC_AUTH_USER",
+        "STAGING_BASIC_AUTH_PASSWORD",
       ].sort(),
     );
   });

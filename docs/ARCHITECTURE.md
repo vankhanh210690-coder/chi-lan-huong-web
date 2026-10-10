@@ -68,6 +68,8 @@
 | Log lỗi | **Sentry** — chưa cài trong S0. Đánh giá vào giữa pilot; gói phù hợp chốt khi đăng ký. | Không log nội dung bài viết học viên |
 | Kiểm soát cost | Bảng `ai_usage_logs` + `cost_limits` + middleware chặn trước khi gọi AI (Codex A2 — bắt buộc có trong S4) | |
 | CI/CD | **GitHub Actions**: lint + typecheck + test + build + secret-scan. Vercel Preview mỗi PR khi đã có Vercel project. | |
+| Staging (giai đoạn kiểm thử) | **Vercel Hobby (free)** + tái dùng Supabase dev `uumqymwawytbfmiryqeo`. Bảo vệ qua app-level Basic Auth (`lib/security/staging-guard.ts` + `proxy.ts`) + `X-Robots-Tag: noindex, nofollow, noarchive`. KHÔNG dùng dữ liệu thật, KHÔNG kết nối tên miền chính. | Chỉ bật khi `STAGING_PROTECTION_ENABLED=true`. Production KHÔNG set biến này. Xem SECURITY §14. |
+| Production (dự kiến) | **Vercel Pro** + **Supabase Pro** (hoặc tương đương trả phí) + monitoring + logging + backup + rollback + hạn mức AI riêng. Tách project / database / credential / URL callback / dữ liệu khỏi staging. | Chỉ nâng cấp sau khi staging được nghiệm thu, có dự toán, và có phê duyệt chủ dự án. KHÔNG tự mua. KHÔNG kết nối tên miền chính trước khi production được nghiệm thu. Giá dịch vụ KHÔNG ghi cứng vào source vì có thể thay đổi. |
 
 ## 4. Cấu trúc URL (Codex S1C vòng 1, 2026-09-20 — thay thế route Việt hoá của vòng 3)
 

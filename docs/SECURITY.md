@@ -423,3 +423,133 @@ Chi tiết trong `docs/ARCHITECTURE.md` §7.5. Tóm tắt bảo mật:
 - Có cần bọc SIEM (log tập trung) từ MVP không? Đề xuất **chưa** — dùng Sentry + audit_logs trong DB là đủ.
 - Chi tiết policy NĐ 13/2023 cần luật sư review — chờ Chị Hương duyệt nội dung.
 - Chốt công nghệ hàng đợi (Q016) qua spike ở S4.
+
+## 14. Private staging guard (Codex S2C3.6 — 2026-10-03)
+
+**Mục tiêu:** chặn public truy cập Vercel staging preview trước khi lớp
+Supabase auth xử lý, đồng thời chống Google index staging content.
+
+**Lưu ý quan trọng (vai trò):** Staging Basic Authentication là lớp bảo
+vệ **ngoài cùng**, chỉ dùng để hạn chế truy cập môi trường thử nghiệm.
+Nó **KHÔNG thay thế** Supabase Authentication, session validation,
+RBAC, RLS hoặc kiểm tra quyền ở server. Thứ tự phòng thủ bắt buộc giữ:
+
+```
+Request
+  → Staging Basic Auth          (lớp này — chỉ khi STAGING_PROTECTION_ENABLED=true)
+  → Supabase Auth / session     (verify JWT từ cookie)
+  → RBAC / RLS / server authz   (requireRole + policy + server actions)
+  → Response
+```
+
+Production KHÔNG bật Basic Auth (biến tắt mặc định) — toàn bộ phòng thủ
+dồn vào Supabase Auth + RLS + guard server-side.
+
+### 14.1. Thiết kế
+
+- Logic thuần: `lib/security/staging-guard.ts` — không import `next/server`
+  để test độc lập ở Node runtime.
+- Entry: `proxy.ts` gọi `evaluateStagingProtection(authHeader)` **TRƯỚC**
+  `updateSession(request)`. Nếu guard trả `GuardDenial` → `proxy.ts` build
+  `NextResponse` 401 và return luôn (Supabase không bị chạm).
+
+### 14.2. Biến môi trường (server-only — KHÔNG prefix `NEXT_PUBLIC_`)
+
+| Biến | Giá trị `true` → bật | Ghi chú |
+|---|---|---|
+| `STAGING_PROTECTION_ENABLED` | `"true"` (literal) | Mọi giá trị khác (bao gồm `"false"`, `"1"`, rỗng, undefined) → tắt |
+| `STAGING_BASIC_AUTH_USER` | tên user Basic Auth | Thiếu khi `_ENABLED=true` → fail-closed 401 |
+| `STAGING_BASIC_AUTH_PASSWORD` | password Basic Auth | Thiếu khi `_ENABLED=true` → fail-closed 401 |
+
+**Phòng vệ:**
+- Không prefix `NEXT_PUBLIC_` → `next build` KHÔNG embed vào client bundle.
+- `lib/env.ts` không expose getter cho 3 biến này → không thể gọi nhầm từ
+  Server Component.
+- Credential không log, không echo trong response body, không trả qua error
+  message, không ghi cookie/URL.
+
+### 14.3. Hành vi
+
+Khi `STAGING_PROTECTION_ENABLED !== "true"`:
+- `evaluateStagingProtection` trả `null` → `proxy.ts` chạy `updateSession`
+  như cũ. Production KHÔNG set biến này → không ảnh hưởng.
+- Response KHÔNG có `X-Robots-Tag`.
+
+Khi `STAGING_PROTECTION_ENABLED === "true"`:
+- Thiếu `Authorization` → 401.
+- Sai scheme (`Bearer`, `basic` lowercase, không có scheme) → 401.
+- Base64 invalid → 401.
+- Decoded không có dấu `:` → 401.
+- Sai `user` hoặc sai `password` → 401.
+- Thiếu `STAGING_BASIC_AUTH_USER` hoặc `_PASSWORD` → **fail-closed 401** cho MỌI request.
+- Response 401 có:
+  - `WWW-Authenticate: Basic realm="Staging", charset="UTF-8"` (RFC 7617).
+  - `X-Robots-Tag: noindex, nofollow, noarchive`.
+  - `Cache-Control: no-store`.
+  - Body: `"Authentication required."` (không rò credential).
+- Response cho qua (auth OK) có thêm `X-Robots-Tag` ở middleware level — áp
+  cho mọi route (HTML, JSON, API).
+
+### 14.4. So sánh timing-safe (best-effort)
+
+`timingSafeEqualStr(a, b)` — XOR byte-by-byte trên `Uint8Array` sinh bởi
+`TextEncoder`, luôn chạy hết `max(len(a), len(b))` byte, không intentional
+early return. Mismatch length cũng XOR vào `diff` ngay từ XOR của `length`
+→ không short-circuit theo độ dài. Dùng `atob` + `TextDecoder("utf-8", {
+fatal: true })` để decode base64 → tương thích cả Edge Runtime (không có
+`node:crypto`) và Node runtime. KHÔNG đổi runtime middleware chỉ để dùng
+`timingSafeEqual`.
+
+Luôn tính cả 2 compare (user + password) trước khi `&&` kết quả → không
+leak timing field user.
+
+**Giới hạn (phải mô tả trung thực):** đây là **best-effort trong
+JavaScript, KHÔNG phải constant-time tuyệt đối**. Runtime (V8/JIT) có
+thể micro-optimize ngoài kiểm soát của ứng dụng; GC pause gây jitter;
+allocation `TextEncoder`/`Uint8Array` không được đảm bảo constant-time
+bởi engine. Mục tiêu của hàm này là bảo vệ staging guard trước
+crawler + lazy attacker — **KHÔNG đủ cho primitive mật mã nghiệp vụ**.
+Chỗ nào cần crypto chính thức hãy dùng Node `crypto.timingSafeEqual`
+hoặc WebCrypto thay cho hàm này. Nhắc lại §14 (vai trò): Basic Auth
+của staging là lớp bảo vệ ngoài cùng, KHÔNG phải cơ chế xác thực
+nghiệp vụ — Supabase Auth + RLS + server authorization mới là.
+
+### 14.4a. Scheme case-insensitive (RFC 7235 §2.1)
+
+Parser trong `checkBasicAuth` chấp nhận scheme name không phân biệt
+hoa/thường (`Basic`, `basic`, `BASIC`, `bAsIc`, ...). Thực hiện qua
+byte-code lowercase (`A-Z` + 0x20) — KHÔNG dùng `toLocaleLowerCase`
+để tránh locale quirk (Turkish `I` ↔ `ı`). Scheme khác (`Bearer`,
+`Basics`, `BasicX`, chuỗi độ dài khác 5) đều bị reject → 401.
+
+Payload giữ **strict** (base64 regex, trim giữa scheme và payload,
+tách tại `:` đầu tiên) — không nới lỏng ngoài scheme.
+
+### 14.5. Không bypass
+
+Verified qua `tests/s2c3-staging-guard.test.ts`:
+- Query string (`?bypass=1`) → vẫn 401.
+- Trailing slash (`/admin/`) → vẫn 401.
+- URL-encoded path (`/%61dmin`) → vẫn 401.
+- Route `/login`, `/auth/callback`, `/admin/lessons`, `/teacher/lessons/[id]`,
+  `/api/auth/sign-out` → đều 401 khi thiếu auth.
+
+### 14.6. Giới hạn
+
+- Guard chỉ chạy trên route matcher của `proxy.ts` (loại trừ `_next/static`,
+  `_next/image`, `favicon.ico`, `sitemap.xml`, `robots.txt`). Asset tĩnh
+  KHÔNG được bảo vệ. Lý do: Vercel edge serve asset tĩnh trước middleware;
+  đưa asset vào matcher gây overhead không cần thiết. Asset tĩnh không chứa
+  dữ liệu nhạy cảm (chỉ logo, CSS compile, JS bundle đã strip server-only).
+
+### 14.7. Lớp bảo vệ staging (defense in depth)
+
+| Lớp | Cơ chế | Trạng thái |
+|---|---|---|
+| 1 | Vercel Hobby — team-only (chủ project) | Chờ deploy |
+| 2 | **App-level Basic Auth (section này)** | ✅ Implement xong |
+| 3 | X-Robots-Tag noindex nofollow noarchive | ✅ Implement xong |
+| 4 | Supabase `disable_signup=true` | ⏸ Chờ Codex duyệt bật |
+| 5 | `uri_allow_list` giới hạn URL callback | ⏸ Chờ cấu hình Supabase |
+| 6 | Tài khoản test bootstrap qua Dashboard | ⏸ Chờ staging deploy |
+| 7 | Không `SUPABASE_SERVICE_ROLE_KEY` prefix public | ✅ Đã đúng từ S1 |
