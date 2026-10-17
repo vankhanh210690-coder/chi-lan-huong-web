@@ -45,6 +45,7 @@ async function findLessonForStudent(lessonId: string): Promise<LessonForStudent 
         search: "",
         page,
         pageSize,
+        category: { kind: "none" },
       });
       const found = result.items.find((l) => l.id === lessonId);
       if (found) return found;

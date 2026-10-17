@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isActiveItem } from "@/lib/shell/active-nav";
 import { cn } from "@/lib/ui/cn";
 import type { NavItem } from "./nav-config";
 
@@ -20,8 +21,7 @@ export function BottomNav({ items }: BottomNavProps) {
     >
       <ul className="grid grid-flow-col auto-cols-fr">
         {mobileItems.map((item) => {
-          const isActive =
-            pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
+          const isActive = isActiveItem(mobileItems, pathname, item.href);
           return (
             <li key={item.href} className="min-w-0 px-1 py-1">
               <Link

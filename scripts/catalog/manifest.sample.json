@@ -1,0 +1,46 @@
+{
+  "source": {
+    "url": "https://levienlanhuongk84.github.io/#gv",
+    "fetched_at": "DEFERRED",
+    "note": "Codex S2C3.10 — chưa fetch tự động trong vòng này. Manifest skeleton để UI test với sparse state. Khi Codex approve import, parser sẽ populate categories + resources + variants từ website công khai."
+  },
+  "categories": [
+    {
+      "code": "ck1",
+      "group": "lop-hoc",
+      "display_name": "CK1",
+      "display_order": 1
+    },
+    {
+      "code": "ch",
+      "group": "lop-hoc",
+      "display_name": "CH",
+      "display_order": 2
+    },
+    {
+      "code": "life-pre-int",
+      "group": "lop-hoc",
+      "display_name": "Life Pre-Int",
+      "display_order": 3
+    },
+    {
+      "code": "vstep",
+      "group": "on-thi",
+      "display_name": "VSTEP",
+      "display_order": 4
+    },
+    {
+      "code": "ielts",
+      "group": "on-thi",
+      "display_name": "IELTS",
+      "display_order": 5
+    },
+    {
+      "code": "giao-vien",
+      "group": "giao-vien",
+      "display_name": "Giáo viên",
+      "display_order": 6
+    }
+  ],
+  "resources": []
+}

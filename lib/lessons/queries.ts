@@ -28,12 +28,16 @@ import { getSessionContext } from "@/lib/auth/session-context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { mapPostgresError } from "./errors";
 import {
+  CATEGORY_PROGRAM_VALUE_MAX,
+  CATEGORY_TOKEN_NULL,
+  CATEGORY_TOKEN_PROGRAM_PREFIX,
   DEFAULT_PAGE_SIZE,
   LESSON_SKILLS,
   LESSON_STATUSES,
   MAX_PAGE_SIZE,
   MAX_SEARCH_LEN,
   type LessonActionKind,
+  type LessonCategoryFilter,
   type LessonClassPermissionRow,
   type LessonFieldName,
   type LessonForStudent,
@@ -116,12 +120,62 @@ async function requireManagerSession(): Promise<void> {
  *  - `page` >= 1 (default 1).
  *  - `pageSize` ∈ [1, MAX_PAGE_SIZE] (default DEFAULT_PAGE_SIZE).
  */
+/**
+ * Parse một URL token (giá trị thô từ `searchParams.category`) thành
+ * `LessonCategoryFilter` discriminated union (Codex vòng 5).
+ *
+ * Hợp đồng:
+ *  - `null` / `undefined` / `""` / toàn whitespace → `{ kind: "none" }`
+ *  - `"__null__"` (= `CATEGORY_TOKEN_NULL`) → `{ kind: "null" }`
+ *  - `"p:<value>"` với `1 ≤ value.length ≤ CATEGORY_PROGRAM_VALUE_MAX` →
+ *    `{ kind: "program", value }`. Value giữ **nguyên bản** mọi ký tự
+ *    (`:`, `%`, `&`, `+`, tiếng Việt) sau khi strip prefix.
+ *  - `"p:"` empty value sau prefix → `{ kind: "none" }` fallback
+ *  - `"p:<quá dài>"` (>120 ký tự) → `{ kind: "none" }` fallback
+ *  - Mọi token khác (`"unassigned"`, `"__unassigned__"`, slug cũ…) →
+ *    `{ kind: "none" }` fallback — fail-safe.
+ *
+ * KHÔNG decode URI (Next.js `searchParams` đã decode cho mình). KHÔNG trim
+ * value sau prefix (user có thể cố ý có space trong program name).
+ */
+export function parseCategoryFilterToken(token: string | null | undefined): LessonCategoryFilter {
+  if (token === null || token === undefined) return { kind: "none" };
+  // Trim CHỈ outer whitespace của token toàn phần — không trim value sau prefix.
+  const outer = token.trim();
+  if (outer.length === 0) return { kind: "none" };
+  if (outer === CATEGORY_TOKEN_NULL) return { kind: "null" };
+  if (outer.startsWith(CATEGORY_TOKEN_PROGRAM_PREFIX)) {
+    const value = outer.slice(CATEGORY_TOKEN_PROGRAM_PREFIX.length);
+    if (value.length === 0 || value.length > CATEGORY_PROGRAM_VALUE_MAX) {
+      return { kind: "none" };
+    }
+    return { kind: "program", value };
+  }
+  return { kind: "none" };
+}
+
+/**
+ * Ngược của `parseCategoryFilterToken` — build URL token từ filter.
+ * `{ kind: "none" }` → `null` (caller không set `?category=` param).
+ */
+export function serializeCategoryFilterToken(filter: LessonCategoryFilter): string | null {
+  switch (filter.kind) {
+    case "none":
+      return null;
+    case "null":
+      return CATEGORY_TOKEN_NULL;
+    case "program":
+      return `${CATEGORY_TOKEN_PROGRAM_PREFIX}${filter.value}`;
+  }
+}
+
 export function normalizeLessonFilter(input: {
   status?: string | null;
   skill?: string | null;
   search?: string | null;
   page?: string | null;
   page_size?: string | null;
+  category?: string | null;
 }): LessonListFilter {
   const rawStatus = input.status ?? "all";
   const status: LessonListFilter["status"] = (LESSON_STATUSES as readonly string[]).includes(
@@ -146,7 +200,9 @@ export function normalizeLessonFilter(input: {
       ? sizeNum
       : DEFAULT_PAGE_SIZE;
 
-  return { status, skill, search, page, pageSize };
+  const category: LessonListFilter["category"] = parseCategoryFilterToken(input.category);
+
+  return { status, skill, search, page, pageSize, category };
 }
 
 /* -------------------------------------------------------- Escape */
@@ -239,6 +295,17 @@ export async function getLessonListForManagement(
   }
   if (filter.skill !== "all") {
     base = base.eq("skill", filter.skill);
+  }
+  switch (filter.category.kind) {
+    case "null":
+      base = base.is("program", null);
+      break;
+    case "program":
+      base = base.eq("program", filter.category.value);
+      break;
+    case "none":
+      // không áp bất kỳ filter nào trên cột program
+      break;
   }
   if (filter.search) {
     base = base.or(buildLessonSearchFilter(filter.search));
@@ -344,6 +411,17 @@ export async function getLessonListForStudent(
 
   if (filter.skill !== "all") {
     base = base.eq("skill", filter.skill);
+  }
+  switch (filter.category.kind) {
+    case "null":
+      base = base.is("program", null);
+      break;
+    case "program":
+      base = base.eq("program", filter.category.value);
+      break;
+    case "none":
+      // không áp bất kỳ filter nào trên cột program
+      break;
   }
   if (filter.search) {
     base = base.or(buildLessonSearchFilter(filter.search));

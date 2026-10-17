@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { isActiveItem } from "@/lib/shell/active-nav";
 import { cn } from "@/lib/ui/cn";
 import type { NavItem } from "./nav-config";
 
@@ -37,8 +38,7 @@ export function Sidebar(_props: SidebarProps) {
       <nav className="flex-1 overflow-y-auto py-4">
         <ul className="flex flex-col gap-1 px-3">
           {items.map((item) => {
-            const isActive =
-              pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
+            const isActive = isActiveItem(items, pathname, item.href);
             return (
               <li key={item.href}>
                 <Link

@@ -16,10 +16,14 @@ interface BrandLogoProps {
   className?: string;
 }
 
+// Codex S2C3.10 Bước 6 — thêm `max-w-full object-contain` để logo không
+// bị tràn container hẹp (vd mobile sidebar collapsible hoặc card width <
+// 300px). Giữ aspect ratio 3:1 bằng object-contain. `sm:` tăng kích thước
+// trên desktop.
 const SIZE_CLASS: Record<NonNullable<BrandLogoProps["size"]>, string> = {
-  sm: "h-9 w-auto",
-  md: "h-12 w-auto",
-  lg: "h-16 sm:h-20 w-auto",
+  sm: "h-8 sm:h-9 w-auto max-w-full object-contain",
+  md: "h-10 sm:h-12 w-auto max-w-full object-contain",
+  lg: "h-14 sm:h-20 w-auto max-w-full object-contain",
 };
 
 export function BrandLogo({ size = "md", priority = false, className }: BrandLogoProps) {
