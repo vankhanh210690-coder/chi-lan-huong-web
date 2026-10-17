@@ -34,7 +34,58 @@ describe("normalizeLessonFilter", () => {
       search: "",
       page: 1,
       pageSize: DEFAULT_PAGE_SIZE,
+      category: { kind: "none" },
     });
+  });
+
+  it("category undefined / null / empty / whitespace → {kind:'none'}", () => {
+    expect(normalizeLessonFilter({}).category).toEqual({ kind: "none" });
+    expect(normalizeLessonFilter({ category: null }).category).toEqual({ kind: "none" });
+    expect(normalizeLessonFilter({ category: "" }).category).toEqual({ kind: "none" });
+    expect(normalizeLessonFilter({ category: "   " }).category).toEqual({ kind: "none" });
+  });
+
+  it("category '__null__' sentinel → {kind:'null'}", () => {
+    expect(normalizeLessonFilter({ category: "__null__" }).category).toEqual({ kind: "null" });
+  });
+
+  it("[Finding B anchor] category 'unassigned' / '__unassigned__' KHÔNG phải sentinel → fallback {kind:'none'}", () => {
+    // Vòng 5: chỉ '__null__' bare là sentinel null bucket. Mọi literal khác
+    // được coi là unknown token → fallback none. Program thực tên "unassigned"
+    // phải vào qua 'p:unassigned'.
+    expect(normalizeLessonFilter({ category: "unassigned" }).category).toEqual({ kind: "none" });
+    expect(normalizeLessonFilter({ category: "__unassigned__" }).category).toEqual({
+      kind: "none",
+    });
+  });
+
+  it("category 'p:<program>' → {kind:'program', value} giữ nguyên value", () => {
+    expect(normalizeLessonFilter({ category: "p:CK1" }).category).toEqual({
+      kind: "program",
+      value: "CK1",
+    });
+    expect(normalizeLessonFilter({ category: "p:Life Pre-Int" }).category).toEqual({
+      kind: "program",
+      value: "Life Pre-Int",
+    });
+    expect(normalizeLessonFilter({ category: "p:Giáo viên" }).category).toEqual({
+      kind: "program",
+      value: "Giáo viên",
+    });
+  });
+
+  it("'p:' empty value → fallback {kind:'none'}", () => {
+    expect(normalizeLessonFilter({ category: "p:" }).category).toEqual({ kind: "none" });
+  });
+
+  it("'p:<quá dài>' → fallback {kind:'none'}", () => {
+    const long = "x".repeat(200);
+    expect(normalizeLessonFilter({ category: `p:${long}` }).category).toEqual({ kind: "none" });
+  });
+
+  it("Token unknown (slug cũ 'ck1', random) → fallback {kind:'none'}", () => {
+    expect(normalizeLessonFilter({ category: "ck1" }).category).toEqual({ kind: "none" });
+    expect(normalizeLessonFilter({ category: "random" }).category).toEqual({ kind: "none" });
   });
 
   it("status lạ → 'all'", () => {

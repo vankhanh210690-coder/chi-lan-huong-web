@@ -265,10 +265,13 @@ describe("Migration 008 — guard logic trong RPC body", () => {
 });
 
 describe("Migration 001-007 — SHA không đổi (migration 008 không được sửa cũ)", () => {
-  it("có đủ 8 file migration .sql", async () => {
+  it("có ≥ 8 file migration .sql (migration 008 là lesson_candidate_search)", async () => {
+    // Codex S2C3.10 (2026-10-13): thêm migration 009 learning_resources_catalog
+    // → relax hard-coded count 8 → "≥ 8" để test không fail khi thêm migration mới.
+    // Vẫn verify migration 008 có mặt (SHA kiểm riêng ở test tiếp theo).
     const { readdirSync } = await import("node:fs");
     const files = readdirSync(MIG_DIR).filter((f) => f.endsWith(".sql"));
-    expect(files.length).toBe(8);
+    expect(files.length).toBeGreaterThanOrEqual(8);
     expect(files).toContain("20261001120000_lesson_candidate_search.sql");
   });
 

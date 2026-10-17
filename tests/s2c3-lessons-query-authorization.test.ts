@@ -47,6 +47,7 @@ const FILTER: LessonListFilter = {
   search: "",
   page: 1,
   pageSize: DEFAULT_PAGE_SIZE,
+  category: { kind: "none" },
 };
 
 const LESSON_ID = "00000000-0000-4000-8000-000000000010";

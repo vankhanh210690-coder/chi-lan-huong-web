@@ -118,13 +118,64 @@ export interface LessonViewResult {
 
 /* ---------------------------------------------------------------- Filters */
 
+/**
+ * Lọc theo `lessons.program` dưới dạng discriminated union (Codex S2C3.10 vòng 5).
+ *
+ * Vòng 3-4 dùng sentinel string (`"unassigned"` → `"__unassigned__"`) + slug;
+ * vẫn có 2 lỗ hổng:
+ *   - Slug lossy: `"A B"` + `"A-B"` + `"A_B"` cùng produce slug `"a-b"` → mất
+ *     khả năng phân biệt program thực.
+ *   - Sentinel string: với fallback dù hiếm, program literal `"__unassigned__"`
+ *     vẫn có thể lọt sentinel branch.
+ *
+ * Vòng 5 chuyển sang discriminated union — 3 trạng thái tách bạch, không
+ * dùng chung string key:
+ *   - `{ kind: "none" }`   → không lọc program
+ *   - `{ kind: "null" }`   → `program IS NULL` (hiển thị "Chưa phân loại")
+ *   - `{ kind: "program", value }` → `program = <value>` so sánh **chính xác**
+ *     theo giá trị thô, KHÔNG slug, KHÔNG decode lặp.
+ *
+ * URL token (xem `parseCategoryFilterToken` / `serializeCategoryFilterToken`):
+ *   - thiếu/empty/whitespace            → `{ kind: "none" }`
+ *   - `__null__`                         → `{ kind: "null" }`
+ *   - `p:<value>` (1..120 ký tự value)   → `{ kind: "program", value }`
+ *   - mọi token khác (unknown)           → `{ kind: "none" }` (fail-safe)
+ *
+ * Lưu ý: `"__unassigned__"`, `"unassigned"`, `"__null__"` LITERAL khi là
+ * program thực KHÔNG lọt null branch — chúng phải vào qua token `p:…`.
+ */
+export type LessonCategoryFilter =
+  { kind: "none" } | { kind: "null" } | { kind: "program"; value: string };
+
 export interface LessonListFilter {
   status: LessonStatus | "all";
   skill: LessonSkill | "all";
   search: string;
   page: number;
   pageSize: number;
+  category: LessonCategoryFilter;
 }
+
+/* ---------------------------------------------------------------- Category tokens */
+
+/**
+ * URL token cho `{ kind: "null" }` — `program IS NULL`.
+ * Dùng double underscore `__null__` để không trùng program literal thường gặp.
+ */
+export const CATEGORY_TOKEN_NULL = "__null__";
+
+/**
+ * Prefix URL token cho `{ kind: "program", value }` — exact program match.
+ * `p:` ngắn, dễ đọc URL. Mọi ký tự sau prefix (bao gồm `:`, `%`, `&`, `+`,
+ * tiếng Việt) đều là một phần của value — KHÔNG decode lặp, KHÔNG slug.
+ */
+export const CATEGORY_TOKEN_PROGRAM_PREFIX = "p:";
+
+/**
+ * Max length cho `value` trong `p:<value>`. Khớp với `MAX_SEARCH_LEN` + 20
+ * dự phòng cho program name dài. Value vượt → fallback `{ kind: "none" }`.
+ */
+export const CATEGORY_PROGRAM_VALUE_MAX = 120;
 
 /* ---------------------------------------------------------------- Constants */
 
