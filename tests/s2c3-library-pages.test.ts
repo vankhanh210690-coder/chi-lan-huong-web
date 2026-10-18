@@ -38,8 +38,22 @@ const PAGES: { role: "admin" | "teacher" | "student"; path: string; basePath: st
 
 /* ===================== (A) STATIC SCAN ===================== */
 
-describe("Shared Library UI — 3 route render component chung", () => {
-  for (const { role, path, basePath } of PAGES) {
+/**
+ * Vòng S2C3.11: student page redesign — dùng `LibraryHeroCompact` +
+ * `CategoryChipStrip` + `CategoryChip` + `StudentLessonCardV2` thay cho
+ * shared `LibraryShell` v2. Admin + teacher giữ nguyên shared library UI
+ * (brief: "Giới hạn thay đổi shared components để không vô tình đổi toàn
+ * bộ admin/teacher").
+ *
+ * Static scan dưới chia 2 nhánh:
+ *  - Admin + Teacher: vẫn kiểm `LibraryShell` + friends như vòng 3.
+ *  - Student: kiểm bộ component redesign + ẩn nhóm giáo viên khỏi chip strip.
+ */
+
+const SHARED_PAGES = PAGES.filter((p) => p.role !== "student");
+
+describe("Shared Library UI — admin + teacher giữ LibraryShell (vòng 3 contract)", () => {
+  for (const { role, path, basePath } of SHARED_PAGES) {
     describe(`/${role}/lessons`, () => {
       const src = readFileSync(path, "utf8");
 
@@ -78,8 +92,6 @@ describe("Shared Library UI — 3 route render component chung", () => {
       });
 
       it("href category trỏ đúng route của role (buildCategoryHref với basePath đúng)", () => {
-        // Vòng 3: dùng `buildCategoryHref("<basePath>", cat.code, {...})` thay
-        // cho literal `?category=`. Verify basePath truyền vào helper.
         expect(src).toMatch(
           new RegExp(`buildCategoryHref\\(\\s*["']${basePath}["']\\s*,\\s*cat\\.code`),
         );
@@ -108,6 +120,59 @@ describe("Shared Library UI — 3 route render component chung", () => {
   }
 });
 
+describe("Student redesign S2C3.11 — chip strip + lesson card v2", () => {
+  const { path, basePath } = PAGES.find((p) => p.role === "student")!;
+  const src = readFileSync(path, "utf8");
+
+  it("import LibraryHeroCompact (banner full-width thay sidebar)", () => {
+    expect(src).toMatch(/from\s+["']@\/components\/library\/library-hero-compact["']/);
+    expect(src).toMatch(/\bLibraryHeroCompact\b/);
+  });
+
+  it("import CategoryChipStrip + CategoryChip", () => {
+    expect(src).toMatch(/from\s+["']@\/components\/library\/category-chip-strip["']/);
+    expect(src).toMatch(/from\s+["']@\/components\/library\/category-chip["']/);
+    expect(src).toMatch(/\bCategoryChipStrip\b/);
+    expect(src).toMatch(/\bCategoryChip\b/);
+  });
+
+  it("import StudentLessonCardV2 (bỏ card v1)", () => {
+    expect(src).toMatch(/from\s+["']@\/components\/lessons\/student-lesson-card-v2["']/);
+    expect(src).toMatch(/\bStudentLessonCardV2\b/);
+  });
+
+  it("KHÔNG còn import LibraryShell / CategoryGroup / CategoryCard / StatsBar / LibraryHero", () => {
+    expect(src).not.toMatch(/\bLibraryShell\b/);
+    expect(src).not.toMatch(/\bCategoryGroup\b/);
+    expect(src).not.toMatch(/\bCategoryCard\b/);
+    expect(src).not.toMatch(/\bStatsBar\b/);
+    expect(src).not.toMatch(/from\s+["']@\/components\/library\/library-hero["']/);
+  });
+
+  it("Ẩn nhóm 'giao-vien' khỏi student chip strip (contract RLS)", () => {
+    // Student order chỉ 3 nhóm: lop-hoc / on-thi / khac
+    expect(src).toMatch(
+      /\[\s*["']lop-hoc["']\s*,\s*["']on-thi["']\s*,\s*["']khac["']\s*\]/,
+    );
+  });
+
+  it("Vẫn dùng getLibraryViewForCurrentUser (data layer giữ nguyên)", () => {
+    expect(src).toMatch(/\bgetLibraryViewForCurrentUser\b/);
+  });
+
+  it("href category trỏ đúng /student/lessons", () => {
+    expect(src).toMatch(
+      new RegExp(`buildCategoryHref\\(\\s*["']${basePath}["']\\s*,\\s*cat\\.code`),
+    );
+    expect(src).not.toMatch(/buildCategoryHref\(\s*["']\/admin\/lessons["']/);
+    expect(src).not.toMatch(/buildCategoryHref\(\s*["']\/teacher\/lessons["']/);
+  });
+
+  it("preserve state phân trang (basePath=/student/lessons)", () => {
+    expect(src).toMatch(/<LessonsPagination[\s\S]*?basePath=["']\/student\/lessons["']/);
+  });
+});
+
 describe("Admin + Teacher giữ chức năng quản lý (vòng 2 không được rút gọn)", () => {
   for (const { role, path } of PAGES.filter((p) => p.role !== "student")) {
     const src = readFileSync(path, "utf8");
@@ -129,7 +194,7 @@ describe("Admin + Teacher giữ chức năng quản lý (vòng 2 không được
   }
 });
 
-describe("Student giữ ràng buộc audience", () => {
+describe("Student giữ ràng buộc audience + RLS scope", () => {
   const src = readFileSync(PAGES[2].path, "utf8");
   it("dùng getLessonListForStudent (RLS student scope)", () => {
     expect(src).toMatch(/\bgetLessonListForStudent\b/);
@@ -137,8 +202,8 @@ describe("Student giữ ràng buộc audience", () => {
   it("KHÔNG dùng getLessonListForManagement (admin/teacher scope)", () => {
     expect(src).not.toMatch(/\bgetLessonListForManagement\b/);
   });
-  it("dùng StudentLessonCard, KHÔNG ManagementLessonCard", () => {
-    expect(src).toMatch(/\bStudentLessonCard\b/);
+  it("dùng StudentLessonCardV2 (vòng 11), KHÔNG ManagementLessonCard", () => {
+    expect(src).toMatch(/\bStudentLessonCardV2\b/);
     expect(src).not.toMatch(/\bManagementLessonCard\b/);
   });
   it("LessonsFilterBar variant='student' (không có status filter)", () => {
