@@ -151,9 +151,7 @@ describe("Student redesign S2C3.11 — chip strip + lesson card v2", () => {
 
   it("Ẩn nhóm 'giao-vien' khỏi student chip strip (contract RLS)", () => {
     // Student order chỉ 3 nhóm: lop-hoc / on-thi / khac
-    expect(src).toMatch(
-      /\[\s*["']lop-hoc["']\s*,\s*["']on-thi["']\s*,\s*["']khac["']\s*\]/,
-    );
+    expect(src).toMatch(/\[\s*["']lop-hoc["']\s*,\s*["']on-thi["']\s*,\s*["']khac["']\s*\]/);
   });
 
   it("Vẫn dùng getLibraryViewForCurrentUser (data layer giữ nguyên)", () => {

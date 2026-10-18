@@ -172,7 +172,10 @@ const fixtureLesson: LessonForStudent = {
 describe("StudentLessonCardV2 — visual hierarchy + a11y + no leak", () => {
   it("render card là <a> clickable (toàn thẻ)", () => {
     const html = render(
-      createElement(StudentLessonCardV2, { lesson: fixtureLesson, detailHref: "/student/lessons/l-1" }),
+      createElement(StudentLessonCardV2, {
+        lesson: fixtureLesson,
+        detailHref: "/student/lessons/l-1",
+      }),
     );
     expect(html).toMatch(/<a[^>]*href="\/student\/lessons\/l-1"/);
   });
