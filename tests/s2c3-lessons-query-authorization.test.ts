@@ -192,7 +192,7 @@ describe("Manager active → guard cho đi tiếp, tạo Supabase client, query 
   ];
 
   for (const c of allowCases) {
-    it(`${c.label} — getLessonListForManagement gọi .from("lessons") và trả empty page an toàn`, async () => {
+    it(`${c.label} — getLessonListForManagement gọi .from("lessons_management") và trả empty page an toàn`, async () => {
       sessionMock.mockResolvedValueOnce(c.ctx);
       const { client, fromMock } = fakeSupabaseClient();
       serverClientFactoryMock.mockResolvedValueOnce(client);
@@ -200,12 +200,13 @@ describe("Manager active → guard cho đi tiếp, tạo Supabase client, query 
 
       const page = await getLessonListForManagement(FILTER);
       expect(serverClientFactoryMock).toHaveBeenCalledTimes(1);
-      expect(fromMock).toHaveBeenCalledWith("lessons");
+      // S2C3.11 hardening: đọc qua view thay vì bảng gốc.
+      expect(fromMock).toHaveBeenCalledWith("lessons_management");
       expect(page.items).toEqual([]);
       expect(page.total).toBe(0);
     });
 
-    it(`${c.label} — getLessonDetailForManagement gọi .from("lessons") + maybeSingle`, async () => {
+    it(`${c.label} — getLessonDetailForManagement gọi .from("lessons_management") + maybeSingle`, async () => {
       sessionMock.mockResolvedValueOnce(c.ctx);
       const { client, fromMock } = fakeSupabaseClient();
       serverClientFactoryMock.mockResolvedValueOnce(client);
@@ -213,7 +214,8 @@ describe("Manager active → guard cho đi tiếp, tạo Supabase client, query 
 
       const detail = await getLessonDetailForManagement(LESSON_ID);
       expect(serverClientFactoryMock).toHaveBeenCalledTimes(1);
-      expect(fromMock).toHaveBeenCalledWith("lessons");
+      // S2C3.11 hardening: đọc qua view thay vì bảng gốc.
+      expect(fromMock).toHaveBeenCalledWith("lessons_management");
       expect(detail).toBeNull();
     });
   }

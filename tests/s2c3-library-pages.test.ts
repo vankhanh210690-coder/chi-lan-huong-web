@@ -211,7 +211,9 @@ describe("Student giữ ràng buộc audience + RLS scope", () => {
 
 /* ===================== (B) QUERY UNIT TEST ===================== */
 
-type MockRow = { program: string | null; source_url: string | null };
+// S2C3.11 hardening: library view đọc view `lessons_safe` + đếm boolean
+// `source_url_present` (không expose URL thật ra REST).
+type MockRow = { program: string | null; source_url_present: boolean | null };
 
 function mockSupabaseWithRows(rows: MockRow[], error: unknown = null) {
   const builder = {
@@ -230,9 +232,9 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
 
   it("program=NULL → category 'Chưa phân loại' group 'khac' với count đúng", async () => {
     const client = mockSupabaseWithRows([
-      { program: null, source_url: null },
-      { program: null, source_url: "https://x" },
-      { program: "CK1", source_url: null },
+      { program: null, source_url_present: false },
+      { program: null, source_url_present: true },
+      { program: "CK1", source_url_present: false },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -249,10 +251,10 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
 
   it("sort group theo thứ tự lop-hoc → on-thi → giao-vien → khac", async () => {
     const client = mockSupabaseWithRows([
-      { program: null, source_url: null },
-      { program: "Giáo viên", source_url: null },
-      { program: "VSTEP", source_url: null },
-      { program: "CK1", source_url: null },
+      { program: null, source_url_present: false },
+      { program: "Giáo viên", source_url_present: false },
+      { program: "VSTEP", source_url_present: false },
+      { program: "CK1", source_url_present: false },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -264,12 +266,12 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
     expect(groups).toEqual(["lop-hoc", "on-thi", "giao-vien", "khac"]);
   });
 
-  it("stats.total_resources = số row, total_links = row có source_url", async () => {
+  it("stats.total_resources = số row, total_links = row có source_url_present=true", async () => {
     const client = mockSupabaseWithRows([
-      { program: "CK1", source_url: "https://a" },
-      { program: "CK1", source_url: "https://b" },
-      { program: "CH", source_url: null },
-      { program: null, source_url: "https://c" },
+      { program: "CK1", source_url_present: true },
+      { program: "CK1", source_url_present: true },
+      { program: "CH", source_url_present: false },
+      { program: null, source_url_present: true },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -282,7 +284,7 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
   });
 
   it("stats.teacher_only = 0 vòng này (chưa có audience column — chưa migration 009)", async () => {
-    const client = mockSupabaseWithRows([{ program: "CK1", source_url: null }]);
+    const client = mockSupabaseWithRows([{ program: "CK1", source_url_present: false }]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
     }));
@@ -317,7 +319,7 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
   });
 
   it("[Vòng 5] program có space giữ nguyên trong code (không slug lossy)", async () => {
-    const client = mockSupabaseWithRows([{ program: "Life Pre-Int", source_url: null }]);
+    const client = mockSupabaseWithRows([{ program: "Life Pre-Int", source_url_present: false }]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
     }));
@@ -332,8 +334,8 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
 
   it("[Finding B vòng 5] program literally='unassigned' → code 'p:unassigned' KHÁC sentinel '__null__'", async () => {
     const client = mockSupabaseWithRows([
-      { program: "unassigned", source_url: null },
-      { program: null, source_url: null },
+      { program: "unassigned", source_url_present: false },
+      { program: null, source_url_present: false },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -353,7 +355,7 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
   });
 
   it("[Vòng 5] program có underscore KHÔNG bị slug — giữ nguyên để .eq exact match", async () => {
-    const client = mockSupabaseWithRows([{ program: "my_program_v1", source_url: null }]);
+    const client = mockSupabaseWithRows([{ program: "my_program_v1", source_url_present: false }]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
     }));
@@ -367,8 +369,8 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
 
   it("[Vòng 5] A_B và A-B là 2 program distinct — không bị slug chung", async () => {
     const client = mockSupabaseWithRows([
-      { program: "A_B", source_url: null },
-      { program: "A-B", source_url: null },
+      { program: "A_B", source_url_present: false },
+      { program: "A-B", source_url_present: false },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -383,7 +385,7 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
   });
 
   it("[Vòng 5] Vietnamese program giữ nguyên trong code", async () => {
-    const client = mockSupabaseWithRows([{ program: "Giáo viên", source_url: null }]);
+    const client = mockSupabaseWithRows([{ program: "Giáo viên", source_url_present: false }]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
     }));
