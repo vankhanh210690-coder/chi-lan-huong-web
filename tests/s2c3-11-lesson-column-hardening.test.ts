@@ -99,21 +99,15 @@ describe("Lesson column hardening — library view KHÔNG select source_url th�
 });
 
 describe("Lesson column hardening — migration 20261020120000 đúng shape", () => {
-  const migPath = resolve(
-    ROOT,
-    "supabase/migrations/20261020120000_lesson_column_hardening.sql",
-  );
+  const migPath = resolve(ROOT, "supabase/migrations/20261020120000_lesson_column_hardening.sql");
   const sql = readFileSync(migPath, "utf8");
 
   it("REVOKE SELECT ON public.lessons FROM authenticated", () => {
-    expect(
-      /REVOKE\s+SELECT\s+ON\s+public\.lessons\s+FROM\s+authenticated/i.test(sql),
-    ).toBe(true);
+    expect(/REVOKE\s+SELECT\s+ON\s+public\.lessons\s+FROM\s+authenticated/i.test(sql)).toBe(true);
   });
 
   it("CREATE VIEW public.lessons_safe WITH (security_invoker = true)", () => {
-    const re =
-      /CREATE\s+VIEW\s+public\.lessons_safe[\s\S]{0,200}security_invoker\s*=\s*true/i;
+    const re = /CREATE\s+VIEW\s+public\.lessons_safe[\s\S]{0,200}security_invoker\s*=\s*true/i;
     expect(re.test(sql)).toBe(true);
   });
 
@@ -125,7 +119,9 @@ describe("Lesson column hardening — migration 20261020120000 đúng shape", ()
 
   it("lessons_management view có WHERE guard admin OR is_lesson_creator", () => {
     // Tìm block CREATE VIEW ... lessons_management ... đến COMMENT hoặc GRANT
-    const blockMatch = sql.match(/CREATE\s+VIEW\s+public\.lessons_management[\s\S]*?(?=COMMENT|GRANT)/i);
+    const blockMatch = sql.match(
+      /CREATE\s+VIEW\s+public\.lessons_management[\s\S]*?(?=COMMENT|GRANT)/i,
+    );
     expect(blockMatch).not.toBeNull();
     const block = blockMatch![0];
     expect(/is_current_user_admin\s*\(\s*\)/i.test(block)).toBe(true);
@@ -155,20 +151,20 @@ describe("Lesson column hardening — migration 20261020120000 đúng shape", ()
   });
 
   it("GRANT SELECT ON public.lessons_safe TO authenticated", () => {
-    expect(
-      /GRANT\s+SELECT\s+ON\s+public\.lessons_safe\s+TO\s+authenticated/i.test(sql),
-    ).toBe(true);
+    expect(/GRANT\s+SELECT\s+ON\s+public\.lessons_safe\s+TO\s+authenticated/i.test(sql)).toBe(true);
   });
 
   it("GRANT SELECT ON public.lessons_management TO authenticated", () => {
-    expect(
-      /GRANT\s+SELECT\s+ON\s+public\.lessons_management\s+TO\s+authenticated/i.test(
-        sql,
-      ),
-    ).toBe(true);
+    expect(/GRANT\s+SELECT\s+ON\s+public\.lessons_management\s+TO\s+authenticated/i.test(sql)).toBe(
+      true,
+    );
   });
 
   it("có sanity DO $$ block kiểm tra has_table_privilege sau REVOKE", () => {
-    expect(/has_table_privilege\s*\(\s*['"]authenticated['"]\s*,\s*['"]public\.lessons['"]\s*,\s*['"]SELECT['"]\s*\)/i.test(sql)).toBe(true);
+    expect(
+      /has_table_privilege\s*\(\s*['"]authenticated['"]\s*,\s*['"]public\.lessons['"]\s*,\s*['"]SELECT['"]\s*\)/i.test(
+        sql,
+      ),
+    ).toBe(true);
   });
 });

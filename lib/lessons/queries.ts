@@ -291,9 +291,7 @@ export async function getLessonListForManagement(
   // S2C3.11 hardening: đọc qua view `lessons_management` (security_invoker)
   // thay vì bảng gốc — authenticated không còn SELECT direct trên lessons.
   // RLS gốc + WHERE của view giới hạn về admin/creator.
-  let base = supabase
-    .from("lessons_management")
-    .select(LESSON_COLUMNS_FULL, { count: "exact" });
+  let base = supabase.from("lessons_management").select(LESSON_COLUMNS_FULL, { count: "exact" });
 
   if (filter.status !== "all") {
     base = base.eq("status", filter.status);
@@ -415,9 +413,7 @@ export async function getLessonListForStudent(
   // S2C3.11 hardening: đọc qua view `lessons_safe` — không expose source_url,
   // slug, created_by. REVOKE SELECT direct trên bảng gốc nên không đọc được
   // qua REST với anon key + student JWT.
-  let base = supabase
-    .from("lessons_safe")
-    .select(LESSON_COLUMNS_FOR_STUDENT, { count: "exact" });
+  let base = supabase.from("lessons_safe").select(LESSON_COLUMNS_FOR_STUDENT, { count: "exact" });
 
   if (filter.skill !== "all") {
     base = base.eq("skill", filter.skill);
