@@ -286,42 +286,34 @@ export async function getLessonListForManagement(
   await requireManagerSession();
 
   const supabase = await createSupabaseServerClient();
-  const { from, to } = pageRange(filter.page, filter.pageSize);
+  const { from } = pageRange(filter.page, filter.pageSize);
 
-  // S2C3.11 hardening: đọc qua view `lessons_management` (security_invoker)
-  // thay vì bảng gốc — authenticated không còn SELECT direct trên lessons.
-  // RLS gốc + WHERE của view giới hạn về admin/creator.
-  let base = supabase.from("lessons_management").select(LESSON_COLUMNS_FULL, { count: "exact" });
-
-  if (filter.status !== "all") {
-    base = base.eq("status", filter.status);
-  }
-  if (filter.skill !== "all") {
-    base = base.eq("skill", filter.skill);
-  }
-  switch (filter.category.kind) {
-    case "null":
-      base = base.is("program", null);
-      break;
-    case "program":
-      base = base.eq("program", filter.category.value);
-      break;
-    case "none":
-      // không áp bất kỳ filter nào trên cột program
-      break;
-  }
-  if (filter.search) {
-    base = base.or(buildLessonSearchFilter(filter.search));
-  }
-
-  const { data, error, count } = await base
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .range(from, to);
+  // S2C3.11 hardening: direct SELECT trên public.lessons bị REVOKE cho
+  // authenticated. Dữ liệu quản lý (gồm source_url/slug/created_by) đọc qua
+  // SECURITY DEFINER RPC `get_lessons_for_management` — RPC tự check active +
+  // role ∈ (admin, teacher) + scope (admin all; teacher own) + SET search_path.
+  const { data, error } = await supabase.rpc("get_lessons_for_management", {
+    p_status: filter.status,
+    p_skill: filter.skill,
+    p_search: filter.search || null,
+    p_category_null: filter.category.kind === "null",
+    p_category_program: filter.category.kind === "program" ? filter.category.value : null,
+    p_limit: filter.pageSize,
+    p_offset: from,
+  });
 
   if (error) throwFromPostgres(error);
 
-  const rows = (data ?? []) as LessonRow[];
+  // RPC trả thêm cột `total_count` (window COUNT(*) OVER()). Tách ra khỏi
+  // row shape để chuẩn hoá về LessonRow + total pagination.
+  const raw = (data ?? []) as Array<LessonRow & { total_count: number }>;
+  const count = raw.length > 0 ? Number(raw[0].total_count) : 0;
+  const rows: LessonRow[] = raw.map((r) => {
+    // Drop total_count (window agg) khỏi row trước khi narrow về LessonRow.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { total_count, ...rest } = r;
+    return rest as LessonRow;
+  });
   if (rows.length === 0) {
     return {
       items: [],
@@ -410,10 +402,11 @@ export async function getLessonListForStudent(
   const supabase = await createSupabaseServerClient();
   const { from, to } = pageRange(filter.page, filter.pageSize);
 
-  // S2C3.11 hardening: đọc qua view `lessons_safe` — không expose source_url,
-  // slug, created_by. REVOKE SELECT direct trên bảng gốc nên không đọc được
-  // qua REST với anon key + student JWT.
-  let base = supabase.from("lessons_safe").select(LESSON_COLUMNS_FOR_STUDENT, { count: "exact" });
+  // S2C3.11 hardening: đọc trực tiếp `public.lessons` nhưng chỉ với 11 cột
+  // an toàn (column grant tới `authenticated`). REVOKE SELECT toàn bảng khỏi
+  // authenticated nên `.select("source_url")` sẽ bị DENIED ở DB. RLS gốc
+  // tiếp tục filter hàng (student thấy LCP/LUP permitted).
+  let base = supabase.from("lessons").select(LESSON_COLUMNS_FOR_STUDENT, { count: "exact" });
 
   if (filter.skill !== "all") {
     base = base.eq("skill", filter.skill);
@@ -463,14 +456,15 @@ export async function getLessonDetailForManagement(lessonId: string): Promise<Le
   await requireManagerSession();
 
   const supabase = await createSupabaseServerClient();
-  // S2C3.11 hardening: đọc qua view `lessons_management` (như list).
-  const { data, error } = await supabase
-    .from("lessons_management")
-    .select(LESSON_COLUMNS_FULL)
-    .eq("id", lessonId)
-    .maybeSingle();
+  // S2C3.11 hardening: direct SELECT trên public.lessons bị REVOKE cho
+  // authenticated. Dùng SECURITY DEFINER RPC `get_lesson_for_management` —
+  // RPC check active + role ∈ (admin, teacher) + admin all/teacher own.
+  const { data, error } = await supabase.rpc("get_lesson_for_management", {
+    p_lesson_id: lessonId,
+  });
   if (error) throwFromPostgres(error);
-  return (data as LessonRow | null) ?? null;
+  const rows = (data ?? []) as LessonRow[];
+  return rows.length > 0 ? rows[0] : null;
 }
 
 /* -------------------------------------------------------- LCP / LUP for a lesson */

@@ -12,15 +12,17 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { sessionMock, serverClientFactoryMock, rangeFinalMock, lastChainCalls } = vi.hoisted(() => ({
-  sessionMock: vi.fn(),
-  serverClientFactoryMock: vi.fn(),
-  rangeFinalMock: vi.fn(),
-  lastChainCalls: {
-    eq: [] as Array<[string, unknown]>,
-    is: [] as Array<[string, unknown]>,
-  },
-}));
+const { sessionMock, serverClientFactoryMock, rangeFinalMock, lastChainCalls, lastRpcCalls } =
+  vi.hoisted(() => ({
+    sessionMock: vi.fn(),
+    serverClientFactoryMock: vi.fn(),
+    rangeFinalMock: vi.fn(),
+    lastChainCalls: {
+      eq: [] as Array<[string, unknown]>,
+      is: [] as Array<[string, unknown]>,
+    },
+    lastRpcCalls: [] as Array<[string, Record<string, unknown>]>,
+  }));
 
 vi.mock("@/lib/auth/session-context", () => ({
   getSessionContext: sessionMock,
@@ -81,12 +83,17 @@ function fakeChain() {
 
 function fakeSupabaseClient() {
   const fromMock = vi.fn(() => fakeChain());
-  return { from: fromMock, rpc: vi.fn() };
+  const rpcMock = vi.fn((name: string, params: Record<string, unknown>) => {
+    lastRpcCalls.push([name, params]);
+    return Promise.resolve({ data: [], error: null });
+  });
+  return { from: fromMock, rpc: rpcMock };
 }
 
 beforeEach(() => {
   lastChainCalls.eq = [];
   lastChainCalls.is = [];
+  lastRpcCalls.length = 0;
   sessionMock.mockReset();
   serverClientFactoryMock.mockReset();
   rangeFinalMock.mockReset();
@@ -215,63 +222,70 @@ describe("serializeCategoryFilterToken", () => {
 
 /* ============== (C) query apply — switch(kind) ============== */
 
-describe("getLessonListForManagement — switch(filter.category.kind)", () => {
-  it("{kind:'none'} → KHÔNG .eq / .is cho program", async () => {
+describe("getLessonListForManagement — RPC params theo switch(filter.category.kind)", () => {
+  // S2C3.11 hardening: management giờ gọi .rpc('get_lessons_for_management')
+  // thay vì .from('lessons').select(...).eq()/.is()/.range(). Assertion đổi
+  // sang kiểm RPC params (p_category_null + p_category_program) đúng với
+  // kind của discriminated union.
+  function rpcParams() {
+    const call = lastRpcCalls.find(([name]) => name === "get_lessons_for_management");
+    return call?.[1] ?? {};
+  }
+
+  it("{kind:'none'} → p_category_null=false, p_category_program=null", async () => {
     await getLessonListForManagement(baseFilter({ category: { kind: "none" } }));
-    expect(lastChainCalls.eq.filter(([c]) => c === "program")).toEqual([]);
-    expect(lastChainCalls.is.filter(([c]) => c === "program")).toEqual([]);
+    expect(rpcParams()).toMatchObject({ p_category_null: false, p_category_program: null });
   });
 
-  it("{kind:'null'} → .is('program', null); KHÔNG .eq", async () => {
+  it("{kind:'null'} → p_category_null=true, p_category_program=null", async () => {
     await getLessonListForManagement(baseFilter({ category: { kind: "null" } }));
-    expect(lastChainCalls.is).toContainEqual(["program", null]);
-    expect(lastChainCalls.eq.filter(([c]) => c === "program")).toEqual([]);
+    expect(rpcParams()).toMatchObject({ p_category_null: true, p_category_program: null });
   });
 
-  it("{kind:'program', value:'CK1'} → .eq('program', 'CK1'); KHÔNG .is", async () => {
+  it("{kind:'program', value:'CK1'} → p_category_null=false, p_category_program='CK1'", async () => {
     await getLessonListForManagement(baseFilter({ category: { kind: "program", value: "CK1" } }));
-    expect(lastChainCalls.eq).toContainEqual(["program", "CK1"]);
-    expect(lastChainCalls.is.filter(([c]) => c === "program")).toEqual([]);
+    expect(rpcParams()).toMatchObject({ p_category_null: false, p_category_program: "CK1" });
   });
 
-  it("[Finding B] value='unassigned' literal → .eq('program', 'unassigned'), KHÔNG .is(null)", async () => {
+  it("[Finding B] value='unassigned' literal → p_category_program='unassigned', p_category_null=false", async () => {
     await getLessonListForManagement(
       baseFilter({ category: { kind: "program", value: "unassigned" } }),
     );
-    expect(lastChainCalls.eq).toContainEqual(["program", "unassigned"]);
-    expect(lastChainCalls.is.filter(([c]) => c === "program")).toEqual([]);
+    expect(rpcParams()).toMatchObject({
+      p_category_null: false,
+      p_category_program: "unassigned",
+    });
   });
 
-  it("value='__null__' literal → .eq('program', '__null__'), KHÔNG .is(null)", async () => {
+  it("value='__null__' literal → p_category_program='__null__' (string literal), p_category_null=false", async () => {
     await getLessonListForManagement(
       baseFilter({ category: { kind: "program", value: "__null__" } }),
     );
-    expect(lastChainCalls.eq).toContainEqual(["program", "__null__"]);
-    expect(lastChainCalls.is.filter(([c]) => c === "program")).toEqual([]);
+    expect(rpcParams()).toMatchObject({
+      p_category_null: false,
+      p_category_program: "__null__",
+    });
   });
 
-  it("Vietnamese value → .eq giữ nguyên tiếng Việt", async () => {
+  it("Vietnamese value → p_category_program giữ nguyên tiếng Việt", async () => {
     await getLessonListForManagement(
       baseFilter({ category: { kind: "program", value: "Giáo viên" } }),
     );
-    expect(lastChainCalls.eq).toContainEqual(["program", "Giáo viên"]);
+    expect(rpcParams()).toMatchObject({ p_category_program: "Giáo viên" });
   });
 
-  it("A_B vs A-B gọi .eq với giá trị DIFFERENT (không bị slug chung)", async () => {
+  it("A_B vs A-B gọi RPC với giá trị DIFFERENT (không bị slug chung)", async () => {
     await getLessonListForManagement(baseFilter({ category: { kind: "program", value: "A_B" } }));
-    const firstCalls = [...lastChainCalls.eq];
-
-    lastChainCalls.eq = [];
-    lastChainCalls.is = [];
+    const first = rpcParams().p_category_program;
+    lastRpcCalls.length = 0;
     await getLessonListForManagement(baseFilter({ category: { kind: "program", value: "A-B" } }));
-    const secondCalls = [...lastChainCalls.eq];
-
-    expect(firstCalls).toContainEqual(["program", "A_B"]);
-    expect(secondCalls).toContainEqual(["program", "A-B"]);
-    expect(firstCalls).not.toEqual(secondCalls);
+    const second = rpcParams().p_category_program;
+    expect(first).toBe("A_B");
+    expect(second).toBe("A-B");
+    expect(first).not.toBe(second);
   });
 
-  it("category + status + skill → cả 3 filter apply, không che nhau", async () => {
+  it("category + status + skill → RPC nhận cả 3 params, không che nhau", async () => {
     await getLessonListForManagement(
       baseFilter({
         category: { kind: "program", value: "VSTEP" },
@@ -279,10 +293,12 @@ describe("getLessonListForManagement — switch(filter.category.kind)", () => {
         skill: "writing",
       }),
     );
-    const allEq = lastChainCalls.eq.map(([c, v]) => `${c}=${v}`);
-    expect(allEq).toContain("status=active");
-    expect(allEq).toContain("skill=writing");
-    expect(allEq).toContain("program=VSTEP");
+    expect(rpcParams()).toMatchObject({
+      p_status: "active",
+      p_skill: "writing",
+      p_category_program: "VSTEP",
+      p_category_null: false,
+    });
   });
 });
 

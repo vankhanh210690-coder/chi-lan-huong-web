@@ -211,17 +211,39 @@ describe("Student giữ ràng buộc audience + RLS scope", () => {
 
 /* ===================== (B) QUERY UNIT TEST ===================== */
 
-// S2C3.11 hardening: library view đọc view `lessons_safe` + đếm boolean
-// `source_url_present` (không expose URL thật ra REST).
-type MockRow = { program: string | null; source_url_present: boolean | null };
+// S2C3.11 hardening v2: `getLibraryViewForCurrentUser` dùng cả `.from("lessons").select("program")`
+// (column grant) + `.rpc("library_view_stats_for_current_user")` (SECURITY DEFINER).
+// Mock bây giờ serve 2 kênh: program rows + stats row.
+type MockProgramRow = { program: string | null };
+type MockStatsRow = {
+  total_resources: number;
+  teacher_only: number;
+  total_links: number;
+};
 
-function mockSupabaseWithRows(rows: MockRow[], error: unknown = null) {
+function mockSupabaseWithRows(
+  rows: Array<{ program: string | null; source_url_present?: boolean | null }>,
+  error: unknown = null,
+) {
+  // Legacy adapter: tests pass rows với `source_url_present` để tính total_links.
+  // v2 implementation lấy total_links từ RPC → derive stats row từ fixture.
+  const programRows: MockProgramRow[] = rows.map((r) => ({ program: r.program }));
+  const statsRow: MockStatsRow = {
+    total_resources: rows.length,
+    teacher_only: 0,
+    total_links: rows.filter((r) => r.source_url_present === true).length,
+  };
   const builder = {
     select: vi.fn().mockReturnThis(),
-    eq: vi.fn().mockResolvedValue({ data: rows, error }),
+    eq: vi.fn().mockResolvedValue({ data: programRows, error }),
   };
+  const rpc = vi.fn().mockResolvedValue({
+    data: error ? [] : [statsRow],
+    error: error ?? null,
+  });
   return {
     from: vi.fn().mockReturnValue(builder),
+    rpc,
   };
 }
 
