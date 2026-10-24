@@ -104,35 +104,23 @@ describe("Lesson column hardening — app code uses column-grant + RPC", () => {
   });
 });
 
-describe("Lesson column hardening — migration 20261020120000 shape", () => {
-  const migPath = resolve(ROOT, "supabase/migrations/20261020120000_lesson_column_hardening.sql");
+describe("Lesson column hardening — phase 1 (20261020110000) shape", () => {
+  const migPath = resolve(
+    ROOT,
+    "supabase/migrations/20261020110000_lesson_hardening_phase1_rpcs.sql",
+  );
   const sql = readFileSync(migPath, "utf8");
 
-  it("REVOKE SELECT ON public.lessons FROM authenticated", () => {
-    expect(/REVOKE\s+SELECT\s+ON\s+public\.lessons\s+FROM\s+authenticated/i.test(sql)).toBe(true);
+  it("Phase 1 KHÔNG REVOKE SELECT trên public.lessons (chỉ additive)", () => {
+    // Guard: phase 1 phải giữ nguyên quyền table SELECT để code cũ còn chạy.
+    expect(/REVOKE\s+SELECT\s+ON\s+public\.lessons\s+FROM\s+authenticated/i.test(sql)).toBe(false);
   });
 
-  it("GRANT SELECT (safe cols) ON public.lessons TO authenticated — column-level grant", () => {
-    const re =
-      /GRANT\s+SELECT\s*\(\s*id,\s*title,\s*description,\s*program,\s*level,\s*skill,\s*topic,\s*order_no,\s*is_public_warning,\s*status,\s*created_at\s*\)\s+ON\s+public\.lessons\s+TO\s+authenticated/i;
-    expect(re.test(sql)).toBe(true);
+  it("Phase 1 KHÔNG cấp column-level SELECT trên public.lessons (để phase 2)", () => {
+    expect(/GRANT\s+SELECT\s*\(/i.test(sql)).toBe(false);
   });
 
-  it("KHÔNG grant cột nhạy cảm (source_url, slug, created_by, updated_at, archived_at, source_type)", () => {
-    for (const col of [
-      "source_url",
-      "slug",
-      "created_by",
-      "updated_at",
-      "archived_at",
-      "source_type",
-    ]) {
-      const grant = new RegExp(`GRANT\\s+SELECT[^;]*\\b${col}\\b[^;]*TO\\s+authenticated`, "i");
-      expect({ col, granted: grant.test(sql) }).toEqual({ col, granted: false });
-    }
-  });
-
-  it("RPC get_lessons_for_management: SECURITY DEFINER + SET search_path + EXECUTE grant", () => {
+  it("RPC get_lessons_for_management: SECURITY DEFINER + SET search_path + role guard + EXECUTE/REVOKE", () => {
     const fnBlock = sql.match(
       /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.get_lessons_for_management[\s\S]*?\$\$;/i,
     );
@@ -168,22 +156,57 @@ describe("Lesson column hardening — migration 20261020120000 shape", () => {
     ).toBe(true);
   });
 
-  it("RPC library_view_stats_for_current_user: SECURITY DEFINER + SET search_path + EXECUTE grant", () => {
-    const fnBlock = sql.match(
-      /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.library_view_stats_for_current_user[\s\S]*?\$\$;/i,
-    );
-    expect(fnBlock).not.toBeNull();
-    const body = fnBlock![0];
-    expect(/SECURITY\s+DEFINER/i.test(body)).toBe(true);
-    expect(/SET\s+search_path\s*=\s*public,\s*pg_temp/i.test(body)).toBe(true);
-    expect(
-      /GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.library_view_stats_for_current_user\(\)\s+TO\s+authenticated/i.test(
-        sql,
-      ),
-    ).toBe(true);
+  it("Phase 1 sanity DO block kiểm 3 RPC có EXECUTE + anon KHÔNG có EXECUTE", () => {
+    expect(/has_function_privilege\s*\(\s*['"]authenticated['"]/i.test(sql)).toBe(true);
+    expect(/has_function_privilege\s*\(\s*['"]anon['"]/i.test(sql)).toBe(true);
+  });
+});
+
+function stripSqlComments(src: string): string {
+  // Dọn SQL line comments (-- …) và block comments (/* … */) để assertion
+  // chỉ chạy trên statements thực, không match ví dụ trong recovery guide.
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .split("\n")
+    .map((line) => line.replace(/--.*$/, ""))
+    .join("\n");
+}
+
+describe("Lesson column hardening — phase 2 (20261020120000) shape", () => {
+  const migPath = resolve(ROOT, "supabase/migrations/20261020120000_lesson_column_hardening.sql");
+  const sqlRaw = readFileSync(migPath, "utf8");
+  const sql = stripSqlComments(sqlRaw);
+
+  it("Phase 2 REVOKE SELECT ON public.lessons FROM authenticated", () => {
+    expect(/REVOKE\s+SELECT\s+ON\s+public\.lessons\s+FROM\s+authenticated/i.test(sql)).toBe(true);
   });
 
-  it("sanity DO block kiểm has_table_privilege + has_column_privilege + has_function_privilege", () => {
+  it("Phase 2 GRANT SELECT (11 safe cols) ON public.lessons TO authenticated", () => {
+    const re =
+      /GRANT\s+SELECT\s*\(\s*id,\s*title,\s*description,\s*program,\s*level,\s*skill,\s*topic,\s*order_no,\s*is_public_warning,\s*status,\s*created_at\s*\)\s+ON\s+public\.lessons\s+TO\s+authenticated/i;
+    expect(re.test(sql)).toBe(true);
+  });
+
+  it("Phase 2 KHÔNG grant cột nhạy cảm", () => {
+    for (const col of [
+      "source_url",
+      "slug",
+      "created_by",
+      "updated_at",
+      "archived_at",
+      "source_type",
+    ]) {
+      const grant = new RegExp(`GRANT\\s+SELECT[^;]*\\b${col}\\b[^;]*TO\\s+authenticated`, "i");
+      expect({ col, granted: grant.test(sql) }).toEqual({ col, granted: false });
+    }
+  });
+
+  it("Phase 2 KHÔNG CREATE/DROP FUNCTION (chỉ grant changes)", () => {
+    expect(/CREATE\s+OR\s+REPLACE\s+FUNCTION/i.test(sql)).toBe(false);
+    expect(/DROP\s+FUNCTION/i.test(sql)).toBe(false);
+  });
+
+  it("Phase 2 sanity DO kiểm has_table_privilege + has_column_privilege (safe + sensitive)", () => {
     expect(
       /has_table_privilege\s*\(\s*['"]authenticated['"]\s*,\s*['"]public\.lessons['"]\s*,\s*['"]SELECT['"]\s*\)/i.test(
         sql,
@@ -201,12 +224,33 @@ describe("Lesson column hardening — migration 20261020120000 shape", () => {
     ).toBe(true);
   });
 
-  it("KHÔNG tạo view `security_invoker=false` (tránh bypass RLS qua owner)", () => {
-    // Nếu có view ở đây, phải có security_invoker=true. Hiện phương án v2
-    // không dùng view nữa, nhưng guard tránh regression.
+  it("Phase 2 KHÔNG tạo view security_invoker=false (tránh bypass RLS)", () => {
     const views = sql.match(/CREATE\s+VIEW[\s\S]*?FROM/gi) ?? [];
     for (const v of views) {
       expect(/security_invoker\s*=\s*true/i.test(v)).toBe(true);
     }
+  });
+});
+
+describe("Lesson column hardening — library_view_stats RPC trong phase 1", () => {
+  const phase1Path = resolve(
+    ROOT,
+    "supabase/migrations/20261020110000_lesson_hardening_phase1_rpcs.sql",
+  );
+  const sql = readFileSync(phase1Path, "utf8");
+
+  it("RPC library_view_stats_for_current_user: SECURITY DEFINER + SET search_path + EXECUTE grant", () => {
+    const fnBlock = sql.match(
+      /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.library_view_stats_for_current_user[\s\S]*?\$\$;/i,
+    );
+    expect(fnBlock).not.toBeNull();
+    const body = fnBlock![0];
+    expect(/SECURITY\s+DEFINER/i.test(body)).toBe(true);
+    expect(/SET\s+search_path\s*=\s*public,\s*pg_temp/i.test(body)).toBe(true);
+    expect(
+      /GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.library_view_stats_for_current_user\(\)\s+TO\s+authenticated/i.test(
+        sql,
+      ),
+    ).toBe(true);
   });
 });
