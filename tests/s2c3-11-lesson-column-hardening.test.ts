@@ -53,9 +53,11 @@ describe("Lesson column hardening — app code uses column-grant + RPC", () => {
 
   it("getLessonListForManagement gọi RPC .rpc('get_lessons_for_management') — không SELECT trực tiếp .from('lessons')", () => {
     const src = readFileSync(resolve(ROOT, "lib/lessons/queries.ts"), "utf8");
-    expect(/getLessonListForManagement[\s\S]{0,600}\.rpc\(\s*["']get_lessons_for_management["']/.test(src)).toBe(
-      true,
-    );
+    expect(
+      /getLessonListForManagement[\s\S]{0,600}\.rpc\(\s*["']get_lessons_for_management["']/.test(
+        src,
+      ),
+    ).toBe(true);
     const mgmtBlock = src.match(
       /export\s+async\s+function\s+getLessonListForManagement[\s\S]*?(?=\n\}\s*\n|\nexport\s)/,
     );
@@ -65,15 +67,19 @@ describe("Lesson column hardening — app code uses column-grant + RPC", () => {
 
   it("getLessonDetailForManagement gọi RPC .rpc('get_lesson_for_management')", () => {
     const src = readFileSync(resolve(ROOT, "lib/lessons/queries.ts"), "utf8");
-    expect(/getLessonDetailForManagement[\s\S]{0,400}\.rpc\(\s*["']get_lesson_for_management["']/.test(src)).toBe(
-      true,
-    );
+    expect(
+      /getLessonDetailForManagement[\s\S]{0,400}\.rpc\(\s*["']get_lesson_for_management["']/.test(
+        src,
+      ),
+    ).toBe(true);
   });
 
   it("getLibraryViewForCurrentUser gọi RPC .rpc('library_view_stats_for_current_user') cho stats", () => {
     const src = readFileSync(resolve(ROOT, "lib/library/queries.ts"), "utf8");
     expect(
-      /getLibraryViewForCurrentUser[\s\S]{0,800}\.rpc\(\s*["']library_view_stats_for_current_user["']/.test(src),
+      /getLibraryViewForCurrentUser[\s\S]{0,800}\.rpc\(\s*["']library_view_stats_for_current_user["']/.test(
+        src,
+      ),
     ).toBe(true);
   });
 
@@ -99,10 +105,7 @@ describe("Lesson column hardening — app code uses column-grant + RPC", () => {
 });
 
 describe("Lesson column hardening — migration 20261020120000 shape", () => {
-  const migPath = resolve(
-    ROOT,
-    "supabase/migrations/20261020120000_lesson_column_hardening.sql",
-  );
+  const migPath = resolve(ROOT, "supabase/migrations/20261020120000_lesson_column_hardening.sql");
   const sql = readFileSync(migPath, "utf8");
 
   it("REVOKE SELECT ON public.lessons FROM authenticated", () => {
@@ -143,9 +146,11 @@ describe("Lesson column hardening — migration 20261020120000 shape", () => {
         sql,
       ),
     ).toBe(true);
-    expect(/REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.get_lessons_for_management[\s\S]*?FROM\s+PUBLIC/i.test(sql)).toBe(
-      true,
-    );
+    expect(
+      /REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.get_lessons_for_management[\s\S]*?FROM\s+PUBLIC/i.test(
+        sql,
+      ),
+    ).toBe(true);
   });
 
   it("RPC get_lesson_for_management: SECURITY DEFINER + SET search_path + EXECUTE grant", () => {
