@@ -83,8 +83,9 @@ STABLE
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_role TEXT;
-    v_uid  UUID;
+    v_role           TEXT;
+    v_uid            UUID;
+    v_search_escaped TEXT;
 BEGIN
     v_uid := auth.uid();
 
@@ -110,6 +111,29 @@ BEGIN
         p_offset := 0;
     END IF;
 
+    -- Finding F1 — escape ILIKE wildcards (\, %, _) ngay trong RPC để treat
+    -- user input như literal. TS caller gửi `p_search` thô (không pre-escape),
+    -- RPC single-escape ở đây → không có double-escape path.
+    --
+    -- Thuật toán khớp `lib/lessons/queries.ts::escapeIlike`:
+    --   \  → \\     (replace trước nhất vì % / _ ở sau được escape bằng \)
+    --   %  → \%
+    --   _  → \_
+    --
+    -- PostgreSQL ILIKE mặc định dùng `\` làm escape char — không cần ESCAPE
+    -- clause riêng. User search literal `%` / `_` / `\` sẽ match đúng.
+    IF p_search IS NOT NULL AND p_search <> '' THEN
+        v_search_escaped := replace(
+            replace(
+                replace(p_search, '\', '\\'),
+                '%', '\%'
+            ),
+            '_', '\_'
+        );
+    ELSE
+        v_search_escaped := NULL;
+    END IF;
+
     RETURN QUERY
     SELECT
         l.id, l.title, l.slug, l.description, l.program, l.level, l.skill, l.topic,
@@ -131,14 +155,12 @@ BEGIN
             p_category_program IS NULL
             OR l.program = p_category_program
         )
-        -- Search: ILIKE escape-safe. Caller phải pre-escape wildcards nếu cần;
-        -- hàm chèn `%` quanh literal không chứa SQL wildcard do caller.
+        -- Search dùng v_search_escaped (literal-safe); NULL/'' skip filter.
         AND (
-            p_search IS NULL
-            OR p_search = ''
-            OR l.title ILIKE '%' || p_search || '%'
-            OR l.description ILIKE '%' || p_search || '%'
-            OR COALESCE(l.program, '') ILIKE '%' || p_search || '%'
+            v_search_escaped IS NULL
+            OR l.title ILIKE '%' || v_search_escaped || '%'
+            OR l.description ILIKE '%' || v_search_escaped || '%'
+            OR COALESCE(l.program, '') ILIKE '%' || v_search_escaped || '%'
         )
         -- Role scope: admin all, teacher own
         AND (

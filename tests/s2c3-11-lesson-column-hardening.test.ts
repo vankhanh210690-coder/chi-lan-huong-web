@@ -160,6 +160,44 @@ describe("Lesson column hardening — phase 1 (20261020110000) shape", () => {
     expect(/has_function_privilege\s*\(\s*['"]authenticated['"]/i.test(sql)).toBe(true);
     expect(/has_function_privilege\s*\(\s*['"]anon['"]/i.test(sql)).toBe(true);
   });
+
+  it("F1: get_lessons_for_management escape ILIKE wildcards (\\, %, _) ngay trong RPC", () => {
+    const fnBlock = sql.match(
+      /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.get_lessons_for_management[\s\S]*?\$\$;/i,
+    );
+    expect(fnBlock).not.toBeNull();
+    const body = fnBlock![0];
+
+    // Thuật toán escape phải khớp lib/lessons/queries.ts::escapeIlike:
+    //   \ → \\,  % → \%,  _ → \_
+    // Order quan trọng: backslash trước nhất. Dùng substring check tránh
+    // regex escape confusion với 2-tầng backslash (SQL + JS regex).
+    const normalized = body.replace(/\s+/g, " ");
+    expect(normalized.includes(`replace(p_search, '\\', '\\\\')`)).toBe(true);
+    expect(normalized.includes(`'%', '\\%'`)).toBe(true);
+    expect(normalized.includes(`'_', '\\_'`)).toBe(true);
+
+    // ILIKE sử dụng biến đã escape (không concat `p_search` thô vào wildcard).
+    const ilikeDirectRawSearch = /ILIKE\s+'%'\s*\|\|\s*p_search\s*\|\|\s*'%'/i.test(body);
+    expect(ilikeDirectRawSearch).toBe(false);
+    const ilikeViaEscaped = /ILIKE\s+'%'\s*\|\|\s*v_search_escaped\s*\|\|\s*'%'/i.test(body);
+    expect(ilikeViaEscaped).toBe(true);
+  });
+
+  it("F1: TS caller gửi raw p_search (không double-escape)", () => {
+    // getLessonListForManagement truyền `filter.search` trực tiếp vào .rpc()
+    // → đảm bảo RPC là single escape (không duplicate escape của TS).
+    const tsSrc = readFileSync(resolve(ROOT, "lib/lessons/queries.ts"), "utf8");
+    const rpcCall = tsSrc.match(
+      /\.rpc\(\s*["']get_lessons_for_management["'],\s*\{[\s\S]*?\}\)/,
+    );
+    expect(rpcCall).not.toBeNull();
+    const callBody = rpcCall![0];
+    // Phải gửi `filter.search` (hoặc fallback null), không gọi escapeIlike trước.
+    expect(/p_search:\s*filter\.search/.test(callBody)).toBe(true);
+    expect(/p_search:\s*escapeIlike/.test(callBody)).toBe(false);
+    expect(/p_search:\s*buildLessonSearchFilter/.test(callBody)).toBe(false);
+  });
 });
 
 function stripSqlComments(src: string): string {
