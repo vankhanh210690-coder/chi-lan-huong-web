@@ -188,9 +188,7 @@ describe("Lesson column hardening — phase 1 (20261020110000) shape", () => {
     // getLessonListForManagement truyền `filter.search` trực tiếp vào .rpc()
     // → đảm bảo RPC là single escape (không duplicate escape của TS).
     const tsSrc = readFileSync(resolve(ROOT, "lib/lessons/queries.ts"), "utf8");
-    const rpcCall = tsSrc.match(
-      /\.rpc\(\s*["']get_lessons_for_management["'],\s*\{[\s\S]*?\}\)/,
-    );
+    const rpcCall = tsSrc.match(/\.rpc\(\s*["']get_lessons_for_management["'],\s*\{[\s\S]*?\}\)/);
     expect(rpcCall).not.toBeNull();
     const callBody = rpcCall![0];
     // Phải gửi `filter.search` (hoặc fallback null), không gọi escapeIlike trước.
