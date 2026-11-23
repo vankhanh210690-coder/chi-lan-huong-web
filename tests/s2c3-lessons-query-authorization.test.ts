@@ -75,8 +75,9 @@ function fakeChain() {
 
 function fakeSupabaseClient() {
   const fromMock = vi.fn(() => fakeChain());
-  const client = { from: fromMock, rpc: vi.fn() };
-  return { client, fromMock };
+  const rpcMock = vi.fn();
+  const client = { from: fromMock, rpc: rpcMock };
+  return { client, fromMock, rpcMock };
 }
 
 beforeEach(() => {
@@ -192,28 +193,40 @@ describe("Manager active → guard cho đi tiếp, tạo Supabase client, query 
   ];
 
   for (const c of allowCases) {
-    it(`${c.label} — getLessonListForManagement gọi .from("lessons") và trả empty page an toàn`, async () => {
+    it(`${c.label} — getLessonListForManagement gọi .rpc("get_lessons_for_management") và trả empty page an toàn`, async () => {
       sessionMock.mockResolvedValueOnce(c.ctx);
-      const { client, fromMock } = fakeSupabaseClient();
+      const { client, rpcMock } = fakeSupabaseClient();
       serverClientFactoryMock.mockResolvedValueOnce(client);
-      rangeFinalMock.mockResolvedValueOnce({ data: [], error: null, count: 0 });
+      rpcMock.mockResolvedValueOnce({ data: [], error: null });
 
       const page = await getLessonListForManagement(FILTER);
       expect(serverClientFactoryMock).toHaveBeenCalledTimes(1);
-      expect(fromMock).toHaveBeenCalledWith("lessons");
+      // S2C3.11 hardening: direct SELECT bị REVOKE → đọc qua SECURITY DEFINER RPC.
+      expect(rpcMock).toHaveBeenCalledWith(
+        "get_lessons_for_management",
+        expect.objectContaining({
+          p_status: FILTER.status,
+          p_skill: FILTER.skill,
+          p_category_null: false,
+          p_category_program: null,
+          p_limit: FILTER.pageSize,
+        }),
+      );
       expect(page.items).toEqual([]);
       expect(page.total).toBe(0);
     });
 
-    it(`${c.label} — getLessonDetailForManagement gọi .from("lessons") + maybeSingle`, async () => {
+    it(`${c.label} — getLessonDetailForManagement gọi .rpc("get_lesson_for_management")`, async () => {
       sessionMock.mockResolvedValueOnce(c.ctx);
-      const { client, fromMock } = fakeSupabaseClient();
+      const { client, rpcMock } = fakeSupabaseClient();
       serverClientFactoryMock.mockResolvedValueOnce(client);
-      maybeSingleMock.mockResolvedValueOnce({ data: null, error: null });
+      rpcMock.mockResolvedValueOnce({ data: [], error: null });
 
       const detail = await getLessonDetailForManagement(LESSON_ID);
       expect(serverClientFactoryMock).toHaveBeenCalledTimes(1);
-      expect(fromMock).toHaveBeenCalledWith("lessons");
+      expect(rpcMock).toHaveBeenCalledWith("get_lesson_for_management", {
+        p_lesson_id: LESSON_ID,
+      });
       expect(detail).toBeNull();
     });
   }
@@ -275,11 +288,18 @@ describe("Không có exported query student trả LessonRow đầy đủ (source
   const queriesFilePath = resolve(process.cwd(), "lib/lessons/queries.ts");
   const source = readFileSync(queriesFilePath, "utf8");
 
-  it("chỉ 2 exported query dùng LESSON_COLUMNS_FULL: management list + management detail", () => {
-    // Đếm số lần LESSON_COLUMNS_FULL xuất hiện trong .select(...) — mỗi lần
-    // là 1 SELECT có source_url.
+  it("sau S2C3.11 hardening: KHÔNG còn .select(LESSON_COLUMNS_FULL) — management đi qua SECURITY DEFINER RPC", () => {
+    // Trước hardening: 2 call site (list + detail management) dùng LESSON_COLUMNS_FULL
+    // trong .select(). Sau mig 20261020120000 + refactor: cả 2 chuyển sang
+    // .rpc('get_lessons_for_management' / 'get_lesson_for_management') —
+    // sensitive cols không còn flow qua PostgREST SELECT ở app code.
     const matches = source.match(/\.select\(\s*LESSON_COLUMNS_FULL/g) ?? [];
-    expect(matches.length).toBe(2);
+    expect(matches.length).toBe(0);
+    // Nhưng const vẫn export như type reference / future RPC return typing.
+    expect(/export\s+const\s+LESSON_COLUMNS_FULL/.test(source)).toBe(true);
+    // Management phải có đúng 2 RPC call (list + detail).
+    expect(/\.rpc\(\s*["']get_lessons_for_management["']/.test(source)).toBe(true);
+    expect(/\.rpc\(\s*["']get_lesson_for_management["']/.test(source)).toBe(true);
   });
 
   it("chỉ có getLessonListForStudent dùng LESSON_COLUMNS_FOR_STUDENT", () => {

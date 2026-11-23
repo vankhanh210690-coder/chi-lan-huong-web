@@ -38,8 +38,22 @@ const PAGES: { role: "admin" | "teacher" | "student"; path: string; basePath: st
 
 /* ===================== (A) STATIC SCAN ===================== */
 
-describe("Shared Library UI — 3 route render component chung", () => {
-  for (const { role, path, basePath } of PAGES) {
+/**
+ * Vòng S2C3.11: student page redesign — dùng `LibraryHeroCompact` +
+ * `CategoryChipStrip` + `CategoryChip` + `StudentLessonCardV2` thay cho
+ * shared `LibraryShell` v2. Admin + teacher giữ nguyên shared library UI
+ * (brief: "Giới hạn thay đổi shared components để không vô tình đổi toàn
+ * bộ admin/teacher").
+ *
+ * Static scan dưới chia 2 nhánh:
+ *  - Admin + Teacher: vẫn kiểm `LibraryShell` + friends như vòng 3.
+ *  - Student: kiểm bộ component redesign + ẩn nhóm giáo viên khỏi chip strip.
+ */
+
+const SHARED_PAGES = PAGES.filter((p) => p.role !== "student");
+
+describe("Shared Library UI — admin + teacher giữ LibraryShell (vòng 3 contract)", () => {
+  for (const { role, path, basePath } of SHARED_PAGES) {
     describe(`/${role}/lessons`, () => {
       const src = readFileSync(path, "utf8");
 
@@ -78,8 +92,6 @@ describe("Shared Library UI — 3 route render component chung", () => {
       });
 
       it("href category trỏ đúng route của role (buildCategoryHref với basePath đúng)", () => {
-        // Vòng 3: dùng `buildCategoryHref("<basePath>", cat.code, {...})` thay
-        // cho literal `?category=`. Verify basePath truyền vào helper.
         expect(src).toMatch(
           new RegExp(`buildCategoryHref\\(\\s*["']${basePath}["']\\s*,\\s*cat\\.code`),
         );
@@ -108,6 +120,57 @@ describe("Shared Library UI — 3 route render component chung", () => {
   }
 });
 
+describe("Student redesign S2C3.11 — chip strip + lesson card v2", () => {
+  const { path, basePath } = PAGES.find((p) => p.role === "student")!;
+  const src = readFileSync(path, "utf8");
+
+  it("import LibraryHeroCompact (banner full-width thay sidebar)", () => {
+    expect(src).toMatch(/from\s+["']@\/components\/library\/library-hero-compact["']/);
+    expect(src).toMatch(/\bLibraryHeroCompact\b/);
+  });
+
+  it("import CategoryChipStrip + CategoryChip", () => {
+    expect(src).toMatch(/from\s+["']@\/components\/library\/category-chip-strip["']/);
+    expect(src).toMatch(/from\s+["']@\/components\/library\/category-chip["']/);
+    expect(src).toMatch(/\bCategoryChipStrip\b/);
+    expect(src).toMatch(/\bCategoryChip\b/);
+  });
+
+  it("import StudentLessonCardV2 (bỏ card v1)", () => {
+    expect(src).toMatch(/from\s+["']@\/components\/lessons\/student-lesson-card-v2["']/);
+    expect(src).toMatch(/\bStudentLessonCardV2\b/);
+  });
+
+  it("KHÔNG còn import LibraryShell / CategoryGroup / CategoryCard / StatsBar / LibraryHero", () => {
+    expect(src).not.toMatch(/\bLibraryShell\b/);
+    expect(src).not.toMatch(/\bCategoryGroup\b/);
+    expect(src).not.toMatch(/\bCategoryCard\b/);
+    expect(src).not.toMatch(/\bStatsBar\b/);
+    expect(src).not.toMatch(/from\s+["']@\/components\/library\/library-hero["']/);
+  });
+
+  it("Ẩn nhóm 'giao-vien' khỏi student chip strip (contract RLS)", () => {
+    // Student order chỉ 3 nhóm: lop-hoc / on-thi / khac
+    expect(src).toMatch(/\[\s*["']lop-hoc["']\s*,\s*["']on-thi["']\s*,\s*["']khac["']\s*\]/);
+  });
+
+  it("Vẫn dùng getLibraryViewForCurrentUser (data layer giữ nguyên)", () => {
+    expect(src).toMatch(/\bgetLibraryViewForCurrentUser\b/);
+  });
+
+  it("href category trỏ đúng /student/lessons", () => {
+    expect(src).toMatch(
+      new RegExp(`buildCategoryHref\\(\\s*["']${basePath}["']\\s*,\\s*cat\\.code`),
+    );
+    expect(src).not.toMatch(/buildCategoryHref\(\s*["']\/admin\/lessons["']/);
+    expect(src).not.toMatch(/buildCategoryHref\(\s*["']\/teacher\/lessons["']/);
+  });
+
+  it("preserve state phân trang (basePath=/student/lessons)", () => {
+    expect(src).toMatch(/<LessonsPagination[\s\S]*?basePath=["']\/student\/lessons["']/);
+  });
+});
+
 describe("Admin + Teacher giữ chức năng quản lý (vòng 2 không được rút gọn)", () => {
   for (const { role, path } of PAGES.filter((p) => p.role !== "student")) {
     const src = readFileSync(path, "utf8");
@@ -129,7 +192,7 @@ describe("Admin + Teacher giữ chức năng quản lý (vòng 2 không được
   }
 });
 
-describe("Student giữ ràng buộc audience", () => {
+describe("Student giữ ràng buộc audience + RLS scope", () => {
   const src = readFileSync(PAGES[2].path, "utf8");
   it("dùng getLessonListForStudent (RLS student scope)", () => {
     expect(src).toMatch(/\bgetLessonListForStudent\b/);
@@ -137,8 +200,8 @@ describe("Student giữ ràng buộc audience", () => {
   it("KHÔNG dùng getLessonListForManagement (admin/teacher scope)", () => {
     expect(src).not.toMatch(/\bgetLessonListForManagement\b/);
   });
-  it("dùng StudentLessonCard, KHÔNG ManagementLessonCard", () => {
-    expect(src).toMatch(/\bStudentLessonCard\b/);
+  it("dùng StudentLessonCardV2 (vòng 11), KHÔNG ManagementLessonCard", () => {
+    expect(src).toMatch(/\bStudentLessonCardV2\b/);
     expect(src).not.toMatch(/\bManagementLessonCard\b/);
   });
   it("LessonsFilterBar variant='student' (không có status filter)", () => {
@@ -148,15 +211,39 @@ describe("Student giữ ràng buộc audience", () => {
 
 /* ===================== (B) QUERY UNIT TEST ===================== */
 
-type MockRow = { program: string | null; source_url: string | null };
+// S2C3.11 hardening v2: `getLibraryViewForCurrentUser` dùng cả `.from("lessons").select("program")`
+// (column grant) + `.rpc("library_view_stats_for_current_user")` (SECURITY DEFINER).
+// Mock bây giờ serve 2 kênh: program rows + stats row.
+type MockProgramRow = { program: string | null };
+type MockStatsRow = {
+  total_resources: number;
+  teacher_only: number;
+  total_links: number;
+};
 
-function mockSupabaseWithRows(rows: MockRow[], error: unknown = null) {
+function mockSupabaseWithRows(
+  rows: Array<{ program: string | null; source_url_present?: boolean | null }>,
+  error: unknown = null,
+) {
+  // Legacy adapter: tests pass rows với `source_url_present` để tính total_links.
+  // v2 implementation lấy total_links từ RPC → derive stats row từ fixture.
+  const programRows: MockProgramRow[] = rows.map((r) => ({ program: r.program }));
+  const statsRow: MockStatsRow = {
+    total_resources: rows.length,
+    teacher_only: 0,
+    total_links: rows.filter((r) => r.source_url_present === true).length,
+  };
   const builder = {
     select: vi.fn().mockReturnThis(),
-    eq: vi.fn().mockResolvedValue({ data: rows, error }),
+    eq: vi.fn().mockResolvedValue({ data: programRows, error }),
   };
+  const rpc = vi.fn().mockResolvedValue({
+    data: error ? [] : [statsRow],
+    error: error ?? null,
+  });
   return {
     from: vi.fn().mockReturnValue(builder),
+    rpc,
   };
 }
 
@@ -167,9 +254,9 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
 
   it("program=NULL → category 'Chưa phân loại' group 'khac' với count đúng", async () => {
     const client = mockSupabaseWithRows([
-      { program: null, source_url: null },
-      { program: null, source_url: "https://x" },
-      { program: "CK1", source_url: null },
+      { program: null, source_url_present: false },
+      { program: null, source_url_present: true },
+      { program: "CK1", source_url_present: false },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -186,10 +273,10 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
 
   it("sort group theo thứ tự lop-hoc → on-thi → giao-vien → khac", async () => {
     const client = mockSupabaseWithRows([
-      { program: null, source_url: null },
-      { program: "Giáo viên", source_url: null },
-      { program: "VSTEP", source_url: null },
-      { program: "CK1", source_url: null },
+      { program: null, source_url_present: false },
+      { program: "Giáo viên", source_url_present: false },
+      { program: "VSTEP", source_url_present: false },
+      { program: "CK1", source_url_present: false },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -201,12 +288,12 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
     expect(groups).toEqual(["lop-hoc", "on-thi", "giao-vien", "khac"]);
   });
 
-  it("stats.total_resources = số row, total_links = row có source_url", async () => {
+  it("stats.total_resources = số row, total_links = row có source_url_present=true", async () => {
     const client = mockSupabaseWithRows([
-      { program: "CK1", source_url: "https://a" },
-      { program: "CK1", source_url: "https://b" },
-      { program: "CH", source_url: null },
-      { program: null, source_url: "https://c" },
+      { program: "CK1", source_url_present: true },
+      { program: "CK1", source_url_present: true },
+      { program: "CH", source_url_present: false },
+      { program: null, source_url_present: true },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -219,7 +306,7 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
   });
 
   it("stats.teacher_only = 0 vòng này (chưa có audience column — chưa migration 009)", async () => {
-    const client = mockSupabaseWithRows([{ program: "CK1", source_url: null }]);
+    const client = mockSupabaseWithRows([{ program: "CK1", source_url_present: false }]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
     }));
@@ -254,7 +341,7 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
   });
 
   it("[Vòng 5] program có space giữ nguyên trong code (không slug lossy)", async () => {
-    const client = mockSupabaseWithRows([{ program: "Life Pre-Int", source_url: null }]);
+    const client = mockSupabaseWithRows([{ program: "Life Pre-Int", source_url_present: false }]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
     }));
@@ -269,8 +356,8 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
 
   it("[Finding B vòng 5] program literally='unassigned' → code 'p:unassigned' KHÁC sentinel '__null__'", async () => {
     const client = mockSupabaseWithRows([
-      { program: "unassigned", source_url: null },
-      { program: null, source_url: null },
+      { program: "unassigned", source_url_present: false },
+      { program: null, source_url_present: false },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -290,7 +377,7 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
   });
 
   it("[Vòng 5] program có underscore KHÔNG bị slug — giữ nguyên để .eq exact match", async () => {
-    const client = mockSupabaseWithRows([{ program: "my_program_v1", source_url: null }]);
+    const client = mockSupabaseWithRows([{ program: "my_program_v1", source_url_present: false }]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
     }));
@@ -304,8 +391,8 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
 
   it("[Vòng 5] A_B và A-B là 2 program distinct — không bị slug chung", async () => {
     const client = mockSupabaseWithRows([
-      { program: "A_B", source_url: null },
-      { program: "A-B", source_url: null },
+      { program: "A_B", source_url_present: false },
+      { program: "A-B", source_url_present: false },
     ]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
@@ -320,7 +407,7 @@ describe("getLibraryViewForCurrentUser — program=NULL + sort + stats", () => {
   });
 
   it("[Vòng 5] Vietnamese program giữ nguyên trong code", async () => {
-    const client = mockSupabaseWithRows([{ program: "Giáo viên", source_url: null }]);
+    const client = mockSupabaseWithRows([{ program: "Giáo viên", source_url_present: false }]);
     vi.doMock("@/lib/supabase/server", () => ({
       createSupabaseServerClient: async () => client,
     }));

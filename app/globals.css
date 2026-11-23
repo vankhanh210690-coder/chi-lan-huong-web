@@ -28,6 +28,13 @@
   /* Điểm nhấn nhỏ */
   --color-champagne: #c0ac7d;
 
+  /* Điểm nhấn vàng + cam (S2C3.11 — tham chiếu website cô Hương +
+     design/bang mau thuong hieu.png). Dùng cho number badge active,
+     highlight hero + CTA phụ (không thay tím thương hiệu chính). */
+  --color-brand-gold: #fcb715;
+  --color-brand-gold-ink: #7d5100;
+  --color-brand-orange: #dd5a28;
+
   /* Trạng thái — màu thương hiệu gốc (chấm, icon lớn, biểu đồ, điểm nhấn) */
   --color-success: #3d8063;
   --color-warning: #c68132;
