@@ -96,7 +96,8 @@ export default async function StudentLessonDetailPage({ params }: PageProps) {
         />
         <OpenLessonButton
           isPublicWarning={lesson.is_public_warning}
-          action={() => recordLessonViewAction(lesson.id)}
+          lessonId={lesson.id}
+          action={recordLessonViewAction}
         />
       </Card>
 

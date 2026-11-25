@@ -10,11 +10,19 @@ import type { LessonActionState, LessonViewResult } from "@/lib/lessons/types";
 interface OpenLessonButtonProps {
   isPublicWarning: boolean;
   /**
+   * Lesson UUID. Bind ở client-component state thay vì wrap trong arrow
+   * closure ở caller — Next.js 16 RSC reject arrow wrapper quanh server
+   * action (React error #441 "Functions cannot be passed directly to
+   * Client Components unless …'use server'"). Action vẫn tự check RLS +
+   * `auth.uid()` ở tầng DB nên lessonId truyền qua props là an toàn.
+   */
+  lessonId: string;
+  /**
    * Server action gọi `callRecordLessonView(lessonId)`; trả `viewResult`
    * chứa `source_url` khi thành công. Chỉ được gọi khi user nhấn nút — audit
-   * ghi trong cùng transaction ở tầng DB. Lesson ID đã được bind ở server.
+   * ghi trong cùng transaction ở tầng DB.
    */
-  action: () => Promise<LessonActionState>;
+  action: (lessonId: string) => Promise<LessonActionState>;
 }
 
 /**
@@ -26,7 +34,7 @@ interface OpenLessonButtonProps {
  *  - Mở tab mới với `rel="noopener noreferrer"` cho URL bên ngoài.
  *  - Trạng thái conflict/denied/error hiện qua Alert an toàn (kind switch, không parse SQL).
  */
-export function OpenLessonButton({ isPublicWarning, action }: OpenLessonButtonProps) {
+export function OpenLessonButton({ isPublicWarning, lessonId, action }: OpenLessonButtonProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<{ kind: string; message: string } | null>(null);
@@ -35,7 +43,7 @@ export function OpenLessonButton({ isPublicWarning, action }: OpenLessonButtonPr
   const handleOpen = () => {
     setError(null);
     startTransition(async () => {
-      const state = await action();
+      const state = await action(lessonId);
       if (state.ok && state.viewResult) {
         setResult(state.viewResult);
         // Mở tab mới ngay. Trình duyệt có thể chặn nếu không cùng user gesture —
