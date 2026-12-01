@@ -259,6 +259,23 @@ export type RpcResult<T> =
 
 /* ---------------------------------------------------------------- Inputs */
 
+/**
+ * Metadata URL-import (S2C3.12). Tất cả nullable — RPC `create_lesson` cho
+ * default NULL nếu client không gửi. Field server-side CHECK whitelist tại
+ * migration 20261126120000.
+ */
+export interface LessonUrlImportMetadata {
+  exam_type: "vstep" | "cefr" | "generic" | null;
+  kind: "practice" | "unit" | "result" | "generic" | null;
+  task_number: number | null;
+  exam_date: string | null; // ISO YYYY-MM-DD
+  exam_class_code: string | null;
+  cefr_level: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+  unit_number: number | null;
+  student_code: string | null;
+  language_code: "en" | "vi" | null;
+}
+
 /** Input cho `callCreateLesson`. Không có trường hệ thống. */
 export interface CreateLessonInput {
   title: string;
@@ -271,6 +288,8 @@ export interface CreateLessonInput {
   order_no: number | null;
   source_url: string;
   is_public_warning: boolean;
+  /** Metadata URL-import (optional) — pass undefined/omit nếu không có. */
+  metadata?: LessonUrlImportMetadata;
 }
 
 /**

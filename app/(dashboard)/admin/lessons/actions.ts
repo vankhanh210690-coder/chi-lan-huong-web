@@ -35,6 +35,7 @@ import {
   type CreateLessonInput,
   type LessonActionState,
   type LessonSkill,
+  type LessonUrlImportMetadata,
   type UpdateLessonPatch,
 } from "@/lib/lessons/types";
 
@@ -117,6 +118,51 @@ function readCheckbox(fd: FormData, key: string): boolean {
   return fd.get(key) === "true";
 }
 
+/**
+ * Đọc 9 field metadata URL-import từ FormData. Chỉ trả về object khi có ít
+ * nhất 1 field non-null — ngược lại trả `undefined` để RPC bỏ qua toàn bộ
+ * metadata (giữ hành vi tạo bài thủ công cũ).
+ *
+ * KHÔNG validate enum ở đây — DB CHECK (mig 20261126120000) sẽ RAISE nếu sai.
+ * Server action chỉ sanitize text + coerce empty string → null.
+ */
+function readLessonMetadata(fd: FormData): LessonUrlImportMetadata | undefined {
+  const examType = readOptionalString(fd, "meta_exam_type");
+  const kind = readOptionalString(fd, "meta_kind");
+  const taskNumber = readOptionalInt(fd, "meta_task_number");
+  const examDate = readOptionalString(fd, "meta_exam_date");
+  const examClassCode = readOptionalString(fd, "meta_exam_class_code");
+  const cefrLevel = readOptionalString(fd, "meta_cefr_level");
+  const unitNumber = readOptionalInt(fd, "meta_unit_number");
+  const studentCode = readOptionalString(fd, "meta_student_code");
+  const languageCode = readOptionalString(fd, "meta_language_code");
+
+  const anyProvided =
+    examType ||
+    kind ||
+    taskNumber !== null ||
+    examDate ||
+    examClassCode ||
+    cefrLevel ||
+    unitNumber !== null ||
+    studentCode ||
+    languageCode;
+
+  if (!anyProvided) return undefined;
+
+  return {
+    exam_type: (examType as LessonUrlImportMetadata["exam_type"]) ?? null,
+    kind: (kind as LessonUrlImportMetadata["kind"]) ?? null,
+    task_number: taskNumber,
+    exam_date: examDate,
+    exam_class_code: examClassCode,
+    cefr_level: (cefrLevel as LessonUrlImportMetadata["cefr_level"]) ?? null,
+    unit_number: unitNumber,
+    student_code: studentCode,
+    language_code: (languageCode as LessonUrlImportMetadata["language_code"]) ?? null,
+  };
+}
+
 function validateInput(input: {
   title: string;
   slug: string;
@@ -176,6 +222,7 @@ export async function createLessonAction(
     };
   }
 
+  const metadata = readLessonMetadata(fd);
   const input: CreateLessonInput = {
     title,
     slug,
@@ -187,6 +234,7 @@ export async function createLessonAction(
     order_no: readOptionalInt(fd, "order_no"),
     source_url,
     is_public_warning: readCheckbox(fd, "is_public_warning"),
+    ...(metadata ? { metadata } : {}),
   };
 
   const result = await callCreateLesson(input);
