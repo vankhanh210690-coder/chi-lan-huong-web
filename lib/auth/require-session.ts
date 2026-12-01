@@ -50,6 +50,11 @@ export async function requireRole(
       if (!allowed.includes(ctx.role)) {
         redirect("/unauthorized");
       }
+      // S2C3.12 — ép đổi mật khẩu lần đầu. `/reset-password` + `/logout` tự
+      // bypass gate (chúng không gọi requireRole hoặc gọi với role bất kỳ).
+      if (ctx.mustChangePassword && pathname !== "/reset-password") {
+        redirect("/reset-password");
+      }
       return ctx;
     }
   }

@@ -68,6 +68,9 @@ export interface LessonListItem extends LessonRow {
  * Row rút gọn dành cho học viên. TUYỆT ĐỐI không có `source_url`, `slug`,
  * `created_by`, `updated_at`, `archived_at` — học viên không cần và không
  * nên có các trường này.
+ *
+ * Metadata URL-import (S2C3.12) nullable — tất cả cấp SELECT cho authenticated
+ * qua mig 20261126120000.
  */
 export interface LessonForStudent {
   id: string;
@@ -79,7 +82,27 @@ export interface LessonForStudent {
   topic: string | null;
   is_public_warning: boolean;
   created_at: string;
+  // S2C3.12 metadata — optional (fixtures/mocks cũ không cần set), DB SELECT
+  // luôn trả về (giá trị null nếu row cũ chưa import URL).
+  exam_type?: "vstep" | "cefr" | "generic" | null;
+  kind?: "practice" | "unit" | "result" | "generic" | null;
+  task_number?: number | null;
+  exam_date?: string | null;
+  exam_class_code?: string | null;
+  cefr_level?: "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | null;
+  unit_number?: number | null;
+  student_code?: string | null;
+  language_code?: "en" | "vi" | null;
 }
+
+export type LessonKindFilter = "all" | "practice" | "unit" | "result";
+
+export const LESSON_KIND_FILTERS: readonly LessonKindFilter[] = [
+  "all",
+  "practice",
+  "unit",
+  "result",
+];
 
 /**
  * Row LCP để hiển thị bảng phân quyền lớp cho 1 bài giảng.
@@ -154,6 +177,8 @@ export interface LessonListFilter {
   page: number;
   pageSize: number;
   category: LessonCategoryFilter;
+  /** S2C3.12 — lọc theo vai trò bài giảng (URL-import metadata). */
+  kind: LessonKindFilter;
 }
 
 /* ---------------------------------------------------------------- Category tokens */

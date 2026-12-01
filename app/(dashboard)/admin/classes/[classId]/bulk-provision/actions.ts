@@ -139,6 +139,11 @@ export async function bulkProvisionStudentsAction(
 
     const userId = created.user.id;
 
+    // S2C3.12 — set must_change_password=TRUE trên profile (trigger tạo profile
+    // với default FALSE). Admin client bypass RLS để UPDATE. Không fail hard
+    // nếu UPDATE lỗi — đã có user_metadata flag fallback.
+    await admin.from("profiles").update({ must_change_password: true }).eq("id", userId);
+
     // Gọi add_student qua user session (callAddStudent dùng
     // createSupabaseServerClient) → auth.uid() = admin's uid, _require_admin() pass.
     const membership = await callAddStudent(classId, userId, row.student_code);

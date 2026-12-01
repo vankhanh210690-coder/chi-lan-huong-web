@@ -124,7 +124,9 @@ describe("getSessionContext — phân biệt 4 trạng thái + lỗi DB", () => 
 
     await getSessionContext(buildDeps());
     expect(adminEqMock).toHaveBeenCalledWith("id", "u-verified");
-    // Chỉ select đúng 4 cột tối thiểu.
-    expect(adminSelectMock).toHaveBeenCalledWith("id, role, is_active, full_name");
+    // Select 5 cột (thêm must_change_password cho S2C3.12 first-login gate).
+    expect(adminSelectMock).toHaveBeenCalledWith(
+      "id, role, is_active, full_name, must_change_password",
+    );
   });
 });

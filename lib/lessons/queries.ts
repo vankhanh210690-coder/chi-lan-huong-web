@@ -32,6 +32,7 @@ import {
   CATEGORY_TOKEN_NULL,
   CATEGORY_TOKEN_PROGRAM_PREFIX,
   DEFAULT_PAGE_SIZE,
+  LESSON_KIND_FILTERS,
   LESSON_SKILLS,
   LESSON_STATUSES,
   MAX_PAGE_SIZE,
@@ -176,6 +177,7 @@ export function normalizeLessonFilter(input: {
   page?: string | null;
   page_size?: string | null;
   category?: string | null;
+  kind?: string | null;
 }): LessonListFilter {
   const rawStatus = input.status ?? "all";
   const status: LessonListFilter["status"] = (LESSON_STATUSES as readonly string[]).includes(
@@ -202,7 +204,14 @@ export function normalizeLessonFilter(input: {
 
   const category: LessonListFilter["category"] = parseCategoryFilterToken(input.category);
 
-  return { status, skill, search, page, pageSize, category };
+  const rawKind = input.kind ?? "all";
+  const kind: LessonListFilter["kind"] = (LESSON_KIND_FILTERS as readonly string[]).includes(
+    rawKind,
+  )
+    ? (rawKind as LessonListFilter["kind"])
+    : "all";
+
+  return { status, skill, search, page, pageSize, category, kind };
 }
 
 /* -------------------------------------------------------- Escape */
@@ -267,7 +276,10 @@ function computeTotalPages(total: number, pageSize: number): number {
  * assert danh sách cột này không chứa các trường trên.
  */
 export const LESSON_COLUMNS_FOR_STUDENT =
-  "id, title, description, program, level, skill, topic, is_public_warning, created_at" as const;
+  "id, title, description, program, level, skill, topic, is_public_warning, created_at, " +
+  // S2C3.12 metadata — mig 20261126120000 cấp column grants, Phase 2 S2C3.11
+  // vẫn chặn source_url. An toàn hiển thị cho học viên.
+  "exam_type, kind, task_number, exam_date, exam_class_code, cefr_level, unit_number, student_code, language_code";
 
 /** Cột đầy đủ dùng cho management view — CHỈ callers có manager guard. */
 export const LESSON_COLUMNS_FULL =
@@ -411,6 +423,9 @@ export async function getLessonListForStudent(
   if (filter.skill !== "all") {
     base = base.eq("skill", filter.skill);
   }
+  if (filter.kind !== "all") {
+    base = base.eq("kind", filter.kind);
+  }
   switch (filter.category.kind) {
     case "null":
       base = base.is("program", null);
@@ -433,7 +448,7 @@ export async function getLessonListForStudent(
 
   if (error) throwFromPostgres(error);
 
-  const items = (data ?? []) as LessonForStudent[];
+  const items = (data ?? []) as unknown as LessonForStudent[];
   return {
     items,
     total: count ?? items.length,

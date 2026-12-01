@@ -55,6 +55,7 @@ function baseFilter(overrides: Partial<LessonListFilter> = {}): LessonListFilter
     page: 1,
     pageSize: DEFAULT_PAGE_SIZE,
     category: { kind: "none" },
+    kind: "all",
     ...overrides,
   };
 }
@@ -332,6 +333,21 @@ describe("getLessonListForStudent — switch(filter.category.kind)", () => {
       baseFilter({ status: "archived", category: { kind: "program", value: "CK1" } }),
     );
     expect(lastChainCalls.eq.filter(([c]) => c === "status")).toEqual([]);
+  });
+
+  it("S2C3.12 — filter.kind='all' → KHÔNG apply .eq('kind')", async () => {
+    await getLessonListForStudent(baseFilter({ kind: "all" }));
+    expect(lastChainCalls.eq.filter(([c]) => c === "kind")).toEqual([]);
+  });
+
+  it("S2C3.12 — filter.kind='practice' → .eq('kind', 'practice')", async () => {
+    await getLessonListForStudent(baseFilter({ kind: "practice" }));
+    expect(lastChainCalls.eq).toContainEqual(["kind", "practice"]);
+  });
+
+  it("S2C3.12 — filter.kind='result' → .eq('kind', 'result')", async () => {
+    await getLessonListForStudent(baseFilter({ kind: "result" }));
+    expect(lastChainCalls.eq).toContainEqual(["kind", "result"]);
   });
 });
 

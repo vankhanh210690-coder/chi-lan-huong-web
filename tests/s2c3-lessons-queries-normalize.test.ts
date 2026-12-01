@@ -35,6 +35,7 @@ describe("normalizeLessonFilter", () => {
       page: 1,
       pageSize: DEFAULT_PAGE_SIZE,
       category: { kind: "none" },
+      kind: "all",
     });
   });
 
