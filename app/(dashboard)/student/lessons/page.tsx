@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StudentLessonCardV2 } from "@/components/lessons/student-lesson-card-v2";
 import { LessonsFilterBar } from "@/components/lessons/lessons-filter-bar";
+import { LessonKindChipStrip } from "@/components/lessons/lesson-kind-chip-strip";
 import { LessonsPagination } from "@/components/lessons/pagination";
 import { CategoryChip } from "@/components/library/category-chip";
 import { CategoryChipStrip } from "@/components/library/category-chip-strip";
@@ -28,6 +29,7 @@ interface PageProps {
     page?: string;
     page_size?: string;
     category?: string;
+    kind?: string;
   }>;
 }
 
@@ -62,6 +64,7 @@ export default async function StudentLessonsPage({ searchParams }: PageProps) {
     page: sp.page,
     page_size: sp.page_size,
     category: sp.category,
+    kind: sp.kind,
   });
 
   let page;
@@ -139,6 +142,16 @@ export default async function StudentLessonsPage({ searchParams }: PageProps) {
           variant="student"
           defaultSkill={filter.skill}
           defaultSearch={filter.search}
+        />
+        <LessonKindChipStrip
+          basePath="/student/lessons"
+          current={filter.kind}
+          queryToPreserve={{
+            skill: sp.skill,
+            search: sp.search,
+            category: sp.category,
+            page_size: sp.page_size,
+          }}
         />
 
         {loadError && (

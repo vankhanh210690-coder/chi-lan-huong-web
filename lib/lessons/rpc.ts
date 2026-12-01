@@ -42,6 +42,7 @@ function fail(
 export async function callCreateLesson(input: CreateLessonInput): Promise<RpcResult<string>> {
   try {
     const supabase = await createSupabaseServerClient();
+    const meta = input.metadata ?? null;
     const { data, error } = await supabase.rpc("create_lesson", {
       p_title: input.title,
       p_slug: input.slug,
@@ -53,6 +54,15 @@ export async function callCreateLesson(input: CreateLessonInput): Promise<RpcRes
       p_order_no: input.order_no,
       p_source_url: input.source_url,
       p_is_public_warning: input.is_public_warning,
+      p_exam_type: meta?.exam_type ?? null,
+      p_kind: meta?.kind ?? null,
+      p_task_number: meta?.task_number ?? null,
+      p_exam_date: meta?.exam_date ?? null,
+      p_exam_class_code: meta?.exam_class_code ?? null,
+      p_cefr_level: meta?.cefr_level ?? null,
+      p_unit_number: meta?.unit_number ?? null,
+      p_student_code: meta?.student_code ?? null,
+      p_language_code: meta?.language_code ?? null,
     });
     if (error) return fail(mapPostgresError(error));
     if (typeof data !== "string") {

@@ -49,6 +49,12 @@ export interface ActiveSession {
   role: Role;
   fullName: string;
   isActive: true;
+  /**
+   * S2C3.12 — flag ép đổi mật khẩu lần đầu. Khi TRUE, UI (require-role) sẽ
+   * redirect về `/reset-password` trước khi cho vào route khác (trừ bản thân
+   * `/reset-password` + `/logout`).
+   */
+  mustChangePassword: boolean;
 }
 
 export interface NonActiveSession {
@@ -75,6 +81,7 @@ interface ProfileRow {
   role: string | null;
   is_active: boolean | null;
   full_name: string | null;
+  must_change_password?: boolean | null;
 }
 
 const isRole = (value: unknown): value is Role =>
@@ -125,7 +132,7 @@ export async function getSessionContext(deps: Deps = defaultDeps): Promise<Sessi
   const admin = deps.createAdmin() as AdminClientLike;
   const { data, error, status } = await admin
     .from("profiles")
-    .select("id, role, is_active, full_name")
+    .select("id, role, is_active, full_name, must_change_password")
     .eq("id", user.id)
     .maybeSingle<ProfileRow>();
 
@@ -156,6 +163,7 @@ export async function getSessionContext(deps: Deps = defaultDeps): Promise<Sessi
     role: data.role,
     fullName: data.full_name ?? user.email ?? "Người dùng",
     isActive: true,
+    mustChangePassword: data.must_change_password === true,
   };
 }
 

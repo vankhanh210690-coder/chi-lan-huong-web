@@ -36,6 +36,10 @@ export async function updatePassword(_prev: ResetState, formData: FormData): Pro
     };
   }
 
+  // S2C3.12 — clear flag must_change_password nếu đang TRUE (bulk-provision).
+  // Idempotent — gọi khi flag đã FALSE không raise, không ảnh hưởng flow forgot-password.
+  await supabase.rpc("set_my_password_changed");
+
   const ctx = await getSessionContext();
   if (ctx.status === "active") {
     redirect(homeForRole(ctx.role));

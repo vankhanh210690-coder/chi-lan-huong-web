@@ -102,12 +102,14 @@ export async function callAssignTeacher(
 export async function callAddStudent(
   classId: string,
   studentId: string,
+  studentCode?: string | null,
 ): Promise<RpcResult<string>> {
   try {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc("add_student", {
       p_class_id: classId,
       p_student_id: studentId,
+      p_student_code: studentCode ?? null,
     });
     if (error) return { ok: false, message: mapPostgresError(error) };
     if (typeof data !== "string") {

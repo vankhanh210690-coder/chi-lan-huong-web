@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 
 describe("callCreateLesson", () => {
-  it("gọi đúng rpc name + đúng 10 param p_*", async () => {
+  it("gọi đúng rpc name + 19 param (10 gốc + 9 metadata nullable)", async () => {
     rpcMock.mockResolvedValueOnce({ data: NEW_LESSON_ID, error: null });
     const res = await callCreateLesson(BASE_INPUT);
     expect(rpcMock).toHaveBeenCalledWith("create_lesson", {
@@ -75,8 +75,45 @@ describe("callCreateLesson", () => {
       p_order_no: BASE_INPUT.order_no,
       p_source_url: BASE_INPUT.source_url,
       p_is_public_warning: BASE_INPUT.is_public_warning,
+      // S2C3.12 metadata — null khi caller không truyền.
+      p_exam_type: null,
+      p_kind: null,
+      p_task_number: null,
+      p_exam_date: null,
+      p_exam_class_code: null,
+      p_cefr_level: null,
+      p_unit_number: null,
+      p_student_code: null,
+      p_language_code: null,
     });
     expect(res).toEqual({ ok: true, kind: "success", data: NEW_LESSON_ID });
+  });
+
+  it("truyền metadata URL-import vào p_* khi input có .metadata", async () => {
+    rpcMock.mockResolvedValueOnce({ data: NEW_LESSON_ID, error: null });
+    const metadata: NonNullable<CreateLessonInput["metadata"]> = {
+      exam_type: "vstep",
+      kind: "result",
+      task_number: 1,
+      exam_date: "2026-09-30",
+      exam_class_code: "CK1-51",
+      cefr_level: null,
+      unit_number: null,
+      student_code: "A1",
+      language_code: null,
+    };
+    await callCreateLesson({ ...BASE_INPUT, metadata });
+    expect(rpcMock).toHaveBeenCalledWith(
+      "create_lesson",
+      expect.objectContaining({
+        p_exam_type: "vstep",
+        p_kind: "result",
+        p_task_number: 1,
+        p_exam_date: "2026-09-30",
+        p_exam_class_code: "CK1-51",
+        p_student_code: "A1",
+      }),
+    );
   });
 
   it("postgres 42501 → kind='denied'", async () => {
