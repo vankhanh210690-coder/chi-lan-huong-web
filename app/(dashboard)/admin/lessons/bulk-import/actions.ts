@@ -25,23 +25,9 @@ import { parseBulkLessonUrls, type BulkCreateResult } from "@/lib/lessons/bulk-i
 import { callCreateLesson } from "@/lib/lessons/rpc";
 import type { CreateLessonInput, LessonSkill } from "@/lib/lessons/types";
 
-export type BulkImportState =
-  | { kind: "idle" }
-  | { kind: "denied"; message: string }
-  | {
-      kind: "validation_error";
-      message: string;
-      invalid: { lineNumber: number; rawUrl: string; reason: string }[];
-    }
-  | {
-      kind: "success";
-      message: string;
-      results: BulkCreateResult[];
-      successCount: number;
-      failureCount: number;
-    };
-
-export const INITIAL_BULK_IMPORT_STATE: BulkImportState = { kind: "idle" };
+// NOTE: "use server" files chỉ được export async function → kiểu + hằng khởi
+// tạo được chuyển sang `./types.ts` (module thường, không "use server").
+import type { BulkImportState } from "./types";
 
 function readString(fd: FormData, key: string): string {
   const v = fd.get(key);

@@ -31,27 +31,9 @@ import {
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-export type BulkProvisionState =
-  | { kind: "idle" }
-  | {
-      kind: "denied";
-      message: string;
-    }
-  | {
-      kind: "validation_error";
-      message: string;
-      errors: RosterParseError[];
-    }
-  | {
-      kind: "success";
-      message: string;
-      classId: string;
-      rows: ProvisionedRow[];
-      successCount: number;
-      failureCount: number;
-    };
-
-export const INITIAL_BULK_STATE: BulkProvisionState = { kind: "idle" };
+// NOTE: "use server" files chỉ được export async function → kiểu + hằng khởi
+// tạo được chuyển sang `./types.ts`.
+import type { BulkProvisionState } from "./types";
 
 /* --------------------------------------------------- helpers */
 

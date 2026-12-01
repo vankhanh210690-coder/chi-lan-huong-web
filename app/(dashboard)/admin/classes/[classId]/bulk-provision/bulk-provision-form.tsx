@@ -11,11 +11,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Textarea } from "@/components/ui/textarea";
 import { provisionedRowsToCsv, type ProvisionedRow } from "@/lib/students/bulk-provision";
 
-import {
-  bulkProvisionStudentsAction,
-  INITIAL_BULK_STATE,
-  type BulkProvisionState,
-} from "./actions";
+import { bulkProvisionStudentsAction } from "./actions";
+import { INITIAL_BULK_STATE, type BulkProvisionState } from "./types";
 
 const PLACEHOLDER = `# Mỗi dòng: Họ tên, Email, Mã HV (tuỳ chọn)
 # Dòng bắt đầu bằng # là chú thích.

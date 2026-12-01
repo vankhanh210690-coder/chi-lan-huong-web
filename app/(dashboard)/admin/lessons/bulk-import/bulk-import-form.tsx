@@ -17,11 +17,8 @@ import {
   type BulkLessonInvalidRow,
 } from "@/lib/lessons/bulk-import";
 
-import {
-  bulkImportLessonsAction,
-  INITIAL_BULK_IMPORT_STATE,
-  type BulkImportState,
-} from "./actions";
+import { bulkImportLessonsAction } from "./actions";
+import { INITIAL_BULK_IMPORT_STATE, type BulkImportState } from "./types";
 
 const PLACEHOLDER = `# Mỗi dòng 1 URL. Dòng # là chú thích.
 https://levienlanhuongk84.github.io/B2-Unit-1-fashion-matters-en/
