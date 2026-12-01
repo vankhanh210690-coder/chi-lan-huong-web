@@ -339,6 +339,7 @@ describe("addStudentAction", () => {
     expect(rpcMock).toHaveBeenCalledWith("add_student", {
       p_class_id: CLASS_ID,
       p_student_id: STUDENT_ID,
+      p_student_code: null,
     });
   });
 
