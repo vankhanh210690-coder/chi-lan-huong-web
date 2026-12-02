@@ -84,16 +84,17 @@ export function LibrarySidebarPane({
 
       {/* Header */}
       <div className="relative flex flex-col items-center gap-2 pb-6 pt-2">
-        <div className="rounded-2xl bg-white/90 p-3">
-          <Image
-            src="/brand/logo.png"
-            alt={tagline}
-            width={2172}
-            height={724}
-            className="h-10 w-auto object-contain"
-            priority
-          />
-        </div>
+        <Image
+          src="/brand/logo-mark.png"
+          alt=""
+          width={340}
+          height={290}
+          priority
+          className="h-24 w-auto select-none sm:h-28"
+        />
+        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-white/85">
+          {tagline}
+        </p>
         <div className="my-2 h-px w-20 bg-white/30" aria-hidden="true" />
         <h2 className="text-center text-[22px] font-semibold leading-tight sm:text-[24px]">
           {title}
