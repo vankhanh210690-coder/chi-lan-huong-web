@@ -42,7 +42,7 @@ export const LESSON_URL_HOST_WHITELIST: readonly string[] = ["levienlanhuongk84.
 
 /* ---------------------------------------------- Return shape */
 
-export type LessonUrlPattern = "cefr-unit" | "vstep-practice" | "vstep-result";
+export type LessonUrlPattern = "cefr-unit" | "vstep-practice" | "vstep-result" | "life-pre-unit";
 
 export type LessonUrlExamType = "vstep" | "cefr";
 
@@ -131,6 +131,20 @@ const VSTEP_PRACTICE_RE = /^vstep-(writing|reading|listening)-task(\d{1,2})-prac
  */
 const VSTEP_RESULT_RE =
   /^vstep-(ck\d{1,3}-\d{1,3})-task(\d{1,2})-result-([a-z]\d{1,9})-(\d{2})\.(\d{2})\.(\d{2})$/;
+
+/**
+ * Life Pre-Intermediate Unit: `life-pre-u(\d+)([a-z]*)-topic-(en|vi)`.
+ *
+ * Positional group: 1=unit_number, 2=unit_suffix (optional, vd "cd"),
+ * 3=topic_slug, 4=language_code.
+ *
+ * Ví dụ URL cô Hương: `life-pre-u10cd-stuff-websites-en`
+ *   → unit_number=10, unit_suffix='cd', topic='stuff-websites', lang='en'
+ *
+ * Giáo trình Life Pre-Intermediate (National Geographic) tương đương CEFR
+ * bậc B1. Program = "Life Pre-Int" (khớp PROGRAM_GROUP_MAP ở lib/library/queries).
+ */
+const LIFE_PRE_UNIT_RE = /^life-pre-u(\d{1,3})([a-z]*)-([a-z0-9]+(?:-[a-z0-9]+)*?)-(en|vi)$/;
 
 /* ---------------------------------------------- Helpers */
 
@@ -339,9 +353,47 @@ export function parseLessonSourceUrl(rawUrl: string): ParseLessonUrlResult {
     };
   }
 
+  // Thử Life Pre-Int unit — positional [1=unit, 2=suffix?, 3=topic, 4=lang]
+  const lifePre = LIFE_PRE_UNIT_RE.exec(slugFromUrl);
+  if (lifePre) {
+    const unit = Number(lifePre[1]);
+    const suffix = lifePre[2]; // "" hoặc "cd" / "a" / ...
+    const topic = lifePre[3];
+    const lang = lifePre[4] as LessonLanguageCode;
+    const unitLabel = `${unit}${suffix ? suffix.toUpperCase() : ""}`; // vd "10CD"
+
+    return {
+      ok: true,
+      source_url: parsed.toString(),
+      host: parsed.hostname,
+      slug_from_url: slugFromUrl,
+      pattern: "life-pre-unit",
+      metadata: {
+        exam_type: "cefr",
+        kind: "unit",
+        task_number: null,
+        exam_date: null,
+        exam_class_code: null,
+        cefr_level: "B1", // Life Pre-Int = CEFR B1
+        unit_number: unit,
+        student_code: null,
+        language_code: lang,
+      },
+      suggestions: {
+        title: `Life Pre-Int · Unit ${unitLabel} · ${titleCaseFromSlug(topic)}`,
+        slug: slugifyForLessonsTable(slugFromUrl),
+        program: "Life Pre-Int",
+        topic: titleCaseFromSlug(topic),
+        // Life Pre-Int unit đa kỹ năng — admin chọn trong wizard. Default fallback 'reading'.
+        skill: null,
+        level: "B1",
+      },
+    };
+  }
+
   return {
     ok: false,
     code: "slug_not_recognized",
-    message: `Slug '${slugFromUrl}' không khớp 3 pattern được hỗ trợ (CEFR Unit, VSTEP practice, VSTEP result).`,
+    message: `Slug '${slugFromUrl}' không khớp 4 pattern được hỗ trợ (CEFR Unit, VSTEP practice, VSTEP result, Life Pre-Int unit).`,
   };
 }

@@ -380,6 +380,8 @@ function patternLabel(p: ParsedLessonUrl["pattern"]): string {
       return "VSTEP · Luyện tập";
     case "vstep-result":
       return "VSTEP · Kết quả";
+    case "life-pre-unit":
+      return "Life Pre-Int Unit";
   }
 }
 
