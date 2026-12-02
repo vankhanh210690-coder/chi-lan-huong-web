@@ -1,109 +1,117 @@
 /**
- * Decorative SVG overlays cho LibrarySidebarPane — họa tiết lá + tia sáng mềm
- * mại khớp mockup Dec-2026. Tất cả pure SVG, không raster, scale sạch mọi DPR.
+ * Decorative layers cho LibrarySidebarPane — tái hiện "silk uốn cong + lá
+ * trong mờ + đốm sáng nhỏ" từ mockup cô Hương (image #4/#7/#8).
  *
- * aria-hidden tuyệt đối — chỉ trang trí, không chứa thông tin.
+ * Tất cả aria-hidden + pointer-events-none. Không raster asset ngoài — pure
+ * SVG để scale sạch và style bằng CSS variables.
  */
 
-export function LibraryLeafDecorations() {
+export function LibraryHaloBehindLogo() {
+  // Quầng sáng tím phía sau logo — radial gradient mềm, không mờ bản thân logo
+  // vì nằm ở lớp sau (z-index thấp hơn).
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute left-1/2 -translate-x-1/2"
+      style={{
+        top: "20px",
+        width: "240px",
+        height: "240px",
+        background:
+          "radial-gradient(circle at 50% 45%, rgba(214,174,255,0.55) 0%, rgba(168,118,232,0.28) 32%, rgba(90,40,152,0) 65%)",
+        filter: "blur(2px)",
+      }}
+    />
+  );
+}
+
+export function LibrarySilkDecorations() {
   return (
     <>
-      {/* Top-right light flare */}
+      {/* Silk ribbon trên — cong mềm từ góc trái sang phải */}
       <svg
         aria-hidden="true"
         viewBox="0 0 400 400"
-        className="pointer-events-none absolute -right-20 -top-16 h-72 w-72 opacity-50"
+        preserveAspectRatio="none"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-70"
       >
         <defs>
-          <radialGradient id="light1" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.35)" />
-            <stop offset="60%" stopColor="rgba(255,255,255,0.08)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-          </radialGradient>
-        </defs>
-        <circle cx="200" cy="200" r="200" fill="url(#light1)" />
-      </svg>
-
-      {/* Top-left soft leaves */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 200 200"
-        className="pointer-events-none absolute -left-6 top-6 h-24 w-24 opacity-40"
-      >
-        <defs>
-          <linearGradient id="leaf1" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="rgba(220,180,255,0.4)" />
+          <linearGradient id="silk-top" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(218,180,255,0.0)" />
+            <stop offset="35%" stopColor="rgba(218,180,255,0.3)" />
+            <stop offset="55%" stopColor="rgba(218,180,255,0.18)" />
+            <stop offset="100%" stopColor="rgba(218,180,255,0)" />
+          </linearGradient>
+          <linearGradient id="silk-side-left" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(200,160,240,0.25)" />
+            <stop offset="100%" stopColor="rgba(140,80,200,0)" />
+          </linearGradient>
+          <linearGradient id="silk-side-right" x1="100%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stopColor="rgba(220,185,255,0.25)" />
             <stop offset="100%" stopColor="rgba(140,80,200,0)" />
           </linearGradient>
         </defs>
-        <path d="M20,100 Q40,20 120,40 Q80,80 60,160 Q40,140 20,100 Z" fill="url(#leaf1)" />
+        {/* Silk 1 — ribbon dài uốn gần top */}
         <path
-          d="M50,120 Q80,60 150,80 Q110,110 90,180 Q60,160 50,120 Z"
-          fill="rgba(200,160,255,0.2)"
+          d="M -20,70 C 60,20 180,130 260,60 C 340,10 420,100 420,100 L 420,160 C 340,90 260,180 180,140 C 100,100 20,170 -20,130 Z"
+          fill="url(#silk-top)"
+        />
+        {/* Leaf trái */}
+        <path
+          d="M -10,110 C 20,80 80,100 70,160 C 60,220 10,200 -10,170 Z"
+          fill="url(#silk-side-left)"
+        />
+        {/* Leaf phải (bottom-right) */}
+        <path
+          d="M 420,340 C 390,310 330,330 340,390 C 350,440 400,420 420,400 Z"
+          fill="url(#silk-side-right)"
+        />
+        {/* Leaf dưới trái */}
+        <path
+          d="M 10,380 C 40,330 100,350 90,400 L -10,400 C -10,400 -10,395 10,380 Z"
+          fill="rgba(200,160,240,0.15)"
         />
       </svg>
 
-      {/* Mid-right wisp */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 300 200"
-        className="pointer-events-none absolute right-0 top-1/3 h-32 w-48 opacity-35"
-      >
-        <defs>
-          <linearGradient id="wisp1" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0)" />
-            <stop offset="50%" stopColor="rgba(220,200,255,0.3)" />
-            <stop offset="100%" stopColor="rgba(180,140,230,0)" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0,100 Q80,40 160,80 Q240,120 300,60 L300,100 Q220,160 140,120 Q60,80 0,140 Z"
-          fill="url(#wisp1)"
-        />
-      </svg>
-
-      {/* Bottom-right leaves */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 200 200"
-        className="pointer-events-none absolute -right-4 bottom-6 h-28 w-28 opacity-45"
-      >
-        <defs>
-          <linearGradient id="leaf2" x1="100%" y1="100%" x2="0%" y2="0%">
-            <stop offset="0%" stopColor="rgba(220,180,255,0.45)" />
-            <stop offset="100%" stopColor="rgba(140,80,200,0)" />
-          </linearGradient>
-        </defs>
-        <path d="M180,100 Q160,20 80,40 Q120,80 140,160 Q160,140 180,100 Z" fill="url(#leaf2)" />
-        <path
-          d="M150,130 Q120,70 50,90 Q90,120 110,190 Q140,170 150,130 Z"
-          fill="rgba(200,160,255,0.22)"
-        />
-      </svg>
-
-      {/* Scattered sparkles */}
+      {/* Scattered sparkles — 4-point stars */}
       <svg
         aria-hidden="true"
         viewBox="0 0 400 600"
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-50"
         preserveAspectRatio="xMidYMid slice"
+        className="pointer-events-none absolute inset-0 h-full w-full"
       >
         {[
-          [60, 40, 1.5],
-          [340, 80, 2],
-          [280, 180, 1.2],
-          [80, 240, 1.8],
-          [200, 360, 1.3],
-          [360, 420, 2.2],
-          [40, 480, 1.5],
-          [240, 540, 1.6],
-        ].map(([cx, cy, r], i) => (
-          <g key={i}>
-            <circle cx={cx} cy={cy} r={r} fill="rgba(255,255,255,0.8)" />
-            <circle cx={cx} cy={cy} r={Number(r) * 2.4} fill="rgba(255,255,255,0.15)" />
+          { x: 48, y: 60, s: 1 },
+          { x: 340, y: 110, s: 1.3 },
+          { x: 300, y: 300, s: 0.9 },
+          { x: 70, y: 340, s: 1.1 },
+          { x: 240, y: 460, s: 1 },
+          { x: 360, y: 520, s: 0.85 },
+          { x: 30, y: 500, s: 0.9 },
+        ].map((p, i) => (
+          <g key={i} transform={`translate(${p.x} ${p.y}) scale(${p.s})`} opacity="0.55">
+            <path
+              d="M0,-8 L2,-2 L8,0 L2,2 L0,8 L-2,2 L-8,0 L-2,-2 Z"
+              fill="rgba(255,250,235,0.85)"
+            />
           </g>
         ))}
       </svg>
     </>
+  );
+}
+
+/** Mini 4-point star cho divider giữa tên miền và tiêu đề. */
+export function FourPointStar({ size = 10 }: { size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="-10 -10 20 20"
+      width={size}
+      height={size}
+      style={{ color: "#F4EAFB" }}
+    >
+      <path d="M0,-8 L2,-2 L8,0 L2,2 L0,8 L-2,2 L-8,0 L-2,-2 Z" fill="currentColor" />
+    </svg>
   );
 }

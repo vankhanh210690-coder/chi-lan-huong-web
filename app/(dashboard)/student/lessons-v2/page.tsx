@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -6,7 +7,7 @@ import { LessonKindChipStrip } from "@/components/lessons/lesson-kind-chip-strip
 import { LessonsFilterBar } from "@/components/lessons/lessons-filter-bar";
 import { LessonsPagination } from "@/components/lessons/pagination";
 import { StudentLessonCardV2 } from "@/components/lessons/student-lesson-card-v2";
-import { LibrarySidebarDrawer } from "@/components/library/library-sidebar-drawer";
+import { LibrarySidebarPane } from "@/components/library/library-sidebar-pane";
 import {
   getLessonListForStudent,
   LessonQueryError,
@@ -31,13 +32,15 @@ interface PageProps {
 }
 
 /**
- * Student library — layout V2 (sidebar tím theo mockup Dec-2026).
+ * Student library — layout V2 theo mockup cô Hương Dec-2026.
  *
- * Khác `/student/lessons` cũ:
- *  - Thay `CategoryChipStrip` ngang bằng `LibrarySidebarPane` dọc bên trái.
- *  - Desktop grid 2 cột: sidebar 340px · lesson cards flex-1.
- *  - Mobile: sidebar stack trên cùng, lessons dưới.
- *  - Giữ nguyên data layer + RLS + filter logic.
+ * Desktop (≥lg): library pane trái 360px, lesson list phải (grid 1-2 cột).
+ * Mobile (<lg):
+ *  - KHÔNG drawer. Khi mở trang (không có ?category=) → hiển thị library pane
+ *    full-width, lesson list ẨN.
+ *  - Khi chọn 1 category (?category=xxx) → ẨN library pane, hiện lesson list
+ *    + "Quay lại thư viện" button ở trên cùng để clear category.
+ *  - Toàn cục scroll tự nhiên (không fixed height).
  */
 export default async function StudentLessonsV2Page({ searchParams }: PageProps) {
   const sp = await searchParams;
@@ -49,6 +52,7 @@ export default async function StudentLessonsV2Page({ searchParams }: PageProps) 
     category: sp.category,
     kind: sp.kind,
   });
+  const hasCategoryFilter = Boolean(sp.category && sp.category.trim().length > 0);
 
   let page;
   let loadError: { kind: string; message: string } | null = null;
@@ -64,30 +68,63 @@ export default async function StudentLessonsV2Page({ searchParams }: PageProps) 
   }
 
   const library = await getLibraryViewForCurrentUser();
-
-  // Student scope — ẩn category group 'giao-vien' (chỉ admin/teacher dùng).
   const studentCategories = library.categories.filter((c) => c.group !== "giao-vien");
+
+  // Preserve các query khi chuyển qua lại giữa library và lesson list.
+  const preservedQuery = {
+    skill: sp.skill,
+    search: sp.search,
+    kind: sp.kind,
+    page_size: sp.page_size,
+  };
+
+  // Build "clear category" href để quay lại thư viện (mobile)
+  const backToLibrarySp = new URLSearchParams();
+  for (const [key, value] of Object.entries(preservedQuery)) {
+    if (value !== undefined && value !== "") backToLibrarySp.set(key, value);
+  }
+  const backToLibraryHref = `/student/lessons-v2${backToLibrarySp.toString() ? `?${backToLibrarySp.toString()}` : ""}`;
 
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-      {/* Sidebar — drawer trên mobile, fixed left trên desktop */}
-      <div className="w-full shrink-0 lg:w-[340px]">
-        <LibrarySidebarDrawer
+      {/* Library pane — luôn hiện desktop, ẩn trên mobile khi đã chọn category */}
+      <div
+        className={`w-full shrink-0 lg:w-[360px] ${hasCategoryFilter ? "hidden lg:block" : "block"}`}
+      >
+        <LibrarySidebarPane
           basePath="/student/lessons-v2"
           categories={studentCategories}
           stats={library.stats}
           currentCategoryToken={sp.category}
-          queryToPreserve={{
-            skill: sp.skill,
-            search: sp.search,
-            kind: sp.kind,
-            page_size: sp.page_size,
-          }}
+          queryToPreserve={preservedQuery}
         />
       </div>
 
-      {/* Main content */}
-      <section aria-label="Bài giảng" className="flex min-w-0 flex-1 flex-col gap-4">
+      {/* Lesson list — ẩn trên mobile khi chưa chọn category, luôn hiện desktop */}
+      <section
+        aria-label="Bài giảng"
+        className={`flex min-w-0 flex-1 flex-col gap-4 ${hasCategoryFilter ? "block" : "hidden lg:flex"}`}
+      >
+        {/* Mobile back button — chỉ hiện khi đã chọn category trên mobile */}
+        {hasCategoryFilter && (
+          <Link
+            href={backToLibraryHref}
+            className="inline-flex min-h-[40px] w-fit items-center gap-2 rounded-full bg-[color:var(--color-primary-soft)] px-4 py-2 text-[14px] font-semibold text-[color:var(--color-brand-navy)] hover:bg-[color:var(--color-primary-soft)]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] lg:hidden"
+          >
+            <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
+              <path
+                d="M12.5 5l-5 5 5 5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Quay lại thư viện
+          </Link>
+        )}
+
         <LessonsFilterBar
           basePath="/student/lessons-v2"
           variant="student"
@@ -117,7 +154,9 @@ export default async function StudentLessonsV2Page({ searchParams }: PageProps) 
         {!loadError && page.items.length === 0 && (
           <EmptyState
             title="Chưa có bài giảng ở bộ lọc hiện tại"
-            description="Chọn nhóm khác ở sidebar hoặc bỏ bộ lọc."
+            description={
+              hasCategoryFilter ? "Chọn nhóm khác hoặc bỏ bộ lọc." : "Em chưa được cấp bài giảng."
+            }
           />
         )}
 
