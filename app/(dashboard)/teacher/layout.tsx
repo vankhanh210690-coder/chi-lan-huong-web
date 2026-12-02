@@ -6,7 +6,8 @@ export default async function TeacherLayout({ children }: { children: ReactNode 
   const ctx = await requireRole(["teacher"], "/teacher");
   return (
     <AppShell
-      role={ctx.role}
+      role="teacher"
+      actualRole={ctx.role}
       displayName={ctx.fullName}
       email={ctx.user.email ?? undefined}
       brand="Lê Viên Lan Hương"

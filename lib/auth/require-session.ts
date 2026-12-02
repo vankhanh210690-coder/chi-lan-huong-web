@@ -47,10 +47,16 @@ export async function requireRole(
     case "invalid-role":
       redirect(STATUS_PATH["invalid-role"]);
     case "active": {
-      if (!allowed.includes(ctx.role)) {
+      // S2C3.12 preview — admin được phép xem không gian khác (student/
+      // teacher) để kiểm tra giao diện/UX trước khi deploy. Data vẫn theo
+      // RLS: admin thấy tất cả, không giả lập trải nghiệm thực của student.
+      // Non-admin role khác không được cross-space.
+      const isAllowed = allowed.includes(ctx.role);
+      const isAdminPreview = ctx.role === "admin" && !isAllowed;
+      if (!isAllowed && !isAdminPreview) {
         redirect("/unauthorized");
       }
-      // S2C3.12 — ép đổi mật khẩu lần đầu. `/reset-password` + `/logout` tự
+      // Ép đổi mật khẩu lần đầu. `/reset-password` + `/logout` tự
       // bypass gate (chúng không gọi requireRole hoặc gọi với role bất kỳ).
       if (ctx.mustChangePassword && pathname !== "/reset-password") {
         redirect("/reset-password");
