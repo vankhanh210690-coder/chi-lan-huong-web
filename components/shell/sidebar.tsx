@@ -24,17 +24,15 @@ const ROLE_SHORT: Record<Role, string> = {
 };
 
 /**
- * Sidebar nav app shell — redesign v3 (tím gradient + decoration + user card).
- *
- * So với v2:
- *  - Logo bỏ khung trắng vuông → render trực tiếp trên nền tím (logo mark
- *    đã có nền tím khớp).
- *  - Thêm `LibraryLeafDecorations` (reuse từ library pane) — soft leaves +
- *    sparkles + light flare cho sidebar sinh động, không bị phẳng.
- *  - Thêm user card ở bottom (avatar initial + tên + role) → fill chỗ trống
- *    + cho user quick-access thông tin tài khoản.
- *  - Active state giữ nguyên badge cam + ring glow, thêm micro-animation
- *    scale nhẹ khi hover (motion-safe only).
+ * Shell sidebar — khớp 1:1 CSS tokens từ site học liệu cô Hương
+ * (https://levienlanhuongk84.github.io/*). Design tokens copy nguyên:
+ *   - Rail bg: linear-gradient(160deg, #4A2467 0%, #613087 62%, #7A3E9C 100%)
+ *   - Rail width: 296px (`--rail-w` ở site gốc)
+ *   - Padding brand: 26px 24px 18px, border-bottom rgba(255,255,255,.14)
+ *   - Font: Roboto Condensed cho nav items, Roboto Mono cho số
+ *   - Active: border-left 3px #FCB715 (gold) + bg rgba(255,255,255,.12) + idx
+ *     bg linear-gradient 135deg orange→gold (text #3A1E00)
+ *   - Idx badge 26×26 border-radius 7px (rounded rectangle, KHÔNG phải circle)
  */
 export function Sidebar({ items, displayName, email, role }: SidebarProps) {
   const pathname = usePathname();
@@ -43,19 +41,23 @@ export function Sidebar({ items, displayName, email, role }: SidebarProps) {
   return (
     <aside
       aria-label="Điều hướng chính"
-      className="relative hidden overflow-hidden md:flex md:w-64 md:flex-shrink-0 md:flex-col"
+      className="relative hidden overflow-hidden md:flex md:w-[296px] md:flex-shrink-0 md:flex-col"
       style={{
-        background: "radial-gradient(ellipse at 50% 20%, #7a3bbd 0%, #4a1a85 45%, #2a0e4d 100%)",
+        background: "linear-gradient(160deg, #4A2467 0%, #613087 62%, #7A3E9C 100%)",
+        color: "#F4EAFB",
       }}
     >
       <LibraryLeafDecorations />
 
-      {/* Logo mark + brand name */}
-      <div className="relative flex flex-col items-center gap-2 px-4 pb-5 pt-6">
+      {/* Rail brand */}
+      <div
+        className="relative flex flex-col items-center gap-1"
+        style={{ padding: "26px 24px 18px", borderBottom: "1px solid rgba(255,255,255,0.14)" }}
+      >
         <Link
           href="/"
           aria-label="Về trang chủ levienlanhuong.com"
-          className="flex flex-col items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="flex flex-col items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCB715]"
         >
           <Image
             src="/brand/logo-mark.png"
@@ -65,20 +67,25 @@ export function Sidebar({ items, displayName, email, role }: SidebarProps) {
             priority
             className="h-20 w-auto select-none drop-shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
           />
-          <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-white/85">
+          <p
+            className="text-center"
+            style={{
+              fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
+              textTransform: "uppercase",
+              letterSpacing: "0.12em",
+              fontSize: "0.74em",
+              color: "#FCB715",
+              fontWeight: 700,
+            }}
+          >
             LEVIENLANHUONG.COM
           </p>
         </Link>
-        <div className="my-1 flex items-center gap-2" aria-hidden="true">
-          <span className="h-px w-6 bg-white/25" />
-          <span className="text-[9px] text-white/50">✦</span>
-          <span className="h-px w-6 bg-white/25" />
-        </div>
       </div>
 
-      {/* Nav items */}
-      <nav className="relative flex-1 overflow-y-auto px-3 pb-3">
-        <ul className="flex flex-col gap-2">
+      {/* Rail nav */}
+      <nav className="relative flex-1 overflow-y-auto" style={{ padding: "12px 12px 18px" }}>
+        <ul className="flex flex-col" style={{ gap: "2px" }}>
           {items.map((item, idx) => {
             const isActive = isActiveItem(items, pathname, item.href);
             return (
@@ -87,45 +94,41 @@ export function Sidebar({ items, displayName, email, role }: SidebarProps) {
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "group flex items-center gap-3 rounded-full px-3 py-2.5",
-                    "backdrop-blur-sm transition-all duration-200",
-                    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
-                    isActive
-                      ? "bg-gradient-to-r from-[#a56bf0]/30 to-[#7a3bbd]/30 ring-2 ring-[#d4b3ff] shadow-[0_0_24px_rgba(212,179,255,0.5)]"
-                      : "bg-white/[0.08] ring-1 ring-white/20 hover:bg-white/[0.14] hover:ring-white/35 motion-safe:hover:translate-x-0.5",
+                    "w-full flex items-center text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FCB715]",
+                    isActive ? "" : "hover:bg-white/[0.08]",
                   )}
+                  style={{
+                    gap: "12px",
+                    padding: "11px 12px",
+                    borderRadius: "10px",
+                    fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
+                    fontWeight: 700,
+                    fontSize: "1em",
+                    letterSpacing: "0.01em",
+                    borderLeft: `3px solid ${isActive ? "#FCB715" : "transparent"}`,
+                    background: isActive ? "rgba(255,255,255,0.12)" : "transparent",
+                    color: isActive ? "#fff" : "#EADFF4",
+                  }}
                 >
                   <span
                     aria-hidden="true"
-                    className={cn(
-                      "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[14px] font-bold tabular-nums",
-                      isActive
-                        ? "bg-gradient-to-br from-[#ffc857] to-[#f5a623] text-[#2c0a4e] shadow-[0_0_12px_rgba(245,166,35,0.65)]"
-                        : "bg-white/15 text-white/95 ring-1 ring-white/20",
-                    )}
+                    className="shrink-0 grid place-items-center"
+                    style={{
+                      width: "26px",
+                      height: "26px",
+                      borderRadius: "7px",
+                      background: isActive
+                        ? "linear-gradient(135deg, #DD5A28, #FCB715)"
+                        : "rgba(255,255,255,0.1)",
+                      fontFamily: "var(--font-roboto-mono), 'SF Mono', Menlo, Consolas, monospace",
+                      fontSize: "0.78em",
+                      color: isActive ? "#3A1E00" : "#E3D2F0",
+                      fontWeight: 700,
+                    }}
                   >
                     {idx + 1}
                   </span>
-                  <span
-                    className={cn(
-                      "flex-1 truncate text-[15px] font-semibold",
-                      isActive ? "text-white" : "text-white/90",
-                    )}
-                  >
-                    {item.label}
-                  </span>
-                  {isActive && (
-                    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 text-white">
-                      <path
-                        d="M7.5 5l5 5-5 5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  )}
+                  <span className="flex-1 truncate">{item.label}</span>
                 </Link>
               </li>
             );
@@ -133,18 +136,39 @@ export function Sidebar({ items, displayName, email, role }: SidebarProps) {
         </ul>
       </nav>
 
-      {/* User card bottom */}
+      {/* Rail foot — user card */}
       {displayName && (
-        <div className="relative mx-3 mb-4 flex items-center gap-3 rounded-2xl bg-white/[0.1] p-3 ring-1 ring-white/20 backdrop-blur-sm">
-          <div
-            aria-hidden="true"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ffc857] to-[#f5a623] text-[16px] font-bold text-[#2c0a4e] shadow-[0_0_10px_rgba(245,166,35,0.5)]"
-          >
-            {initial}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-semibold text-white">{displayName}</div>
-            {role && <div className="truncate text-[11px] text-white/70">{ROLE_SHORT[role]}</div>}
+        <div
+          className="relative"
+          style={{
+            padding: "12px 24px 18px",
+            borderTop: "1px solid rgba(255,255,255,0.14)",
+            fontSize: "0.78em",
+            color: "#B9A3CF",
+          }}
+        >
+          <div className="flex items-center gap-3">
+            <div
+              aria-hidden="true"
+              className="inline-flex shrink-0 items-center justify-center font-bold"
+              style={{
+                width: "36px",
+                height: "36px",
+                borderRadius: "10px",
+                background: "linear-gradient(135deg, #DD5A28, #FCB715)",
+                color: "#3A1E00",
+                fontFamily: "var(--font-roboto-condensed), Arial, sans-serif",
+                fontSize: "1.25em",
+              }}
+            >
+              {initial}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-semibold" style={{ color: "#fff", fontSize: "1.05em" }}>
+                {displayName}
+              </div>
+              {role && <div className="truncate">{ROLE_SHORT[role]}</div>}
+            </div>
           </div>
         </div>
       )}

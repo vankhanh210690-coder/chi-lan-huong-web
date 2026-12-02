@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import type { LibraryCategory, LibraryStats } from "@/lib/library/queries";
+import type { LibraryCategory, LibraryGroup, LibraryStats } from "@/lib/library/queries";
 
 import { LibraryLeafDecorations } from "./library-decorations";
 
@@ -9,24 +9,29 @@ interface LibrarySidebarPaneProps {
   basePath: string;
   categories: LibraryCategory[];
   stats: LibraryStats;
-  /** Raw `?category=` query token (nguyên bản, chưa parse). */
   currentCategoryToken: string | undefined;
-  /** Dành tham số UI không reset khi click card. */
   queryToPreserve?: Record<string, string | undefined>;
   title?: string;
   tagline?: string;
 }
 
+const GROUP_LABEL: Record<LibraryGroup, string> = {
+  "lop-hoc": "Lớp học",
+  "on-thi": "Ôn thi",
+  "giao-vien": "Giáo viên",
+  khac: "Khác",
+};
+
 /**
- * Library sidebar pane — khớp mockup Dec-2026 (gradient tím, pill card số
- * thứ tự, decorative leaves + sparkles).
- *
- * Nguyên tắc:
- *  - Data từ server, RLS tự filter theo role.
- *  - URL state: click card → `?category=<code>` (preserve query khác).
- *  - Active: badge số cam + glow + sub-label "N học liệu đang xem".
- *  - Decoration: SVG overlays trong `LibraryLeafDecorations` (không raster,
- *    không phụ thuộc file ảnh ngoài).
+ * Library sidebar pane — khớp 1:1 CSS tokens từ site cô Hương
+ * (https://levienlanhuongk84.github.io/*). Design tokens:
+ *   - Bg: linear-gradient(160deg, #4A2467 0%, #613087 62%, #7A3E9C 100%)
+ *   - Rail-kicker (eyebrow): gold uppercase 0.12em letter-spacing
+ *   - Rail-title: 1.5em font-weight 900 white
+ *   - Rail-btn border-radius 10px + border-left 3px gold when active
+ *   - Idx badge 26x26 border-radius 7px (rounded rect)
+ *   - Active badge: gradient 135deg #DD5A28 → #FCB715
+ *   - Font: Roboto Condensed cho button, Roboto Mono cho số
  */
 export function LibrarySidebarPane({
   basePath,
@@ -37,9 +42,6 @@ export function LibrarySidebarPane({
   title = "Học liệu Tiếng Anh",
   tagline = "LEVIENLANHUONG.COM",
 }: LibrarySidebarPaneProps) {
-  // Compare token thô với cat.code — chúng cùng format (__null__ hoặc p:<val>).
-  // Không cần parse — buildCategoryHref ở lib/library/href.ts sinh query URL
-  // đúng `?category=<code>` với code từ categoryCodeForProgram.
   const activeCode =
     currentCategoryToken && currentCategoryToken.trim().length > 0
       ? currentCategoryToken.trim()
@@ -55,18 +57,35 @@ export function LibrarySidebarPane({
     return `${basePath}?${sp.toString()}`;
   };
 
+  // Group categories by LibraryGroup, ordered như site cô: Lớp học → Ôn thi → Giáo viên → Khác
+  const GROUP_ORDER: LibraryGroup[] = ["lop-hoc", "on-thi", "giao-vien", "khac"];
+  const grouped = new Map<LibraryGroup, LibraryCategory[]>();
+  for (const cat of categories) {
+    const arr = grouped.get(cat.group) ?? [];
+    arr.push(cat);
+    grouped.set(cat.group, arr);
+  }
+
+  let runningIdx = 0;
+
   return (
     <aside
       aria-label="Thư viện học liệu"
-      className="relative overflow-hidden rounded-[28px] p-5 text-white shadow-[0_10px_40px_rgba(90,40,152,0.3)] sm:p-6"
+      className="relative overflow-hidden"
       style={{
-        background: "radial-gradient(ellipse at 50% 20%, #7a3bbd 0%, #4a1a85 40%, #2a0e4d 100%)",
+        background: "linear-gradient(160deg, #4A2467 0%, #613087 62%, #7A3E9C 100%)",
+        color: "#F4EAFB",
+        borderRadius: "16px",
+        boxShadow: "0 1px 2px rgba(74,36,103,.06), 0 10px 28px rgba(74,36,103,.18)",
       }}
     >
       <LibraryLeafDecorations />
 
-      {/* Header */}
-      <div className="relative flex flex-col items-center gap-2 pb-5 pt-1">
+      {/* Rail-brand */}
+      <div
+        className="relative flex flex-col items-center gap-2"
+        style={{ padding: "26px 24px 18px", borderBottom: "1px solid rgba(255,255,255,0.14)" }}
+      >
         <Image
           src="/brand/logo-mark.png"
           alt=""
@@ -75,95 +94,165 @@ export function LibrarySidebarPane({
           priority
           className="h-24 w-auto select-none drop-shadow-[0_6px_20px_rgba(0,0,0,0.4)] sm:h-28"
         />
-        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-white/85">
+        <p
+          className="text-center"
+          style={{
+            fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
+            textTransform: "uppercase",
+            letterSpacing: "0.12em",
+            fontSize: "0.74em",
+            color: "#FCB715",
+            fontWeight: 700,
+          }}
+        >
           {tagline}
         </p>
-        <div className="my-1 flex items-center gap-2">
-          <span className="h-px w-8 bg-white/30" aria-hidden="true" />
-          <span className="text-[10px] text-white/50" aria-hidden="true">
-            ✦
-          </span>
-          <span className="h-px w-8 bg-white/30" aria-hidden="true" />
-        </div>
-        <h2 className="text-center text-[22px] font-bold leading-tight sm:text-[26px]">{title}</h2>
+        <h2
+          className="text-center"
+          style={{
+            fontFamily: "var(--font-roboto), 'Segoe UI', Arial, sans-serif",
+            fontSize: "1.5em",
+            fontWeight: 900,
+            color: "#fff",
+            letterSpacing: "-0.01em",
+            lineHeight: 1.12,
+            marginTop: "4px",
+          }}
+        >
+          {title}
+        </h2>
       </div>
 
-      {/* Category pill cards */}
-      <ul className="relative flex flex-col gap-2.5">
-        {categories.map((cat, i) => {
-          const isActive = cat.code === activeCode;
-          const href = makeHref(cat.code);
+      {/* Rail-nav */}
+      <nav className="relative" style={{ padding: "12px 12px 18px" }}>
+        {GROUP_ORDER.map((group) => {
+          const items = grouped.get(group);
+          if (!items || items.length === 0) return null;
           return (
-            <li key={cat.code} className="list-none">
-              <Link
-                href={href}
-                aria-current={isActive ? "page" : undefined}
-                aria-label={`${cat.display_name}, ${cat.count} học liệu`}
-                className={[
-                  "group flex items-center gap-3 rounded-full px-3 py-3",
-                  "backdrop-blur-sm transition-all duration-200",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
-                  isActive
-                    ? "bg-gradient-to-r from-[#a56bf0]/30 to-[#7a3bbd]/30 ring-2 ring-[#d4b3ff] shadow-[0_0_30px_rgba(212,179,255,0.55)]"
-                    : "bg-white/[0.08] ring-1 ring-white/20 hover:bg-white/[0.14] hover:ring-white/35",
-                ].join(" ")}
+            <div key={group}>
+              <div
+                style={{
+                  fontFamily: "var(--font-roboto-condensed), Arial, sans-serif",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.1em",
+                  fontSize: "0.7em",
+                  color: "#C9B3DF",
+                  padding: "12px 12px 4px",
+                  fontWeight: 700,
+                }}
               >
-                <span
-                  aria-hidden="true"
-                  className={[
-                    "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[16px] font-bold tabular-nums",
-                    isActive
-                      ? "bg-gradient-to-br from-[#ffc857] to-[#f5a623] text-[#2c0a4e] shadow-[0_0_14px_rgba(245,166,35,0.7)]"
-                      : "bg-white/15 text-white ring-1 ring-white/25",
-                  ].join(" ")}
-                >
-                  {i + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[17px] font-bold leading-tight">
-                    {cat.display_name}
-                  </div>
-                  {isActive && (
-                    <div className="mt-0.5 truncate text-[12px] text-white/75">
-                      {cat.count > 0 ? `${cat.count} học liệu đang xem` : "Chưa có học liệu"}
-                    </div>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span
-                    className={[
-                      "text-[13px] tabular-nums",
-                      isActive ? "text-white/90" : "text-white/70",
-                    ].join(" ")}
-                  >
-                    {cat.count} học liệu
-                  </span>
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 20 20"
-                    className={[
-                      "h-4 w-4 transition-transform",
-                      isActive ? "text-white" : "text-white/60 group-hover:text-white/90",
-                    ].join(" ")}
-                  >
-                    <path
-                      d="M7.5 5l5 5-5 5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </div>
-              </Link>
-            </li>
+                {GROUP_LABEL[group]}
+              </div>
+              <ul className="flex flex-col" style={{ gap: "2px" }}>
+                {items.map((cat) => {
+                  runningIdx += 1;
+                  const idx = runningIdx;
+                  const isActive = cat.code === activeCode;
+                  const href = makeHref(cat.code);
+                  return (
+                    <li key={cat.code} className="list-none">
+                      <Link
+                        href={href}
+                        aria-current={isActive ? "page" : undefined}
+                        aria-label={`${cat.display_name}, ${cat.count} học liệu`}
+                        className={
+                          isActive
+                            ? "flex items-center transition-colors"
+                            : "flex items-center transition-colors hover:bg-white/[0.08]"
+                        }
+                        style={{
+                          gap: "12px",
+                          padding: "11px 12px",
+                          borderRadius: "10px",
+                          fontFamily:
+                            "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
+                          fontWeight: 700,
+                          fontSize: "1em",
+                          letterSpacing: "0.01em",
+                          borderLeft: `3px solid ${isActive ? "#FCB715" : "transparent"}`,
+                          background: isActive ? "rgba(255,255,255,0.12)" : "transparent",
+                          color: isActive ? "#fff" : "#EADFF4",
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 grid place-items-center"
+                          style={{
+                            width: "26px",
+                            height: "26px",
+                            borderRadius: "7px",
+                            background: isActive
+                              ? "linear-gradient(135deg, #DD5A28, #FCB715)"
+                              : "rgba(255,255,255,0.1)",
+                            fontFamily: "var(--font-roboto-mono), Menlo, monospace",
+                            fontSize: "0.78em",
+                            color: isActive ? "#3A1E00" : "#E3D2F0",
+                            fontWeight: 700,
+                          }}
+                        >
+                          {idx}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate">{cat.display_name}</div>
+                          {isActive && cat.count > 0 && (
+                            <div
+                              className="truncate"
+                              style={{
+                                marginTop: "2px",
+                                fontSize: "0.72em",
+                                color: "#D8C6EA",
+                                fontWeight: 500,
+                                letterSpacing: 0,
+                              }}
+                            >
+                              {cat.count} học liệu đang xem
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span
+                            style={{
+                              fontFamily: "var(--font-roboto-mono), Menlo, monospace",
+                              fontSize: "0.78em",
+                              color: isActive ? "#FCB715" : "#D8C6EA",
+                            }}
+                          >
+                            {cat.count}
+                          </span>
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 20 20"
+                            className="h-3.5 w-3.5"
+                            style={{ color: isActive ? "#fff" : "#C9B3DF" }}
+                          >
+                            <path
+                              d="M7.5 5l5 5-5 5"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           );
         })}
-      </ul>
+      </nav>
 
-      {/* Footer stats */}
-      <div className="relative mt-5 flex flex-wrap gap-2 pt-1">
+      {/* Rail-foot stats */}
+      <div
+        className="relative flex flex-wrap gap-2"
+        style={{
+          padding: "12px 24px 18px",
+          borderTop: "1px solid rgba(255,255,255,0.14)",
+        }}
+      >
         <StatPill icon={<IconBook />} value={stats.total_resources} label="học liệu" />
         <StatPill icon={<IconUsers />} value={stats.teacher_only} label="bản giáo viên" />
         <StatPill icon={<IconLink />} value={stats.total_links} label="link" />
@@ -174,12 +263,38 @@ export function LibrarySidebarPane({
 
 function StatPill({ icon, value, label }: { icon: React.ReactNode; value: number; label: string }) {
   return (
-    <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.1] px-3.5 py-2 ring-1 ring-white/25 backdrop-blur-sm">
-      <span aria-hidden="true" className="text-white/85">
+    <div
+      className="inline-flex items-center gap-2 backdrop-blur-sm"
+      style={{
+        background: "rgba(255,255,255,0.08)",
+        padding: "6px 12px",
+        borderRadius: "999px",
+        border: "1px solid rgba(255,255,255,0.14)",
+      }}
+    >
+      <span aria-hidden="true" style={{ color: "#D8C6EA" }}>
         {icon}
       </span>
-      <span className="text-[15px] font-bold tabular-nums text-[#ffc857]">{value}</span>
-      <span className="text-[13px] text-white/85">{label}</span>
+      <span
+        style={{
+          fontFamily: "var(--font-roboto-mono), Menlo, monospace",
+          fontSize: "0.9em",
+          color: "#FCB715",
+          fontWeight: 700,
+        }}
+      >
+        {value}
+      </span>
+      <span
+        style={{
+          fontFamily: "var(--font-roboto-condensed), Arial, sans-serif",
+          fontSize: "0.82em",
+          color: "#EADFF4",
+          fontWeight: 500,
+        }}
+      >
+        {label}
+      </span>
     </div>
   );
 }
