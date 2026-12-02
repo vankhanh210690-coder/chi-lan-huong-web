@@ -37,7 +37,7 @@ export function AppShell({ role, displayName, email, children }: AppShellProps) 
         Bỏ qua điều hướng
       </a>
 
-      <Sidebar items={items} />
+      <Sidebar items={items} displayName={displayName} email={email} role={role} />
 
       <div className="flex-1 flex flex-col min-w-0">
         <header className="sticky top-0 z-30 bg-[color:var(--color-surface)] border-b border-[color:var(--color-border)]">
