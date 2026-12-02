@@ -6,7 +6,7 @@ import { LessonKindChipStrip } from "@/components/lessons/lesson-kind-chip-strip
 import { LessonsFilterBar } from "@/components/lessons/lessons-filter-bar";
 import { LessonsPagination } from "@/components/lessons/pagination";
 import { StudentLessonCardV2 } from "@/components/lessons/student-lesson-card-v2";
-import { LibrarySidebarPane } from "@/components/library/library-sidebar-pane";
+import { LibrarySidebarDrawer } from "@/components/library/library-sidebar-drawer";
 import {
   getLessonListForStudent,
   LessonQueryError,
@@ -70,9 +70,9 @@ export default async function StudentLessonsV2Page({ searchParams }: PageProps) 
 
   return (
     <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-      {/* Sidebar */}
+      {/* Sidebar — drawer trên mobile, fixed left trên desktop */}
       <div className="w-full shrink-0 lg:w-[340px]">
-        <LibrarySidebarPane
+        <LibrarySidebarDrawer
           basePath="/student/lessons-v2"
           categories={studentCategories}
           stats={library.stats}
