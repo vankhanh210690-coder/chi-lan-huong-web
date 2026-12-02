@@ -70,10 +70,10 @@ export function LibrarySidebarPane({
         <Image
           src="/brand/logo-mark.png"
           alt=""
-          width={340}
-          height={290}
+          width={283}
+          height={174}
           priority
-          className="h-28 w-auto select-none sm:h-32"
+          className="h-24 w-auto select-none drop-shadow-[0_6px_20px_rgba(0,0,0,0.4)] sm:h-28"
         />
         <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-white/85">
           {tagline}

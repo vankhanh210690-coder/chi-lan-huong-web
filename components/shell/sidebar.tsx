@@ -60,10 +60,10 @@ export function Sidebar({ items, displayName, email, role }: SidebarProps) {
           <Image
             src="/brand/logo-mark.png"
             alt=""
-            width={340}
-            height={290}
+            width={283}
+            height={174}
             priority
-            className="h-20 w-auto select-none drop-shadow-[0_6px_20px_rgba(0,0,0,0.35)]"
+            className="h-20 w-auto select-none drop-shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
           />
           <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-white/85">
             LEVIENLANHUONG.COM
