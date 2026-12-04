@@ -1,7 +1,37 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import localFont from "next/font/local";
 import { Roboto, Roboto_Condensed, Roboto_Mono } from "next/font/google";
 import "./globals.css";
+
+// LH UI Kit cô Hương cấp 03.12.2026: font Be Vietnam Pro dành cho khối học
+// liệu + brand UI. Giữ Roboto Condensed cho app shell nav (phong cách cũ).
+const beVietnamPro = localFont({
+  variable: "--font-lh",
+  display: "swap",
+  src: [
+    {
+      path: "../public/fonts/be-vietnam-pro/BeVietnamPro-Regular.ttf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/be-vietnam-pro/BeVietnamPro-Medium.ttf",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/be-vietnam-pro/BeVietnamPro-SemiBold.ttf",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/be-vietnam-pro/BeVietnamPro-Bold.ttf",
+      weight: "700",
+      style: "normal",
+    },
+  ],
+});
 
 // Font system khớp site học liệu cô Hương (https://levienlanhuongk84.github.io/*).
 // Expose via CSS variables để các component tim bằng `font-[family-name:var(--font-roboto-condensed)]`.
@@ -44,7 +74,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="vi"
-      className={`h-full antialiased ${roboto.variable} ${robotoCondensed.variable} ${robotoMono.variable}`}
+      className={`h-full antialiased ${roboto.variable} ${robotoCondensed.variable} ${robotoMono.variable} ${beVietnamPro.variable}`}
     >
       <body className="min-h-full flex flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
         {children}
