@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { LessonForm } from "@/components/lessons/lesson-form";
 import { LessonImportWizard } from "@/components/lessons/lesson-import-wizard";
 
@@ -40,7 +40,14 @@ export default async function NewLessonPage({ searchParams }: PageProps) {
 
   return (
     <>
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
+            <span className="mx-2">/</span>
+            <span>Tạo mới</span>
+          </>
+        }
         title="Tạo bài giảng"
         description={
           isUrlImport

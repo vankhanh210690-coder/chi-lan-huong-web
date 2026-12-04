@@ -1,23 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { ManagementLessonCard } from "@/components/lessons/lesson-card";
 import { LessonsFilterBar } from "@/components/lessons/lessons-filter-bar";
 import { LessonsPagination } from "@/components/lessons/pagination";
-import { CategoryCard } from "@/components/library/category-card";
-import { CategoryGroup } from "@/components/library/category-group";
-import { LibraryHero } from "@/components/library/library-hero";
-import { LibraryShell } from "@/components/library/library-shell";
-import { StatsBar } from "@/components/library/stats-bar";
+import { buildCategoryHref } from "@/lib/library/href";
 import {
   getLessonListForManagement,
   LessonQueryError,
   normalizeLessonFilter,
 } from "@/lib/lessons/queries";
-import { buildCategoryHref } from "@/lib/library/href";
 import { getLibraryViewForCurrentUser, type LibraryGroup } from "@/lib/library/queries";
 
 export const metadata: Metadata = {
@@ -36,20 +30,9 @@ interface PageProps {
   }>;
 }
 
-/**
- * Admin Lessons — Shared Library UI (Codex S2C3.10 vòng 2).
- *
- * Admin RLS cho phép xem toàn bộ lessons; stats + category count phản ánh
- * toàn hệ. Giữ nguyên công cụ quản trị: tạo mới, lọc, phân trang, chi tiết
- * (sửa / cấp quyền / lưu trữ qua route chi tiết).
- */
 export default async function AdminLessonsPage({ searchParams }: PageProps) {
   const sp = await searchParams;
 
-  // Vòng 5: pass raw URL token thẳng vào normalizer. Parser
-  // `parseCategoryFilterToken` nhận token discriminated union; không còn
-  // slug lookup qua `library.categories`. Token không hợp lệ → fallback
-  // `{ kind: "none" }` an toàn.
   const filter = normalizeLessonFilter({
     status: sp.status,
     skill: sp.skill,
@@ -73,6 +56,7 @@ export default async function AdminLessonsPage({ searchParams }: PageProps) {
     }
     page = { items: [], total: 0, page: filter.page, pageSize: filter.pageSize, totalPages: 0 };
   }
+
   const groupLabels: Record<LibraryGroup, string> = {
     "lop-hoc": "Lớp học",
     "on-thi": "Ôn thi",
@@ -85,68 +69,88 @@ export default async function AdminLessonsPage({ searchParams }: PageProps) {
     arr.push(cat);
     categoriesByGroup.set(cat.group, arr);
   }
-  let runningIndex = 0;
 
   return (
     <>
-      <LibraryShell
-        hero={<LibraryHero />}
-        categories={
+      <AdminPageHeader
+        breadcrumb={<span>Bài giảng</span>}
+        title="Thư viện bài giảng"
+        description="Quản lý học liệu theo chương trình và cấp độ."
+        actions={
           <>
+            <Link href="/admin/lessons/bulk-import" className="a-btn a-btn--secondary">
+              Nhập từ URL
+            </Link>
+            <Link href="/admin/lessons/new" className="a-btn a-btn--primary">
+              + Tạo bài giảng
+            </Link>
+          </>
+        }
+      />
+
+      <section className="a-panel a-panel--pad mb-4" aria-label="Thống kê thư viện">
+        <div className="grid grid-cols-3 gap-3">
+          <div className="a-stat">
+            <div className="a-stat__label">Bài giảng</div>
+            <div className="a-stat__value">
+              {library.stats.total_resources.toLocaleString("vi-VN")}
+            </div>
+          </div>
+          <div className="a-stat">
+            <div className="a-stat__label">Danh mục</div>
+            <div className="a-stat__value">
+              {library.categories.length.toLocaleString("vi-VN")}
+            </div>
+          </div>
+          <div className="a-stat">
+            <div className="a-stat__label">Liên kết</div>
+            <div className="a-stat__value">
+              {library.stats.total_links.toLocaleString("vi-VN")}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {library.categories.length > 0 && (
+        <section className="mb-4" aria-label="Danh mục">
+          <div className="flex flex-col gap-3">
             {(["lop-hoc", "on-thi", "giao-vien", "khac"] as LibraryGroup[]).map((g) => {
               const items = categoriesByGroup.get(g);
               if (!items || items.length === 0) return null;
               return (
-                <CategoryGroup key={g} label={groupLabels[g]}>
-                  {items.map((cat) => {
-                    runningIndex += 1;
-                    return (
-                      <CategoryCard
-                        key={cat.code}
-                        index={runningIndex}
-                        title={cat.display_name}
-                        count={cat.count}
-                        href={buildCategoryHref("/admin/lessons", cat.code, {
-                          status: sp.status,
-                          skill: sp.skill,
-                          search: sp.search,
-                          page_size: sp.page_size,
-                        })}
-                        active={sp.category === cat.code}
-                      />
-                    );
-                  })}
-                </CategoryGroup>
+                <div key={g} className="a-panel a-panel--pad">
+                  <div className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-[color:var(--a-text-on-cream-muted)]">
+                    {groupLabels[g]}
+                  </div>
+                  <ul className="flex flex-wrap gap-2">
+                    {items.map((cat) => {
+                      const active = sp.category === cat.code;
+                      return (
+                        <li key={cat.code}>
+                          <Link
+                            href={buildCategoryHref("/admin/lessons", cat.code, {
+                              status: sp.status,
+                              skill: sp.skill,
+                              search: sp.search,
+                              page_size: sp.page_size,
+                            })}
+                            className={active ? "a-pill a-pill--gold" : "a-pill"}
+                          >
+                            {cat.display_name}
+                            <span className="ml-1 tabular-nums opacity-80">{cat.count}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
               );
             })}
-          </>
-        }
-        stats={
-          <StatsBar
-            totalResources={library.stats.total_resources}
-            teacherOnly={library.stats.teacher_only}
-            totalLinks={library.stats.total_links}
-          />
-        }
-      />
-
-      <section className="mt-6 flex flex-col gap-4" aria-label="Quản lý bài giảng">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-[18px] font-semibold text-[color:var(--color-text-primary)]">
-              Quản lý bài giảng
-            </h2>
-            <p className="text-[14px] text-[color:var(--color-text-muted)]">
-              Tạo, sửa, cấp quyền và lưu trữ bài giảng cho lớp và học viên.
-            </p>
           </div>
-          <Link href="/admin/lessons/new">
-            <Button variant="primary" size="md">
-              + Tạo bài giảng
-            </Button>
-          </Link>
-        </div>
+        </section>
+      )}
 
+      <section className="a-panel a-panel--pad" aria-label="Quản lý bài giảng">
         <LessonsFilterBar
           basePath="/admin/lessons"
           variant="management"
@@ -156,24 +160,31 @@ export default async function AdminLessonsPage({ searchParams }: PageProps) {
         />
 
         {loadError && (
-          <Alert
-            tone={loadError.kind === "denied" ? "warning" : "danger"}
-            title="Không tải được danh sách"
-          >
-            <p>{loadError.message}</p>
-          </Alert>
+          <div className="mt-4">
+            <Alert
+              tone={loadError.kind === "denied" ? "warning" : "danger"}
+              title="Không tải được danh sách"
+            >
+              <p>{loadError.message}</p>
+            </Alert>
+          </div>
         )}
 
         {!loadError && page.items.length === 0 && (
-          <EmptyState
-            title="Chưa có bài giảng nào khớp bộ lọc"
-            description='Bấm nút "+ Tạo bài giảng" ở góc trên bên phải để bắt đầu.'
-          />
+          <div className="mt-4 rounded-[14px] border border-dashed p-6 text-center"
+               style={{ borderColor: "var(--a-border-cream)", color: "var(--a-text-on-cream-muted)" }}>
+            <p className="font-semibold text-[color:var(--a-text-on-cream)]">
+              Chưa có bài giảng nào khớp bộ lọc.
+            </p>
+            <p className="mt-1 text-[13px]">
+              Nhấn Tạo bài giảng hoặc Nhập từ URL ở góc trên để thêm bài.
+            </p>
+          </div>
         )}
 
         {!loadError && page.items.length > 0 && (
           <>
-            <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <ul className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
               {page.items.map((lesson) => (
                 <li key={lesson.id} className="list-none">
                   <ManagementLessonCard
@@ -184,10 +195,10 @@ export default async function AdminLessonsPage({ searchParams }: PageProps) {
               ))}
             </ul>
 
-            <div className="flex items-center justify-between text-[14px] text-[color:var(--color-text-muted)]">
+            <div className="mt-4 flex items-center justify-between text-[13px] text-[color:var(--a-text-on-cream-muted)]">
               <span>
                 Tổng:{" "}
-                <strong className="text-[color:var(--color-text-primary)]">{page.total}</strong> bài
+                <strong className="text-[color:var(--a-text-on-cream)]">{page.total}</strong> bài
               </span>
               <LessonsPagination
                 page={page.page}

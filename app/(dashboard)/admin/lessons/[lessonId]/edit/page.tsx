@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
+import Link from "next/link";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { LessonForm } from "@/components/lessons/lesson-form";
 import { getLessonDetailForManagement, LessonQueryError } from "@/lib/lessons/queries";
 import { updateLessonAction } from "../../actions";
@@ -27,7 +28,16 @@ export default async function EditLessonPage({ params }: PageProps) {
     if (err instanceof LessonQueryError) {
       return (
         <>
-          <PageHeader title="Sửa bài giảng" />
+          <AdminPageHeader
+            breadcrumb={
+              <>
+                <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
+                <span className="mx-2">/</span>
+                <span>Sửa</span>
+              </>
+            }
+            title="Sửa bài giảng"
+          />
           <Alert
             tone={err.kind === "denied" ? "warning" : "danger"}
             title="Không tải được bài giảng"
@@ -46,7 +56,19 @@ export default async function EditLessonPage({ params }: PageProps) {
 
   return (
     <>
-      <PageHeader title="Sửa bài giảng" description={lesson.title} />
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
+            <span className="mx-2">/</span>
+            <Link href={`/admin/lessons/${lesson.id}`} className="a-link--on-plum">{lesson.title}</Link>
+            <span className="mx-2">/</span>
+            <span>Sửa</span>
+          </>
+        }
+        title="Sửa bài giảng"
+        description={lesson.title}
+      />
       <Card>
         <LessonForm
           mode="edit"

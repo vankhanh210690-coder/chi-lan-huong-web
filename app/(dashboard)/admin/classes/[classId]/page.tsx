@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PageHeader } from "@/components/ui/page-header";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
@@ -65,7 +65,14 @@ export default async function ClassDetailPage({ params, searchParams }: PageProp
         </Link>
       </div>
 
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/admin/classes" className="a-link--on-plum">Lớp</Link>
+            <span className="mx-2">/</span>
+            <span>{cls.name}</span>
+          </>
+        }
         title={cls.name}
         description={<span className="font-mono text-[14px]">{cls.code}</span>}
         actions={

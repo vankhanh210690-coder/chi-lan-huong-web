@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PageHeader } from "@/components/ui/page-header";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { Alert } from "@/components/ui/alert";
 import { getClassById } from "@/lib/classes/queries";
 import { EditClassForm } from "./edit-class-form";
@@ -27,15 +27,16 @@ export default async function EditClassPage({ params }: PageProps) {
 
   return (
     <>
-      <div className="mb-4">
-        <Link
-          href={`/admin/classes/${classId}`}
-          className="text-[14px] font-medium text-[color:var(--color-brand-navy)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] rounded"
-        >
-          ← Quay lại chi tiết lớp
-        </Link>
-      </div>
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/admin/classes" className="a-link--on-plum">Lớp</Link>
+            <span className="mx-2">/</span>
+            <Link href={`/admin/classes/${classId}`} className="a-link--on-plum">{cls.name}</Link>
+            <span className="mx-2">/</span>
+            <span>Sửa</span>
+          </>
+        }
         title="Sửa thông tin lớp"
         description={
           <>

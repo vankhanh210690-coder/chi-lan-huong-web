@@ -1,19 +1,15 @@
 import type { ReactNode } from "react";
 import { requireRole } from "@/lib/auth/require-session";
-import { AppShell } from "@/components/shell/app-shell";
+import { AdminShellV2 } from "@/components/shell/admin-shell-v2";
+
+import "./admin.css";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const ctx = await requireRole(["admin"], "/admin");
-  // Admin space — chỉ admin vào được, không ai preview cross-space ở đây.
+  // Admin space — chỉ admin vào được. UI theo mockup V2 (04/12/2026).
   return (
-    <AppShell
-      role="admin"
-      actualRole={ctx.role}
-      displayName={ctx.fullName}
-      email={ctx.user.email ?? undefined}
-      brand="Lê Viên Lan Hương"
-    >
+    <AdminShellV2 displayName={ctx.fullName} email={ctx.user.email ?? undefined}>
       {children}
-    </AppShell>
+    </AdminShellV2>
   );
 }

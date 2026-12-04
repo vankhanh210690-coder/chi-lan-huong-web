@@ -3,9 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmActionButton } from "@/components/lessons/confirm-action-button";
 import {
@@ -54,7 +53,16 @@ export default async function AdminLessonDetailPage({ params }: PageProps) {
   if (loadError) {
     return (
       <>
-        <PageHeader title="Chi tiết bài giảng" />
+        <AdminPageHeader
+          breadcrumb={
+            <>
+              <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
+              <span className="mx-2">/</span>
+              <span>Chi tiết</span>
+            </>
+          }
+          title="Chi tiết bài giảng"
+        />
         <Alert
           tone={loadError.kind === "denied" ? "warning" : "danger"}
           title="Không tải được bài giảng"
@@ -71,14 +79,19 @@ export default async function AdminLessonDetailPage({ params }: PageProps) {
 
   return (
     <>
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
+            <span className="mx-2">/</span>
+            <span>{lesson.title}</span>
+          </>
+        }
         title={lesson.title}
         description={`Slug: ${lesson.slug} · Kỹ năng: ${labelLessonSkill(lesson.skill)}`}
         actions={
-          <Link href={`/admin/lessons/${lesson.id}/edit`}>
-            <Button variant="secondary" size="md">
-              Chỉnh sửa
-            </Button>
+          <Link href={`/admin/lessons/${lesson.id}/edit`} className="a-btn a-btn--secondary">
+            Chỉnh sửa
           </Link>
         }
       />

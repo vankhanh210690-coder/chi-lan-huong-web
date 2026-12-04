@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PageHeader } from "@/components/ui/page-header";
-import { Button } from "@/components/ui/button";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { Alert } from "@/components/ui/alert";
-import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { EmptyState } from "@/components/ui/empty-state";
 import { listClasses, normalizeFilter } from "@/lib/classes/queries";
 import { formatDate, labelClassStatus } from "@/lib/classes/format";
 import type { ClassListItem } from "@/lib/classes/types";
@@ -47,69 +43,72 @@ export default async function AdminClassesPage({ searchParams }: PageProps) {
 
   return (
     <>
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={<span>Lớp</span>}
         title="Quản lý lớp"
-        description="Xem, tạo và quản lý các lớp học trong hệ thống."
+        description="Theo dõi và vận hành các lớp đang giảng dạy."
         actions={
-          <Link href="/admin/classes/new">
-            <Button variant="primary" size="md">
-              + Tạo lớp mới
-            </Button>
+          <Link href="/admin/classes/new" className="a-btn a-btn--primary">
+            + Tạo lớp mới
           </Link>
         }
       />
 
-      <ClassesFilterBar defaultStatus={filter.status} defaultSearch={filter.search} />
+      <section className="a-panel a-panel--pad">
+        <ClassesFilterBar defaultStatus={filter.status} defaultSearch={filter.search} />
 
-      {loadError && (
-        <Alert tone="danger" title="Không tải được danh sách lớp" className="mt-4">
-          <p>{loadError}</p>
-        </Alert>
-      )}
-
-      {!loadError &&
-        page.items.length === 0 &&
-        filter.search.length === 0 &&
-        filter.status === "all" && (
+        {loadError && (
           <div className="mt-4">
-            <EmptyState
-              title="Chưa có lớp nào"
-              description="Nhấn nút bên trên để tạo lớp đầu tiên."
-              action={
-                <Link href="/admin/classes/new">
-                  <Button variant="primary">Tạo lớp mới</Button>
+            <Alert tone="danger" title="Không tải được danh sách lớp">
+              <p>{loadError}</p>
+            </Alert>
+          </div>
+        )}
+
+        {!loadError &&
+          page.items.length === 0 &&
+          filter.search.length === 0 &&
+          filter.status === "all" && (
+            <div className="mt-4 rounded-[14px] border border-dashed p-6 text-center"
+                 style={{ borderColor: "var(--a-border-cream)", color: "var(--a-text-on-cream-muted)" }}>
+              <p className="font-semibold text-[color:var(--a-text-on-cream)]">Chưa có lớp nào.</p>
+              <p className="mt-1 text-[13px]">Nhấn Tạo lớp mới để bắt đầu.</p>
+              <div className="mt-3">
+                <Link href="/admin/classes/new" className="a-btn a-btn--primary">
+                  Tạo lớp mới
                 </Link>
-              }
-            />
-          </div>
-        )}
+              </div>
+            </div>
+          )}
 
-      {!loadError &&
-        page.items.length === 0 &&
-        (filter.search.length > 0 || filter.status !== "all") && (
-          <div className="mt-4">
-            <EmptyState
-              title="Không có lớp phù hợp"
-              description="Hãy điều chỉnh từ khoá tìm kiếm hoặc bộ lọc trạng thái."
-            />
-          </div>
-        )}
+        {!loadError &&
+          page.items.length === 0 &&
+          (filter.search.length > 0 || filter.status !== "all") && (
+            <div className="mt-4 rounded-[14px] border border-dashed p-6 text-center"
+                 style={{ borderColor: "var(--a-border-cream)", color: "var(--a-text-on-cream-muted)" }}>
+              <p className="font-semibold text-[color:var(--a-text-on-cream)]">
+                Không có lớp phù hợp.
+              </p>
+              <p className="mt-1 text-[13px]">Điều chỉnh từ khoá hoặc trạng thái.</p>
+            </div>
+          )}
 
-      {!loadError && page.items.length > 0 && (
-        <>
-          <ClassesTable items={page.items} />
-          <div className="mt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <p className="text-[14px] text-[color:var(--color-text-muted)]">
-              Tổng:{" "}
-              <span className="font-medium text-[color:var(--color-text-primary)]">
-                {page.total}
-              </span>{" "}
-              lớp
-            </p>
-            <Pagination page={page.page} totalPages={page.totalPages} />
-          </div>
-        </>
-      )}
+        {!loadError && page.items.length > 0 && (
+          <>
+            <ClassesTable items={page.items} />
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[13px] text-[color:var(--a-text-on-cream-muted)]">
+                Tổng:{" "}
+                <span className="font-semibold text-[color:var(--a-text-on-cream)]">
+                  {page.total}
+                </span>{" "}
+                lớp
+              </p>
+              <Pagination page={page.page} totalPages={page.totalPages} />
+            </div>
+          </>
+        )}
+      </section>
     </>
   );
 }
@@ -117,56 +116,47 @@ export default async function AdminClassesPage({ searchParams }: PageProps) {
 function ClassesTable({ items }: { items: ClassListItem[] }) {
   return (
     <>
-      {/* Desktop / tablet — bảng */}
-      <Card padded={false} className="mt-4 hidden md:block overflow-x-auto">
-        <table className="w-full text-[14px]">
-          <thead className="text-left text-[13px] text-[color:var(--color-text-muted)] bg-[color:var(--color-bg)]">
+      <div className="mt-4 hidden md:block overflow-x-auto rounded-[14px] border"
+           style={{ borderColor: "var(--a-border-cream)" }}>
+        <table className="a-table">
+          <thead>
             <tr>
-              <th className="px-4 py-3 font-medium">Mã</th>
-              <th className="px-4 py-3 font-medium">Tên lớp</th>
-              <th className="px-4 py-3 font-medium">Trạng thái</th>
-              <th className="px-4 py-3 font-medium">Giáo viên</th>
-              <th className="px-4 py-3 font-medium">Học viên</th>
-              <th className="px-4 py-3 font-medium">Ngày tạo</th>
-              <th className="px-4 py-3 font-medium sr-only">Thao tác</th>
+              <th>Mã</th>
+              <th>Tên lớp</th>
+              <th>Trạng thái</th>
+              <th>Giáo viên</th>
+              <th>Học viên</th>
+              <th>Ngày tạo</th>
+              <th className="sr-only">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
-              <tr
-                key={item.id}
-                className="border-t border-[color:var(--color-border)] hover:bg-[color:var(--color-bg)]/40"
-              >
-                <td className="px-4 py-3 font-mono text-[13px]">{item.code}</td>
-                <td className="px-4 py-3">
-                  <Link
-                    href={`/admin/classes/${item.id}`}
-                    className="font-medium text-[color:var(--color-brand-navy)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] rounded"
-                  >
+              <tr key={item.id}>
+                <td className="font-mono text-[13px]">{item.code}</td>
+                <td>
+                  <Link href={`/admin/classes/${item.id}`} className="a-link font-semibold">
                     {item.name}
                   </Link>
                 </td>
-                <td className="px-4 py-3">
-                  <StatusBadge tone={item.status === "active" ? "success" : "neutral"}>
+                <td>
+                  <span className={item.status === "active" ? "a-pill a-pill--ok" : "a-pill"}>
                     {labelClassStatus(item.status)}
-                  </StatusBadge>
+                  </span>
                 </td>
-                <td className="px-4 py-3">
+                <td>
                   {item.teacher_names.length === 0 ? (
-                    <span className="text-[color:var(--color-text-muted)]">Chưa có</span>
+                    <span className="text-[color:var(--a-text-on-cream-muted)]">Chưa có</span>
                   ) : (
                     <span>{item.teacher_names.join(", ")}</span>
                   )}
                 </td>
-                <td className="px-4 py-3 tabular-nums">{item.active_student_count}</td>
-                <td className="px-4 py-3 tabular-nums text-[13px] text-[color:var(--color-text-muted)]">
+                <td className="tabular-nums">{item.active_student_count}</td>
+                <td className="tabular-nums text-[13px] text-[color:var(--a-text-on-cream-muted)]">
                   {formatDate(item.created_at)}
                 </td>
-                <td className="px-4 py-3 text-right">
-                  <Link
-                    href={`/admin/classes/${item.id}`}
-                    className="text-[14px] font-medium text-[color:var(--color-brand-navy)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] rounded"
-                  >
+                <td className="text-right">
+                  <Link href={`/admin/classes/${item.id}`} className="a-link text-[14px] font-semibold">
                     Xem →
                   </Link>
                 </td>
@@ -174,49 +164,48 @@ function ClassesTable({ items }: { items: ClassListItem[] }) {
             ))}
           </tbody>
         </table>
-      </Card>
+      </div>
 
-      {/* Mobile — card list */}
-      <div className="mt-4 md:hidden flex flex-col gap-3">
+      <div className="mt-4 flex flex-col gap-3 md:hidden">
         {items.map((item) => (
-          <Card key={item.id} className="flex flex-col gap-2">
+          <div key={item.id} className="a-panel a-panel--pad">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <Link
                   href={`/admin/classes/${item.id}`}
-                  className="font-semibold text-[color:var(--color-brand-navy)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] rounded block truncate"
+                  className="a-link block truncate font-semibold"
                 >
                   {item.name}
                 </Link>
-                <p className="mt-0.5 font-mono text-[13px] text-[color:var(--color-text-muted)]">
+                <p className="mt-0.5 font-mono text-[13px] text-[color:var(--a-text-on-cream-muted)]">
                   {item.code}
                 </p>
               </div>
-              <StatusBadge tone={item.status === "active" ? "success" : "neutral"}>
+              <span className={item.status === "active" ? "a-pill a-pill--ok" : "a-pill"}>
                 {labelClassStatus(item.status)}
-              </StatusBadge>
+              </span>
             </div>
-            <dl className="grid grid-cols-2 gap-2 text-[13px]">
+            <dl className="mt-2 grid grid-cols-2 gap-2 text-[13px]">
               <div>
-                <dt className="text-[color:var(--color-text-muted)]">Giáo viên</dt>
+                <dt className="text-[color:var(--a-text-on-cream-muted)]">Giáo viên</dt>
                 <dd className="mt-0.5">
                   {item.teacher_names.length === 0 ? (
-                    <span className="text-[color:var(--color-text-muted)]">Chưa có</span>
+                    <span className="text-[color:var(--a-text-on-cream-muted)]">Chưa có</span>
                   ) : (
                     item.teacher_names.join(", ")
                   )}
                 </dd>
               </div>
               <div>
-                <dt className="text-[color:var(--color-text-muted)]">Học viên</dt>
+                <dt className="text-[color:var(--a-text-on-cream-muted)]">Học viên</dt>
                 <dd className="mt-0.5 tabular-nums">{item.active_student_count}</dd>
               </div>
               <div className="col-span-2">
-                <dt className="text-[color:var(--color-text-muted)]">Ngày tạo</dt>
+                <dt className="text-[color:var(--a-text-on-cream-muted)]">Ngày tạo</dt>
                 <dd className="mt-0.5 tabular-nums">{formatDate(item.created_at)}</dd>
               </div>
             </dl>
-          </Card>
+          </div>
         ))}
       </div>
     </>

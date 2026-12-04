@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import localFont from "next/font/local";
-import { Roboto, Roboto_Condensed, Roboto_Mono } from "next/font/google";
+import { Noto_Serif, Roboto, Roboto_Condensed, Roboto_Mono } from "next/font/google";
 import "./globals.css";
 
 // LH UI Kit cô Hương cấp 03.12.2026: font Be Vietnam Pro dành cho khối học
@@ -54,6 +54,14 @@ const robotoMono = Roboto_Mono({
   display: "swap",
 });
 
+// Noto Serif cho heading admin V2 — dấu tiếng Việt đầy đủ.
+const notoSerif = Noto_Serif({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "600", "700"],
+  variable: "--font-serif",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: {
     default: "levienlanhuong.com — Luyện Writing",
@@ -74,7 +82,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="vi"
-      className={`h-full antialiased ${roboto.variable} ${robotoCondensed.variable} ${robotoMono.variable} ${beVietnamPro.variable}`}
+      className={`h-full antialiased ${roboto.variable} ${robotoCondensed.variable} ${robotoMono.variable} ${beVietnamPro.variable} ${notoSerif.variable}`}
     >
       <body className="min-h-full flex flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
         {children}

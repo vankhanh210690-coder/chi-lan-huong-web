@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 
-import { Card } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { getClassById } from "@/lib/classes/queries";
 
 import { BulkProvisionForm } from "./bulk-provision-form";
@@ -25,23 +24,26 @@ export default async function BulkProvisionPage({ params }: PageProps) {
 
   return (
     <>
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/admin/classes" className="a-link--on-plum">Lớp</Link>
+            <span className="mx-2">/</span>
+            <Link href={`/admin/classes/${cls.id}`} className="a-link--on-plum">{cls.name}</Link>
+            <span className="mx-2">/</span>
+            <span>Cấp phát</span>
+          </>
+        }
         title={`Cấp phát hàng loạt · ${cls.code}`}
         description="Dán danh sách học viên (họ tên, email, mã HV) → hệ thống tạo tài khoản + thêm vào lớp + trả về mật khẩu ban đầu."
       />
 
-      <Card className="mb-4 flex flex-col gap-1">
-        <div className="text-[14px] text-[color:var(--color-text-muted)]">Lớp</div>
-        <div className="text-[18px] font-semibold text-[color:var(--color-text-primary)]">
+      <div className="a-panel a-panel--pad mb-4">
+        <div className="text-[13px]" style={{ color: "var(--a-text-on-cream-muted)" }}>Lớp</div>
+        <div className="text-[18px] font-semibold" style={{ color: "var(--a-text-on-cream)" }}>
           {cls.code} — {cls.name}
         </div>
-        <Link
-          href={`/admin/classes/${cls.id}`}
-          className="text-[13px] text-[color:var(--color-brand-navy)] hover:underline"
-        >
-          Về trang chi tiết lớp
-        </Link>
-      </Card>
+      </div>
 
       <BulkProvisionForm classId={cls.id} />
     </>
