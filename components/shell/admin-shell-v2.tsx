@@ -24,6 +24,7 @@ import { navForRole } from "./nav-config";
 import { AdminMobileNav } from "./admin-mobile-nav";
 import { AdminSignOut } from "./admin-sign-out";
 import { AdminIcon, NAV_ICON } from "./admin-icons";
+import { UiSkinProvider } from "@/components/ui/ui-skin";
 
 interface AdminShellV2Props {
   displayName: string;
@@ -36,51 +37,61 @@ export function AdminShellV2({ displayName, email, children }: AdminShellV2Props
   const currentPath = usePathname() ?? "/admin";
 
   return (
-    <div className="admin-v2">
-      <a
-        href="#admin-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2"
-      >
-        Bỏ qua điều hướng
-      </a>
+    <UiSkinProvider skin="admin">
+      <div className="admin-v2">
+        <a
+          href="#admin-main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2"
+        >
+          Bỏ qua điều hướng
+        </a>
 
-      <AdminMobileNav
-        items={items}
-        currentPath={currentPath}
-        displayName={displayName}
-        email={email}
-      />
+        <AdminMobileNav
+          items={items}
+          currentPath={currentPath}
+          displayName={displayName}
+          email={email}
+        />
 
-      <div className="admin-v2__layout">
-        <aside className="admin-v2__sidebar hidden lg:flex" aria-label="Điều hướng quản trị">
-          <Link href="/admin" className="admin-v2__brand" aria-label="Về trang tổng quan quản trị">
-            <Image
-              src="/brand/logo.png"
-              alt="levienlanhuong.com — Learn with clarity · Write with confidence"
-              width={2172}
-              height={724}
-              priority
-            />
-          </Link>
+        <div className="admin-v2__layout">
+          <aside className="admin-v2__sidebar hidden lg:flex" aria-label="Điều hướng quản trị">
+            <Link
+              href="/admin"
+              className="admin-v2__brand"
+              aria-label="Về trang tổng quan quản trị"
+            >
+              <Image
+                src="/brand/logo.png"
+                alt="levienlanhuong.com — Learn with clarity · Write with confidence"
+                width={2172}
+                height={724}
+                priority
+              />
+            </Link>
 
-          <hr className="admin-v2__gold-rule" />
+            <hr className="admin-v2__gold-rule" />
 
-          <nav className="admin-v2__nav" aria-label="Danh mục quản trị">
-            {items.map((item) => (
-              <AdminNavLink key={item.href} item={item} active={isActive(currentPath, item.href)} />
-            ))}
-          </nav>
+            <nav className="admin-v2__nav" aria-label="Danh mục quản trị">
+              {items.map((item) => (
+                <AdminNavLink
+                  key={item.href}
+                  item={item}
+                  active={isActive(currentPath, item.href)}
+                />
+              ))}
+            </nav>
 
-          <hr className="admin-v2__gold-rule" />
+            <hr className="admin-v2__gold-rule" />
 
-          <AdminUserMenu displayName={displayName} email={email} />
-        </aside>
+            <AdminUserMenu displayName={displayName} email={email} />
+          </aside>
 
-        <main id="admin-main" className="admin-v2__main min-w-0">
-          {children}
-        </main>
+          <main id="admin-main" className="admin-v2__main min-w-0">
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </UiSkinProvider>
   );
 }
 

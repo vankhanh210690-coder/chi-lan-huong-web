@@ -16,7 +16,8 @@
  */
 
 @layer components {
-  .admin-v2 {
+  .admin-v2,
+  .admin-v2-portal {
     /* Tím thương hiệu */
     --a-plum-950: #1c0630;
     --a-plum-900: #250a3d;
@@ -226,7 +227,7 @@
   }
 
   /* Avatar tròn lavender (QT) */
-  .admin-v2 .a-avatar,
+  :is(.admin-v2, .admin-v2-portal) .a-avatar,
   .admin-v2__user-avatar {
     width: 40px;
     height: 40px;
@@ -241,7 +242,7 @@
     flex: 0 0 40px;
   }
 
-  .admin-v2 .a-avatar--sm {
+  :is(.admin-v2, .admin-v2-portal) .a-avatar--sm {
     width: 34px;
     height: 34px;
     flex-basis: 34px;
@@ -369,7 +370,7 @@
   }
 
   /* Section heading trên nền tím (vd. "Truy cập nhanh") */
-  .admin-v2 .a-section-title {
+  :is(.admin-v2, .admin-v2-portal) .a-section-title {
     display: flex;
     align-items: center;
     gap: 18px;
@@ -380,7 +381,7 @@
     margin: 0 0 14px;
   }
 
-  .admin-v2 .a-section-title::after {
+  :is(.admin-v2, .admin-v2-portal) .a-section-title::after {
     content: "";
     flex: 1;
     height: 1px;
@@ -388,14 +389,14 @@
   }
 
   @media (min-width: 1024px) {
-    .admin-v2 .a-section-title {
+    :is(.admin-v2, .admin-v2-portal) .a-section-title {
       font-size: 30px;
     }
   }
 
   /* ------------------------------------------------- Notice (dải vàng) */
 
-  .admin-v2 .a-notice {
+  :is(.admin-v2, .admin-v2-portal) .a-notice {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -408,16 +409,16 @@
     box-shadow: 0 2px 10px rgba(20, 5, 40, 0.15);
   }
 
-  .admin-v2 .a-notice--inline {
+  :is(.admin-v2, .admin-v2-portal) .a-notice--inline {
     display: inline-flex;
   }
 
-  .admin-v2 .a-notice svg {
+  :is(.admin-v2, .admin-v2-portal) .a-notice svg {
     flex: 0 0 auto;
   }
 
   /* Dải thông tin mờ ở chân trang (trên nền tím) */
-  .admin-v2 .a-info-bar {
+  :is(.admin-v2, .admin-v2-portal) .a-info-bar {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -430,7 +431,7 @@
   }
 
   /* Dải thông tin lavender trong panel kem */
-  .admin-v2 .a-info-bar--lav {
+  :is(.admin-v2, .admin-v2-portal) .a-info-bar--lav {
     background: var(--a-lav-100);
     border-color: var(--a-lav-200);
     color: var(--a-text-on-cream);
@@ -438,7 +439,7 @@
 
   /* ------------------------------------------------- Panels */
 
-  .admin-v2 .a-panel {
+  :is(.admin-v2, .admin-v2-portal) .a-panel {
     background: var(--a-cream-50);
     border: 1px solid var(--a-border-cream);
     border-radius: var(--a-radius-panel);
@@ -446,17 +447,17 @@
     box-shadow: var(--a-shadow-panel);
   }
 
-  .admin-v2 .a-panel--pad {
+  :is(.admin-v2, .admin-v2-portal) .a-panel--pad {
     padding: 18px;
   }
 
   @media (min-width: 640px) {
-    .admin-v2 .a-panel--pad {
+    :is(.admin-v2, .admin-v2-portal) .a-panel--pad {
       padding: 22px 24px;
     }
   }
 
-  .admin-v2 .a-panel__title {
+  :is(.admin-v2, .admin-v2-portal) .a-panel__title {
     font-family: var(--font-serif), Georgia, "Times New Roman", serif;
     font-weight: 700;
     font-size: 20px;
@@ -466,29 +467,29 @@
   }
 
   @media (min-width: 1024px) {
-    .admin-v2 .a-panel__title {
+    :is(.admin-v2, .admin-v2-portal) .a-panel__title {
       font-size: 24px;
     }
   }
 
-  .admin-v2 .a-panel__title--lg {
+  :is(.admin-v2, .admin-v2-portal) .a-panel__title--lg {
     font-size: 26px;
   }
 
   @media (min-width: 1024px) {
-    .admin-v2 .a-panel__title--lg {
+    :is(.admin-v2, .admin-v2-portal) .a-panel__title--lg {
       font-size: 34px;
     }
   }
 
-  .admin-v2 .a-panel__subtitle {
+  :is(.admin-v2, .admin-v2-portal) .a-panel__subtitle {
     font-size: 14px;
     color: var(--a-text-on-cream-muted);
     margin: 0 0 14px;
   }
 
   /* Header panel có icon + vạch vàng (Cảnh báo vận hành, Việc cần xử lý) */
-  .admin-v2 .a-panel__head {
+  :is(.admin-v2, .admin-v2-portal) .a-panel__head {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -501,14 +502,14 @@
   }
 
   @media (min-width: 1024px) {
-    .admin-v2 .a-panel__head {
+    :is(.admin-v2, .admin-v2-portal) .a-panel__head {
       font-size: 22px;
     }
   }
 
   /* ------------------------------------------------- Buttons */
 
-  .admin-v2 .a-btn {
+  :is(.admin-v2, .admin-v2-portal) .a-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -529,97 +530,101 @@
     border: 1px solid transparent;
   }
 
-  .admin-v2 .a-btn--sm {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--sm {
     min-height: 36px;
     padding: 0 14px;
     font-size: 14px;
   }
 
-  .admin-v2 .a-btn--lg {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--lg {
     min-height: 50px;
     padding: 0 24px;
     font-size: 17px;
   }
 
-  .admin-v2 .a-btn--block {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--block {
     width: 100%;
   }
 
-  .admin-v2 .a-btn:focus-visible {
+  :is(.admin-v2, .admin-v2-portal) .a-btn:focus-visible {
     outline: 2px solid var(--a-plum-400);
     outline-offset: 2px;
   }
 
-  .admin-v2 .a-btn:disabled,
-  .admin-v2 .a-btn[aria-disabled="true"] {
+  :is(.admin-v2, .admin-v2-portal) .a-btn:disabled,
+  :is(.admin-v2, .admin-v2-portal) .a-btn[aria-disabled="true"] {
     opacity: 0.55;
     cursor: not-allowed;
   }
 
-  .admin-v2 .a-btn--primary {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--primary {
     background: var(--a-gold);
     color: var(--a-gold-ink);
     border-color: var(--a-gold-dark);
     box-shadow: 0 2px 8px rgba(199, 149, 54, 0.35);
   }
 
-  .admin-v2 .a-btn--primary:hover:not(:disabled):not([aria-disabled="true"]) {
+  :is(.admin-v2, .admin-v2-portal)
+    .a-btn--primary:hover:not(:disabled):not([aria-disabled="true"]) {
     background: var(--a-gold-light);
   }
 
-  .admin-v2 .a-btn--secondary {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--secondary {
     background: #ffffff;
     color: var(--a-text-on-cream);
     border-color: var(--a-border-lav);
   }
 
-  .admin-v2 .a-btn--secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+  :is(.admin-v2, .admin-v2-portal)
+    .a-btn--secondary:hover:not(:disabled):not([aria-disabled="true"]) {
     background: var(--a-lav-50);
   }
 
-  .admin-v2 .a-btn--ghost {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--ghost {
     background: transparent;
     color: var(--a-plum-600);
     border-color: transparent;
   }
 
-  .admin-v2 .a-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
     background: rgba(93, 36, 135, 0.08);
   }
 
-  .admin-v2 .a-btn--danger {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--danger {
     background: var(--a-danger);
     color: #ffffff;
     border-color: var(--a-danger);
   }
 
-  .admin-v2 .a-btn--danger:hover:not(:disabled):not([aria-disabled="true"]) {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--danger:hover:not(:disabled):not([aria-disabled="true"]) {
     filter: brightness(1.05);
   }
 
   /* Nút viền đỏ (Khoá tài khoản) */
-  .admin-v2 .a-btn--danger-outline {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--danger-outline {
     background: #ffffff;
     color: var(--a-danger);
     border-color: rgba(192, 57, 43, 0.55);
   }
 
-  .admin-v2 .a-btn--danger-outline:hover:not(:disabled):not([aria-disabled="true"]) {
+  :is(.admin-v2, .admin-v2-portal)
+    .a-btn--danger-outline:hover:not(:disabled):not([aria-disabled="true"]) {
     background: var(--a-danger-bg);
   }
 
-  .admin-v2 .a-btn--on-plum {
+  :is(.admin-v2, .admin-v2-portal) .a-btn--on-plum {
     background: rgba(255, 255, 255, 0.1);
     color: var(--a-text-on-plum);
     border-color: rgba(255, 255, 255, 0.22);
   }
 
-  .admin-v2 .a-btn--on-plum:hover:not(:disabled):not([aria-disabled="true"]) {
+  :is(.admin-v2, .admin-v2-portal)
+    .a-btn--on-plum:hover:not(:disabled):not([aria-disabled="true"]) {
     background: rgba(255, 255, 255, 0.16);
   }
 
   /* Nút icon vuông (sửa / thêm thao tác trong bảng) */
-  .admin-v2 .a-icon-btn {
+  :is(.admin-v2, .admin-v2-portal) .a-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -633,23 +638,23 @@
     transition: background 150ms ease;
   }
 
-  .admin-v2 .a-icon-btn:hover:not(:disabled) {
+  :is(.admin-v2, .admin-v2-portal) .a-icon-btn:hover:not(:disabled) {
     background: var(--a-lav-50);
   }
 
-  .admin-v2 .a-icon-btn--bare {
+  :is(.admin-v2, .admin-v2-portal) .a-icon-btn--bare {
     border-color: transparent;
     background: transparent;
   }
 
-  .admin-v2 .a-icon-btn:focus-visible {
+  :is(.admin-v2, .admin-v2-portal) .a-icon-btn:focus-visible {
     outline: 2px solid var(--a-plum-400);
     outline-offset: 2px;
   }
 
   /* ------------------------------------------------- Pills / Badges */
 
-  .admin-v2 .a-pill {
+  :is(.admin-v2, .admin-v2-portal) .a-pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -665,7 +670,7 @@
   }
 
   /* Pill trạng thái có chấm tròn phía trước */
-  .admin-v2 .a-pill--dot::before {
+  :is(.admin-v2, .admin-v2-portal) .a-pill--dot::before {
     content: "";
     width: 7px;
     height: 7px;
@@ -673,33 +678,33 @@
     background: currentColor;
   }
 
-  .admin-v2 .a-pill--ok {
+  :is(.admin-v2, .admin-v2-portal) .a-pill--ok {
     background: var(--a-ok-bg);
     color: var(--a-ok);
   }
 
-  .admin-v2 .a-pill--warn {
+  :is(.admin-v2, .admin-v2-portal) .a-pill--warn {
     background: var(--a-warn-bg);
     color: var(--a-warn);
   }
 
-  .admin-v2 .a-pill--danger {
+  :is(.admin-v2, .admin-v2-portal) .a-pill--danger {
     background: var(--a-danger-bg);
     color: var(--a-danger);
   }
 
-  .admin-v2 .a-pill--muted {
+  :is(.admin-v2, .admin-v2-portal) .a-pill--muted {
     background: var(--a-muted-bg);
     color: var(--a-muted);
   }
 
-  .admin-v2 .a-pill--gold {
+  :is(.admin-v2, .admin-v2-portal) .a-pill--gold {
     background: var(--a-gold-soft);
     color: var(--a-gold-ink);
   }
 
   /* Chip lọc (Tất cả / Life Pre-Int / CEFR A2…) */
-  .admin-v2 .a-chip {
+  :is(.admin-v2, .admin-v2-portal) .a-chip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -715,12 +720,12 @@
     white-space: nowrap;
   }
 
-  .admin-v2 .a-chip:hover {
+  :is(.admin-v2, .admin-v2-portal) .a-chip:hover {
     background: var(--a-lav-100);
   }
 
-  .admin-v2 .a-chip[aria-current="true"],
-  .admin-v2 .a-chip[aria-pressed="true"] {
+  :is(.admin-v2, .admin-v2-portal) .a-chip[aria-current="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-chip[aria-pressed="true"] {
     background: var(--a-gold);
     border-color: var(--a-gold-dark);
     color: var(--a-gold-ink);
@@ -730,18 +735,18 @@
   /* ------------------------------------------------- Tabs */
 
   /* Tab dạng thanh nền kem, mục active tô tím (Cài đặt, Lớp) */
-  .admin-v2 .a-tabs {
+  :is(.admin-v2, .admin-v2-portal) .a-tabs {
     display: flex;
     gap: 6px;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
-  .admin-v2 .a-tabs::-webkit-scrollbar {
+  :is(.admin-v2, .admin-v2-portal) .a-tabs::-webkit-scrollbar {
     display: none;
   }
 
-  .admin-v2 .a-tabs--bar {
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--bar {
     padding: 10px 12px;
     background: var(--a-cream-50);
     border: 1px solid var(--a-border-cream);
@@ -749,7 +754,7 @@
     box-shadow: var(--a-shadow-panel);
   }
 
-  .admin-v2 .a-tab {
+  :is(.admin-v2, .admin-v2-portal) .a-tab {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -766,41 +771,41 @@
     cursor: pointer;
   }
 
-  .admin-v2 .a-tab:hover {
+  :is(.admin-v2, .admin-v2-portal) .a-tab:hover {
     background: var(--a-lav-50);
   }
 
-  .admin-v2 .a-tab[aria-selected="true"],
-  .admin-v2 .a-tab[aria-current="page"],
-  .admin-v2 .a-tab[aria-current="true"] {
+  :is(.admin-v2, .admin-v2-portal) .a-tab[aria-selected="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-tab[aria-current="page"],
+  :is(.admin-v2, .admin-v2-portal) .a-tab[aria-current="true"] {
     background: var(--a-plum-500);
     color: #ffffff;
     font-weight: 600;
   }
 
   /* Tab nhạt (lavender) — "Tất cả (3) / Giáo viên (1)", "Chờ duyệt (3)" */
-  .admin-v2 .a-tabs--soft .a-tab[aria-selected="true"],
-  .admin-v2 .a-tabs--soft .a-tab[aria-current="page"],
-  .admin-v2 .a-tabs--soft .a-tab[aria-current="true"] {
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--soft .a-tab[aria-selected="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--soft .a-tab[aria-current="page"],
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--soft .a-tab[aria-current="true"] {
     background: var(--a-lav-200);
     color: var(--a-plum-700);
   }
 
   /* Tab gạch chân vàng bên dưới cả dải */
-  .admin-v2 .a-tabs--rule {
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--rule {
     border-bottom: 1px solid var(--a-gold-line);
     padding-bottom: 6px;
   }
 
   /* Segmented (Tuần / Tháng) */
-  .admin-v2 .a-segment {
+  :is(.admin-v2, .admin-v2-portal) .a-segment {
     display: inline-flex;
     padding: 4px;
     border-radius: 10px;
     background: var(--a-lav-100);
   }
 
-  .admin-v2 .a-segment > * {
+  :is(.admin-v2, .admin-v2-portal) .a-segment > * {
     min-height: 36px;
     padding: 0 20px;
     border-radius: 8px;
@@ -814,15 +819,15 @@
     background: transparent;
   }
 
-  .admin-v2 .a-segment > [aria-pressed="true"],
-  .admin-v2 .a-segment > [aria-current="true"] {
+  :is(.admin-v2, .admin-v2-portal) .a-segment > [aria-pressed="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-segment > [aria-current="true"] {
     background: var(--a-plum-500);
     color: #ffffff;
   }
 
   /* ------------------------------------------------- Table */
 
-  .admin-v2 .a-table-wrap {
+  :is(.admin-v2, .admin-v2-portal) .a-table-wrap {
     border: 1px solid var(--a-border-lav);
     border-radius: 12px;
     overflow: hidden;
@@ -830,7 +835,7 @@
     background: #fffdfa;
   }
 
-  .admin-v2 .a-table {
+  :is(.admin-v2, .admin-v2-portal) .a-table {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
@@ -838,7 +843,7 @@
     color: var(--a-text-on-cream);
   }
 
-  .admin-v2 .a-table thead th {
+  :is(.admin-v2, .admin-v2-portal) .a-table thead th {
     background: var(--a-lav-100);
     color: var(--a-text-on-cream);
     font-weight: 700;
@@ -849,36 +854,36 @@
     white-space: nowrap;
   }
 
-  .admin-v2 .a-table tbody td {
+  :is(.admin-v2, .admin-v2-portal) .a-table tbody td {
     padding: 13px 18px;
     border-bottom: 1px solid var(--a-border-lav);
     vertical-align: middle;
   }
 
-  .admin-v2 .a-table tbody tr:last-child td {
+  :is(.admin-v2, .admin-v2-portal) .a-table tbody tr:last-child td {
     border-bottom: none;
   }
 
-  .admin-v2 .a-table tbody tr:hover {
+  :is(.admin-v2, .admin-v2-portal) .a-table tbody tr:hover {
     background: var(--a-lav-50);
   }
 
-  .admin-v2 .a-table tbody tr[aria-selected="true"] {
+  :is(.admin-v2, .admin-v2-portal) .a-table tbody tr[aria-selected="true"] {
     background: var(--a-lav-100);
   }
 
-  .admin-v2 .a-table .a-cell-strong {
+  :is(.admin-v2, .admin-v2-portal) .a-table .a-cell-strong {
     font-weight: 700;
   }
 
-  .admin-v2 .a-table .a-cell-sub {
+  :is(.admin-v2, .admin-v2-portal) .a-table .a-cell-sub {
     font-size: 13px;
     color: var(--a-text-on-cream-muted);
   }
 
   /* ------------------------------------------------- Fields */
 
-  .admin-v2 .a-field {
+  :is(.admin-v2, .admin-v2-portal) .a-field {
     display: block;
     width: 100%;
     padding: 10px 14px;
@@ -893,7 +898,7 @@
       box-shadow 150ms ease;
   }
 
-  .admin-v2 select.a-field {
+  :is(.admin-v2, .admin-v2-portal) select.a-field {
     appearance: none;
     padding-right: 40px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232d0f4a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -902,34 +907,34 @@
     background-size: 18px;
   }
 
-  .admin-v2 .a-field::placeholder {
+  :is(.admin-v2, .admin-v2-portal) .a-field::placeholder {
     color: #9a8ca8;
   }
 
-  .admin-v2 .a-field:focus {
+  :is(.admin-v2, .admin-v2-portal) .a-field:focus {
     outline: none;
     border-color: var(--a-plum-400);
     box-shadow: 0 0 0 3px rgba(116, 52, 163, 0.16);
   }
 
-  .admin-v2 .a-field:disabled {
+  :is(.admin-v2, .admin-v2-portal) .a-field:disabled {
     background: #f6f2f8;
     color: #8d8199;
     cursor: not-allowed;
   }
 
-  .admin-v2 textarea.a-field {
+  :is(.admin-v2, .admin-v2-portal) textarea.a-field {
     min-height: 92px;
     resize: vertical;
   }
 
   /* Ô tìm kiếm có icon kính lúp */
-  .admin-v2 .a-search {
+  :is(.admin-v2, .admin-v2-portal) .a-search {
     position: relative;
     display: block;
   }
 
-  .admin-v2 .a-search > svg {
+  :is(.admin-v2, .admin-v2-portal) .a-search > svg {
     position: absolute;
     left: 14px;
     top: 50%;
@@ -938,11 +943,11 @@
     pointer-events: none;
   }
 
-  .admin-v2 .a-search > .a-field {
+  :is(.admin-v2, .admin-v2-portal) .a-search > .a-field {
     padding-left: 44px;
   }
 
-  .admin-v2 .a-label {
+  :is(.admin-v2, .admin-v2-portal) .a-label {
     display: block;
     font-size: 15px;
     font-weight: 700;
@@ -950,17 +955,17 @@
     margin-bottom: 6px;
   }
 
-  .admin-v2 .a-label .a-req {
+  :is(.admin-v2, .admin-v2-portal) .a-label .a-req {
     color: var(--a-danger);
     margin-left: 2px;
   }
 
-  .admin-v2 .a-help {
+  :is(.admin-v2, .admin-v2-portal) .a-help {
     font-size: 13px;
     color: var(--a-text-on-cream-muted);
   }
 
-  .admin-v2 .a-check {
+  :is(.admin-v2, .admin-v2-portal) .a-check {
     width: 20px;
     height: 20px;
     accent-color: var(--a-plum-500);
@@ -969,19 +974,19 @@
 
   /* ------------------------------------------------- Stat card */
 
-  .admin-v2 .a-stat {
+  :is(.admin-v2, .admin-v2-portal) .a-stat {
     display: flex;
     flex-direction: column;
     gap: 2px;
     padding: 18px 20px;
   }
 
-  .admin-v2 .a-stat__label {
+  :is(.admin-v2, .admin-v2-portal) .a-stat__label {
     font-size: 15px;
     color: var(--a-text-on-cream);
   }
 
-  .admin-v2 .a-stat__value {
+  :is(.admin-v2, .admin-v2-portal) .a-stat__value {
     font-family: var(--font-serif), Georgia, serif;
     font-size: 34px;
     font-weight: 700;
@@ -991,7 +996,7 @@
   }
 
   /* Ô icon vuông lavender (KPI, empty) */
-  .admin-v2 .a-tile-icon {
+  :is(.admin-v2, .admin-v2-portal) .a-tile-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1005,7 +1010,7 @@
 
   /* ------------------------------------------------- Empty state */
 
-  .admin-v2 .a-empty {
+  :is(.admin-v2, .admin-v2-portal) .a-empty {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1014,7 +1019,7 @@
     padding: 14px 12px 8px;
   }
 
-  .admin-v2 .a-empty__title {
+  :is(.admin-v2, .admin-v2-portal) .a-empty__title {
     font-size: 18px;
     font-weight: 700;
     color: var(--a-text-on-cream);
@@ -1022,25 +1027,25 @@
   }
 
   @media (min-width: 1024px) {
-    .admin-v2 .a-empty__title {
+    :is(.admin-v2, .admin-v2-portal) .a-empty__title {
       font-size: 24px;
     }
   }
 
-  .admin-v2 .a-empty__desc {
+  :is(.admin-v2, .admin-v2-portal) .a-empty__desc {
     font-size: 14px;
     color: var(--a-text-on-cream-muted);
   }
 
   @media (min-width: 1024px) {
-    .admin-v2 .a-empty__desc {
+    :is(.admin-v2, .admin-v2-portal) .a-empty__desc {
       font-size: 17px;
     }
   }
 
   /* ------------------------------------------------- Quick link card */
 
-  .admin-v2 .a-quick {
+  :is(.admin-v2, .admin-v2-portal) .a-quick {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -1060,95 +1065,95 @@
   }
 
   @media (min-width: 1024px) {
-    .admin-v2 .a-quick {
+    :is(.admin-v2, .admin-v2-portal) .a-quick {
       min-height: 82px;
       font-size: 17px;
     }
   }
 
-  .admin-v2 .a-quick:hover {
+  :is(.admin-v2, .admin-v2-portal) .a-quick:hover {
     background: #ffffff;
   }
 
-  .admin-v2 .a-quick:focus-visible {
+  :is(.admin-v2, .admin-v2-portal) .a-quick:focus-visible {
     outline: 2px solid var(--a-gold);
     outline-offset: 2px;
   }
 
-  .admin-v2 .a-quick > svg:last-child {
+  :is(.admin-v2, .admin-v2-portal) .a-quick > svg:last-child {
     margin-left: auto;
   }
 
   /* ------------------------------------------------- Mobile card list */
 
-  .admin-v2 .a-card-item {
+  :is(.admin-v2, .admin-v2-portal) .a-card-item {
     border: 1px solid var(--a-border-lav);
     border-radius: 12px;
     background: #fffdfa;
     padding: 12px 14px;
   }
 
-  .admin-v2 .a-card-item[aria-selected="true"],
-  .admin-v2 .a-card-item[aria-current="true"] {
+  :is(.admin-v2, .admin-v2-portal) .a-card-item[aria-selected="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-card-item[aria-current="true"] {
     background: var(--a-lav-100);
     border-color: var(--a-lav-300);
   }
 
   /* Danh sách key/value (Thông tin lớp, chi tiết sự kiện) */
-  .admin-v2 .a-kv {
+  :is(.admin-v2, .admin-v2-portal) .a-kv {
     display: grid;
     grid-template-columns: minmax(110px, 38%) 1fr;
   }
 
-  .admin-v2 .a-kv > dt,
-  .admin-v2 .a-kv > dd {
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dt,
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dd {
     padding: 14px 4px;
     border-bottom: 1px solid var(--a-border-cream);
     margin: 0;
   }
 
-  .admin-v2 .a-kv > dt {
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dt {
     font-weight: 700;
   }
 
-  .admin-v2 .a-kv > dt:last-of-type,
-  .admin-v2 .a-kv > dd:last-of-type {
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dt:last-of-type,
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dd:last-of-type {
     border-bottom: 0;
   }
 
   /* ------------------------------------------------- Misc helpers */
 
-  .admin-v2 .a-link {
+  :is(.admin-v2, .admin-v2-portal) .a-link {
     color: var(--a-plum-600);
     font-weight: 600;
     text-decoration: none;
   }
 
-  .admin-v2 .a-link:hover {
+  :is(.admin-v2, .admin-v2-portal) .a-link:hover {
     color: var(--a-plum-500);
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 
-  .admin-v2 .a-link--on-plum {
+  :is(.admin-v2, .admin-v2-portal) .a-link--on-plum {
     color: var(--a-text-on-plum);
   }
 
-  .admin-v2 .a-link--on-plum:hover {
+  :is(.admin-v2, .admin-v2-portal) .a-link--on-plum:hover {
     color: var(--a-gold-light);
   }
 
-  .admin-v2 .a-divider {
+  :is(.admin-v2, .admin-v2-portal) .a-divider {
     height: 1px;
     background: var(--a-border-cream);
     margin: 12px 0;
   }
 
-  .admin-v2 .a-divider--gold {
+  :is(.admin-v2, .admin-v2-portal) .a-divider--gold {
     background: var(--a-gold-line);
   }
 
-  .admin-v2 .a-muted {
+  :is(.admin-v2, .admin-v2-portal) .a-muted {
     color: var(--a-text-on-cream-muted);
   }
 
@@ -1160,66 +1165,66 @@
   /* ------------------------------------------------- Biến thể bổ sung (V3.1) */
 
   /* Tab trên nền tím (Điều phối duyệt) */
-  .admin-v2 .a-tabs--on-plum .a-tab {
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab {
     color: var(--a-text-on-plum);
   }
 
-  .admin-v2 .a-tabs--on-plum .a-tab:hover {
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab:hover {
     background: rgba(255, 255, 255, 0.08);
   }
 
-  .admin-v2 .a-tabs--on-plum .a-tab[aria-selected="true"],
-  .admin-v2 .a-tabs--on-plum .a-tab[aria-current="page"],
-  .admin-v2 .a-tabs--on-plum .a-tab[aria-current="true"] {
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab[aria-selected="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab[aria-current="page"],
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab[aria-current="true"] {
     background: var(--a-lav-200);
     color: var(--a-plum-700);
   }
 
   /* Tab viền (chưa chọn: nền trắng, viền lavender) — chi tiết lớp */
-  .admin-v2 .a-tabs--outline .a-tab {
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--outline .a-tab {
     background: #ffffff;
     border-color: var(--a-border-lav);
   }
 
   /* Tiêu đề panel cỡ vừa (panel bên ~320px) */
-  .admin-v2 .a-panel__title--md {
+  :is(.admin-v2, .admin-v2-portal) .a-panel__title--md {
     font-size: 22px;
   }
 
   @media (min-width: 1024px) {
-    .admin-v2 .a-panel__title--md {
+    :is(.admin-v2, .admin-v2-portal) .a-panel__title--md {
       font-size: 28px;
     }
   }
 
-  .admin-v2 .a-pill--sm {
+  :is(.admin-v2, .admin-v2-portal) .a-pill--sm {
     padding: 2px 8px;
     font-size: 12px;
   }
 
-  .admin-v2 .a-chip--sm {
+  :is(.admin-v2, .admin-v2-portal) .a-chip--sm {
     min-height: 32px;
     padding: 0 14px;
     font-size: 14px;
   }
 
-  .admin-v2 .a-kv > dd {
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dd {
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  .admin-v2 .a-link--on-plum {
+  :is(.admin-v2, .admin-v2-portal) .a-link--on-plum {
     font-weight: 600;
     text-decoration: none;
   }
 
-  .admin-v2 .a-segment > :disabled {
+  :is(.admin-v2, .admin-v2-portal) .a-segment > :disabled {
     opacity: 0.55;
     cursor: not-allowed;
   }
 
   /* Ô vuông màu cho chú thích biểu đồ */
-  .admin-v2 .a-legend-swatch {
+  :is(.admin-v2, .admin-v2-portal) .a-legend-swatch {
     display: inline-block;
     width: 14px;
     height: 14px;
@@ -1227,17 +1232,121 @@
     background: var(--a-plum-500);
   }
 
-  .admin-v2 .a-legend-swatch--soft {
+  :is(.admin-v2, .admin-v2-portal) .a-legend-swatch--soft {
     background: var(--a-lav-300);
   }
 
   /* Hàng cuộn ngang (chip, tab) không hiện thanh cuộn */
-  .admin-v2 .a-scroll-x {
+  :is(.admin-v2, .admin-v2-portal) .a-scroll-x {
     overflow-x: auto;
     scrollbar-width: none;
   }
 
-  .admin-v2 .a-scroll-x::-webkit-scrollbar {
+  :is(.admin-v2, .admin-v2-portal) .a-scroll-x::-webkit-scrollbar {
     display: none;
+  }
+
+  /* ------------------------------------------------- Dialog (portal) */
+
+  /*
+   * components/ui/dialog.tsx render qua portal ra <body>, ngoài `.admin-v2`.
+   * Khi mở trong trang admin, lớp phủ mang class `.admin-v2-portal` để nhận
+   * token V3, và ghi đè token chung của globals.css để nội dung cũ (Alert,
+   * Input, Select, ô thông tin…) tự đổi sang tông kem / tím.
+   */
+  .admin-v2-portal {
+    --color-primary: var(--a-plum-600);
+    --color-primary-hover: var(--a-plum-700);
+    --color-primary-soft: var(--a-lav-50);
+    --color-brand-navy: var(--a-plum-600);
+    --color-brand-navy-hover: var(--a-plum-700);
+    --color-brand-navy-active: var(--a-plum-800);
+    --color-brand-navy-tint: var(--a-lav-100);
+    --color-surface: #ffffff;
+    --color-bg: var(--a-cream-100);
+    --color-border: var(--a-border-cream);
+    --color-text-primary: var(--a-text-on-cream);
+    --color-text-muted: var(--a-text-on-cream-muted);
+    --color-focus-ring: var(--a-plum-400);
+    color: var(--a-text-on-cream);
+  }
+
+  .a-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+    background: rgba(28, 6, 48, 0.62);
+    backdrop-filter: blur(3px);
+  }
+
+  @media (min-width: 640px) {
+    .a-dialog-backdrop {
+      align-items: center;
+      padding: 24px;
+    }
+  }
+
+  .admin-v2-portal .a-dialog {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    background: var(--a-cream-50);
+    border: 1px solid var(--a-border-cream);
+    border-top: 4px solid var(--a-gold);
+    border-radius: var(--a-radius-panel);
+    box-shadow:
+      0 2px 6px rgba(20, 5, 40, 0.18),
+      0 24px 60px rgba(20, 5, 40, 0.45);
+    outline: none;
+  }
+
+  .admin-v2-portal .a-dialog__head {
+    padding: 22px 24px 16px;
+    border-bottom: 1px solid var(--a-gold-line);
+  }
+
+  .admin-v2-portal .a-dialog__title {
+    font-family: var(--font-serif);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--a-plum-800);
+  }
+
+  .admin-v2-portal .a-dialog__desc {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--a-text-on-cream-muted);
+  }
+
+  .admin-v2-portal .a-dialog__body {
+    flex: 1 1 auto;
+    padding: 20px 24px;
+    font-size: 15px;
+  }
+
+  .admin-v2-portal .a-dialog__foot {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+    padding: 16px 24px;
+    background: var(--a-cream-100);
+    border-top: 1px solid var(--a-border-cream);
+    border-radius: 0 0 var(--a-radius-panel) var(--a-radius-panel);
+  }
+
+  @media (min-width: 640px) {
+    .admin-v2-portal .a-dialog__foot {
+      flex-direction: row;
+      justify-content: flex-end;
+    }
   }
 }
