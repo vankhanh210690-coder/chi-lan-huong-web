@@ -27,7 +27,10 @@ export async function loadAllSettings(): Promise<LoadedSetting[]> {
     .select("key, value, updated_at, updated_by");
   if (error) throw new SettingsError(error.message);
 
-  const rowByKey = new Map<string, { value: unknown; updated_at: string; updated_by: string | null }>();
+  const rowByKey = new Map<
+    string,
+    { value: unknown; updated_at: string; updated_by: string | null }
+  >();
   for (const r of data ?? []) {
     rowByKey.set(r.key as string, {
       value: r.value,

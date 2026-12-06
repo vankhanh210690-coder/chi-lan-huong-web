@@ -86,16 +86,14 @@ export async function updateSettingAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
-    .from("system_settings")
-    .upsert(
-      {
-        key,
-        value: wrapValue(value),
-        updated_by: ctx.user.id,
-      },
-      { onConflict: "key" },
-    );
+  const { error } = await supabase.from("system_settings").upsert(
+    {
+      key,
+      value: wrapValue(value),
+      updated_by: ctx.user.id,
+    },
+    { onConflict: "key" },
+  );
 
   if (error) {
     return { kind: "error", key, message: `Không lưu được: ${error.message}` };

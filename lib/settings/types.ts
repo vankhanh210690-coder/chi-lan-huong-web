@@ -56,8 +56,7 @@ export const SETTINGS_SCHEMA: SettingSchema[] = [
   {
     key: "maintenance.enabled",
     label: "Bật bảo trì",
-    description:
-      "Khi bật, học viên/giáo viên thấy thông báo bảo trì; admin vẫn vào được để xử lý.",
+    description: "Khi bật, học viên/giáo viên thấy thông báo bảo trì; admin vẫn vào được để xử lý.",
     kind: "boolean",
     default: false,
     group: "maintenance",

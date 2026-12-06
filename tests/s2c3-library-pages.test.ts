@@ -191,19 +191,14 @@ describe("Admin + Teacher giữ chức năng quản lý (vòng 2 không được
     });
     it(`/${role}/lessons: có nhánh empty state khi list rỗng`, () => {
       // Admin V2 dùng inline panel kem; teacher giữ <EmptyState>. Kiểm cả hai.
-      const hasEmpty =
-        /<EmptyState\b/.test(src) ||
-        /page\.items\.length\s*===\s*0/.test(src);
+      const hasEmpty = /<EmptyState\b/.test(src) || /page\.items\.length\s*===\s*0/.test(src);
       expect(hasEmpty).toBe(true);
     });
   }
 });
 
 describe("Admin V2 (S2C3.13) — /admin/lessons tách khỏi shared LibraryShell", () => {
-  const src = readFileSync(
-    resolve(ROOT, "app/(dashboard)/admin/lessons/page.tsx"),
-    "utf8",
-  );
+  const src = readFileSync(resolve(ROOT, "app/(dashboard)/admin/lessons/page.tsx"), "utf8");
 
   it("KHÔNG import LibraryShell / LibraryHero / CategoryCard / CategoryGroup / StatsBar", () => {
     expect(src).not.toMatch(/\bLibraryShell\b/);
