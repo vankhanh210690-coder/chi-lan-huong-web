@@ -59,15 +59,12 @@ export async function resetAccountPasswordAction(
   const admin = createSupabaseAdminClient();
 
   // Lấy email để trả cho UI hiển thị (admin copy cho user). Không log email.
-  const { data: authUser, error: readErr } = await admin
-    .schema("auth")
-    .from("users")
-    .select("email")
-    .eq("id", userId)
-    .maybeSingle();
-  if (readErr) {
+  // Schema `auth` không được PostgREST expose → dùng Auth Admin API.
+  const { data: authData, error: readErr } = await admin.auth.admin.getUserById(userId);
+  if (readErr && readErr.status !== 404) {
     return { kind: "error", message: `Không đọc được tài khoản: ${readErr.message}` };
   }
+  const authUser = readErr ? null : authData.user;
   if (!authUser?.email) {
     return { kind: "error", message: "Không tìm thấy tài khoản." };
   }

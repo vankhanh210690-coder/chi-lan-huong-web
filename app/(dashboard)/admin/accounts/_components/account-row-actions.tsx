@@ -1,258 +1,167 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
-import { Select } from "@/components/ui/select";
-import { Alert } from "@/components/ui/alert";
-import {
-  resetAccountPasswordAction,
-  toggleAccountActiveAction,
-  changeAccountRoleAction,
-} from "../actions";
-import { INITIAL_ACCOUNT_ACTION_STATE } from "../types";
+/**
+ * Nút "…" ở mỗi dòng tài khoản → menu: Đặt lại mật khẩu / Đổi vai trò /
+ * Khóa–Mở khóa. Menu dùng `position: fixed` (tính từ vị trí nút) để không bị
+ * khung bảng (`overflow`) cắt mất.
+ */
 
-interface Props {
-  userId: string;
-  fullName: string;
-  email: string | null;
-  role: "student" | "teacher" | "admin";
-  isActive: boolean;
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { AdminIcon } from "@/components/shell/admin-icons";
+import {
+  ChangeRoleDialog,
+  ResetPasswordDialog,
+  ToggleActiveDialog,
+  type AccountTarget,
+} from "./account-dialogs";
+
+interface Props extends AccountTarget {
   isSelf: boolean;
 }
 
-export function AccountRowActions({ userId, fullName, email, role, isActive, isSelf }: Props) {
-  const [open, setOpen] = useState<null | "reset" | "lock" | "role">(null);
+const MENU_WIDTH = 220;
 
-  const [resetState, resetAction, resetPending] = useActionState(
-    resetAccountPasswordAction,
-    INITIAL_ACCOUNT_ACTION_STATE,
-  );
-  const [lockState, lockAction, lockPending] = useActionState(
-    toggleAccountActiveAction,
-    INITIAL_ACCOUNT_ACTION_STATE,
-  );
-  const [roleState, roleAction, rolePending] = useActionState(
-    changeAccountRoleAction,
-    INITIAL_ACCOUNT_ACTION_STATE,
-  );
+export function AccountRowActions({ isSelf, ...target }: Props) {
+  const [dialog, setDialog] = useState<null | "reset" | "lock" | "role">(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const open = menuPos !== null;
 
-  const close = () => setOpen(null);
+  const closeMenu = useCallback((focusButton: boolean) => {
+    setMenuPos(null);
+    if (focusButton) buttonRef.current?.focus();
+  }, []);
+
+  const toggleMenu = () => {
+    if (open) {
+      closeMenu(false);
+      return;
+    }
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const left = Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8));
+    // Mở lên trên nếu sát đáy màn hình.
+    const top = rect.bottom + 180 > window.innerHeight ? rect.top - 6 - 150 : rect.bottom + 6;
+    setMenuPos({ top: Math.max(8, top), left });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+
+    const onPointer = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (menuRef.current?.contains(t) || buttonRef.current?.contains(t)) return;
+      closeMenu(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeMenu(true);
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const items = Array.from(
+          menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [],
+        );
+        if (items.length === 0) return;
+        const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+        const next =
+          e.key === "ArrowDown"
+            ? items[(idx + 1) % items.length]
+            : items[(idx - 1 + items.length) % items.length];
+        next.focus();
+      }
+    };
+    const onScroll = () => closeMenu(false);
+
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [open, closeMenu]);
+
+  const pick = (next: "reset" | "lock" | "role") => {
+    closeMenu(false);
+    setDialog(next);
+  };
+
+  const itemClass =
+    "flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left text-[14px] font-medium hover:bg-[color:var(--a-lav-50)] focus-visible:bg-[color:var(--a-lav-100)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <>
-      <div className="inline-flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="md"
-          className="min-h-[36px] px-3 text-[13px]"
-          onClick={() => setOpen("reset")}
-        >
-          Đặt lại mật khẩu
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="md"
-          className="min-h-[36px] px-3 text-[13px]"
-          onClick={() => setOpen("role")}
-          disabled={isSelf}
-          title={isSelf ? "Không thể tự đổi vai trò tài khoản của mình." : undefined}
-        >
-          Đổi vai trò
-        </Button>
-        <Button
-          type="button"
-          variant={isActive ? "ghost" : "secondary"}
-          size="md"
-          className="min-h-[36px] px-3 text-[13px]"
-          onClick={() => setOpen("lock")}
-          disabled={isSelf}
-          title={isSelf ? "Không thể tự khoá tài khoản của mình." : undefined}
-        >
-          {isActive ? "Khoá" : "Mở khoá"}
-        </Button>
-      </div>
-
-      {/* Reset password dialog */}
-      <Dialog
-        open={open === "reset"}
-        onClose={() => {
-          if (!resetPending) close();
-        }}
-        title={`Đặt lại mật khẩu`}
-        description={
-          <span>
-            Tạo mật khẩu mới cho <strong>{fullName}</strong> ({email ?? "(không có email)"}). Người
-            dùng sẽ bị bắt buộc đổi mật khẩu khi đăng nhập lần kế tiếp.
-          </span>
-        }
-        closeOnBackdrop={!resetPending}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={close} disabled={resetPending}>
-              {resetState.kind === "success" ? "Đóng" : "Huỷ"}
-            </Button>
-            {resetState.kind !== "success" && (
-              <form action={resetAction}>
-                <input type="hidden" name="user_id" value={userId} />
-                <Button
-                  type="submit"
-                  variant="primary"
-                  loading={resetPending}
-                  loadingText="Đang đặt lại…"
-                >
-                  Xác nhận đặt lại
-                </Button>
-              </form>
-            )}
-          </div>
-        }
+      <button
+        ref={buttonRef}
+        type="button"
+        className="a-icon-btn a-icon-btn--bare"
+        aria-label={`Thao tác khác cho ${target.fullName}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={toggleMenu}
       >
-        {resetState.kind === "error" && (
-          <Alert tone="danger" title="Không đặt lại được">
-            <p>{resetState.message}</p>
-          </Alert>
-        )}
-        {resetState.kind === "success" && (
-          <Alert tone="success" title="Mật khẩu mới">
-            <p>{resetState.message}</p>
-            <div className="mt-3 rounded-[8px] border border-[color:var(--color-border)] bg-[color:var(--color-bg)] p-3 font-mono text-[13px]">
-              <div>
-                <span className="text-[color:var(--color-text-muted)]">Email: </span>
-                {resetState.email}
-              </div>
-              <div className="mt-1">
-                <span className="text-[color:var(--color-text-muted)]">Mật khẩu: </span>
-                <span className="font-bold">{resetState.password}</span>
-              </div>
-            </div>
-            <p className="mt-2 text-[13px] text-[color:var(--color-text-muted)]">
-              Lưu mật khẩu này ngay — mật khẩu không hiển thị lại sau khi đóng hộp thoại.
-            </p>
-          </Alert>
-        )}
-        {resetState.kind === "idle" && (
-          <p className="text-[14px] text-[color:var(--color-text-muted)]">
-            Mật khẩu một lần sẽ hiển thị sau khi xác nhận. Gửi cho người dùng qua kênh an toàn
-            (Zalo riêng, email cá nhân).
-          </p>
-        )}
-      </Dialog>
+        <AdminIcon name="more" size={20} />
+      </button>
 
-      {/* Lock/unlock dialog */}
-      <Dialog
-        open={open === "lock"}
-        onClose={() => {
-          if (!lockPending) close();
-        }}
-        title={isActive ? "Khoá tài khoản" : "Mở khoá tài khoản"}
-        description={
-          <span>
-            {isActive ? "Khoá" : "Mở khoá"} tài khoản <strong>{fullName}</strong> ({email ?? "—"}).
-            {isActive
-              ? " Người dùng sẽ không thể đăng nhập cho đến khi được mở khoá lại."
-              : " Người dùng có thể đăng nhập trở lại."}
-          </span>
-        }
-        closeOnBackdrop={!lockPending}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={close} disabled={lockPending}>
-              {lockState.kind === "success" ? "Đóng" : "Huỷ"}
-            </Button>
-            {lockState.kind !== "success" && (
-              <form action={lockAction}>
-                <input type="hidden" name="user_id" value={userId} />
-                <input type="hidden" name="next_active" value={isActive ? "false" : "true"} />
-                <Button
-                  type="submit"
-                  variant={isActive ? "danger" : "primary"}
-                  loading={lockPending}
-                  loadingText="Đang xử lý…"
-                >
-                  {isActive ? "Khoá tài khoản" : "Mở khoá"}
-                </Button>
-              </form>
-            )}
-          </div>
-        }
-      >
-        {lockState.kind === "error" && (
-          <Alert tone="danger" title="Không thực hiện được">
-            <p>{lockState.message}</p>
-          </Alert>
-        )}
-        {lockState.kind === "success" && (
-          <Alert tone="success" title="Thành công">
-            <p>{lockState.message}</p>
-          </Alert>
-        )}
-      </Dialog>
+      {menuPos && (
+        <div
+          ref={menuRef}
+          id={menuId}
+          role="menu"
+          aria-label={`Thao tác cho ${target.fullName}`}
+          className="fixed z-40 rounded-[12px] border border-[color:var(--a-border-lav)] bg-white p-1.5 text-[color:var(--a-text-on-cream)] shadow-[var(--a-shadow-panel)]"
+          style={{ top: menuPos.top, left: menuPos.left, width: MENU_WIDTH }}
+        >
+          <button type="button" role="menuitem" className={itemClass} onClick={() => pick("reset")}>
+            <AdminIcon name="rotate" size={18} />
+            Đặt lại mật khẩu
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={itemClass}
+            onClick={() => pick("role")}
+            disabled={isSelf}
+            title={isSelf ? "Không thể tự đổi vai trò tài khoản của mình." : undefined}
+          >
+            <AdminIcon name="swap" size={18} />
+            Đổi vai trò
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={`${itemClass} ${target.isActive ? "text-[color:var(--a-danger)]" : ""}`}
+            onClick={() => pick("lock")}
+            disabled={isSelf}
+            title={isSelf ? "Không thể tự khóa tài khoản của mình." : undefined}
+          >
+            <AdminIcon name={target.isActive ? "lock" : "unlock"} size={18} />
+            {target.isActive ? "Khóa tài khoản" : "Mở khóa tài khoản"}
+          </button>
+        </div>
+      )}
 
-      {/* Change role dialog */}
-      <Dialog
-        open={open === "role"}
-        onClose={() => {
-          if (!rolePending) close();
-        }}
-        title="Đổi vai trò"
-        description={
-          <span>
-            Đổi vai trò cho <strong>{fullName}</strong> ({email ?? "—"}). Vai trò hiện tại:{" "}
-            <strong>{roleLabel(role)}</strong>.
-          </span>
-        }
-        closeOnBackdrop={!rolePending}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={close} disabled={rolePending}>
-              {roleState.kind === "success" ? "Đóng" : "Huỷ"}
-            </Button>
-          </div>
-        }
-      >
-        {roleState.kind === "error" && (
-          <Alert tone="danger" title="Không đổi được vai trò" className="mb-3">
-            <p>{roleState.message}</p>
-          </Alert>
-        )}
-        {roleState.kind === "success" && (
-          <Alert tone="success" title="Đã cập nhật" className="mb-3">
-            <p>{roleState.message}</p>
-          </Alert>
-        )}
-        {roleState.kind !== "success" && (
-          <form action={roleAction} className="flex flex-col gap-3">
-            <input type="hidden" name="user_id" value={userId} />
-            <label htmlFor={`role-${userId}`} className="text-[14px] font-medium">
-              Vai trò mới
-            </label>
-            <Select id={`role-${userId}`} name="new_role" defaultValue={role}>
-              <option value="student">Học viên</option>
-              <option value="teacher">Giáo viên</option>
-              <option value="admin">Quản trị</option>
-            </Select>
-            <div>
-              <Button
-                type="submit"
-                variant="primary"
-                loading={rolePending}
-                loadingText="Đang cập nhật…"
-              >
-                Cập nhật vai trò
-              </Button>
-            </div>
-          </form>
-        )}
-      </Dialog>
+      <ResetPasswordDialog
+        open={dialog === "reset"}
+        onClose={() => setDialog(null)}
+        target={target}
+      />
+      <ChangeRoleDialog open={dialog === "role"} onClose={() => setDialog(null)} target={target} />
+      <ToggleActiveDialog
+        open={dialog === "lock"}
+        onClose={() => setDialog(null)}
+        target={target}
+      />
     </>
   );
-}
-
-function roleLabel(role: "student" | "teacher" | "admin"): string {
-  if (role === "admin") return "Quản trị";
-  if (role === "teacher") return "Giáo viên";
-  return "Học viên";
 }

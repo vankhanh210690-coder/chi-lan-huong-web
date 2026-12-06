@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { FormField } from "@/components/ui/form-field";
+import { AdminIcon } from "@/components/shell/admin-icons";
 import { createAccountAction } from "../actions";
 import { INITIAL_CREATE_ACCOUNT_STATE } from "../types";
 
@@ -23,9 +24,14 @@ export function CreateAccountDialog() {
 
   return (
     <>
-      <Button type="button" variant="primary" onClick={() => setOpen(true)}>
-        + Tạo tài khoản
-      </Button>
+      <button
+        type="button"
+        className="a-btn a-btn--primary w-full sm:w-auto"
+        onClick={() => setOpen(true)}
+      >
+        <AdminIcon name="plus" size={20} />
+        Tạo tài khoản
+      </button>
       <Dialog
         open={open}
         onClose={close}
@@ -81,9 +87,7 @@ export function CreateAccountDialog() {
               label="Họ và tên"
               htmlFor="create-full-name"
               required
-              error={
-                state.kind === "error" ? state.fieldErrors?.full_name : undefined
-              }
+              error={state.kind === "error" ? state.fieldErrors?.full_name : undefined}
             >
               <Input
                 id="create-full-name"

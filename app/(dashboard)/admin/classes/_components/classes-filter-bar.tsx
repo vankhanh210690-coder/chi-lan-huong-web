@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
+
+import { AdminIcon } from "@/components/shell/admin-icons";
 
 interface FilterBarProps {
   defaultStatus: "all" | "active" | "archived";
   defaultSearch: string;
 }
 
+/**
+ * Thanh lọc danh sách lớp (skin admin V3): ô tìm trắng có kính lúp + select
+ * trạng thái, đặt trực tiếp trên nền tím. Trạng thái lọc lưu ở URL.
+ */
 export function ClassesFilterBar({ defaultStatus, defaultSearch }: FilterBarProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -29,8 +32,11 @@ export function ClassesFilterBar({ defaultStatus, defaultSearch }: FilterBarProp
         if (next.search.length === 0) params.delete("search");
         else params.set("search", next.search);
       }
-      // Reset page về 1 khi thay đổi filter
+      // Reset page về 1 khi thay đổi filter; lớp đang chọn có thể không còn
+      // trong kết quả → bỏ để trang tự chọn lớp đầu tiên.
       params.delete("page");
+      params.delete("selected");
+      params.delete("tab");
       startTransition(() => {
         router.push(`/admin/classes${params.toString() ? `?${params.toString()}` : ""}`);
       });
@@ -46,26 +52,27 @@ export function ClassesFilterBar({ defaultStatus, defaultSearch }: FilterBarProp
   }, [search, defaultSearch, applyToUrl]);
 
   return (
-    <div className="mt-2 flex flex-col sm:flex-row gap-2">
-      <div className="flex-1">
-        <label htmlFor="filter-search" className="sr-only">
-          Tìm kiếm theo tên hoặc mã lớp
-        </label>
-        <Input
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center" aria-busy={isPending}>
+      <label className="a-search lg:w-[360px]">
+        <span className="sr-only">Tìm kiếm theo tên hoặc mã lớp</span>
+        <AdminIcon name="search" size={20} />
+        <input
           id="filter-search"
           type="search"
           inputMode="search"
-          placeholder="Tìm theo tên hoặc mã lớp…"
+          className="a-field"
+          placeholder="Tìm theo tên hoặc mã lớp"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-      </div>
-      <div className="sm:w-56">
+      </label>
+      <div className="lg:w-[210px]">
         <label htmlFor="filter-status" className="sr-only">
           Lọc theo trạng thái
         </label>
-        <Select
+        <select
           id="filter-status"
+          className="a-field"
           value={status}
           onChange={(e) => {
             const next = e.target.value as FilterBarProps["defaultStatus"];
@@ -76,22 +83,22 @@ export function ClassesFilterBar({ defaultStatus, defaultSearch }: FilterBarProp
           <option value="all">Tất cả trạng thái</option>
           <option value="active">Đang hoạt động</option>
           <option value="archived">Đã lưu trữ</option>
-        </Select>
+        </select>
       </div>
       {(status !== "all" || search.length > 0) && (
-        <Button
+        <button
           type="button"
-          variant="ghost"
+          className="a-btn a-btn--on-plum"
+          disabled={isPending}
           onClick={() => {
             setStatus("all");
             setSearch("");
             applyToUrl({ status: "all", search: "" });
           }}
-          loading={isPending}
-          loadingText="Đang xoá lọc…"
         >
-          Xoá lọc
-        </Button>
+          <AdminIcon name="x" size={18} />
+          <span>{isPending ? "Đang xoá lọc…" : "Xoá lọc"}</span>
+        </button>
       )}
     </div>
   );

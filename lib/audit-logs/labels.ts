@@ -24,6 +24,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "profile.password_changed": "Đổi mật khẩu",
   admin_update_profile_sensitive: "Cập nhật hồ sơ nhạy cảm (admin)",
   admin_handle_deletion_request: "Xử lý yêu cầu xoá dữ liệu",
+  admin_create_account: "Tạo tài khoản",
+  admin_reset_password: "Đặt lại mật khẩu",
+  admin_update_setting: "Cập nhật cài đặt",
 };
 
 export function labelAction(action: string): string {
@@ -38,6 +41,8 @@ export const TARGET_LABELS: Record<string, string> = {
   lesson_user_permission: "Quyền cá nhân",
   profile: "Tài khoản",
   data_deletion_request: "Yêu cầu xoá dữ liệu",
+  system_setting: "Cài đặt hệ thống",
+  membership: "Thành viên lớp",
 };
 
 export function labelTarget(targetType: string | null): string {
@@ -53,4 +58,31 @@ export function labelRole(role: string | null): string {
     student: "Học viên",
   };
   return map[role] ?? role;
+}
+
+/**
+ * Nhãn tiếng Việt cho khoá trong `meta` (cột Chi tiết / panel chi tiết).
+ * Khoá chưa có nhãn → giữ nguyên mã gốc.
+ */
+export const META_KEY_LABELS: Record<string, string> = {
+  code: "Mã",
+  name: "Tên",
+  slug: "Slug",
+  skill: "Kỹ năng",
+  role: "Vai trò",
+  key: "Khoá cấu hình",
+  keys_updated: "Trường cập nhật",
+  new_status: "Trạng thái mới",
+  status: "Trạng thái",
+  source_type: "Loại nguồn",
+  lesson_id: "Bài giảng",
+  class_id: "Lớp",
+  user_id: "Người dùng",
+  reason: "Lý do",
+  student_code: "Mã học viên",
+  membership_role: "Vai trò trong lớp",
+};
+
+export function labelMetaKey(key: string): string {
+  return META_KEY_LABELS[key] ?? key;
 }

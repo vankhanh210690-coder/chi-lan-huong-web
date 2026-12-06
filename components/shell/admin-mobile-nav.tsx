@@ -1,23 +1,29 @@
 "use client";
 
+/**
+ * Top bar + drawer cho admin trên màn hình < lg (mockup mobile 390):
+ * nút menu bên trái · logo kem ở giữa · avatar tròn bên phải.
+ */
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+
 import type { NavItem } from "./nav-config";
+import { AdminIcon, NAV_ICON } from "./admin-icons";
+import { AdminSignOut } from "./admin-sign-out";
 
 interface Props {
   items: NavItem[];
   currentPath: string;
   displayName: string;
+  email?: string;
 }
 
-export function AdminMobileNav({ items, currentPath, displayName }: Props) {
+export function AdminMobileNav({ items, currentPath, displayName, email }: Props) {
   const [open, setOpen] = useState(false);
 
-  // Đóng drawer khi mở trang khác: dùng event delegation ở panel nav
-  // (xem onClick dưới), KHÔNG đặt setState trong useEffect chạy theo
-  // currentPath — rule `react-hooks/set-state-in-effect` của Next 16 chặn.
-
+  // Khoá scroll body + Esc để đóng khi drawer mở.
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
@@ -32,38 +38,30 @@ export function AdminMobileNav({ items, currentPath, displayName }: Props) {
     };
   }, [open]);
 
+  const avatar = initialsOf(displayName);
+
   return (
     <div className="lg:hidden">
       <header
-        className="sticky top-0 z-30 flex items-center gap-3 border-b px-4 py-3"
+        className="sticky top-0 z-30 grid grid-cols-[44px_1fr_44px] items-center gap-3 px-4 py-2.5"
         style={{
-          background: "linear-gradient(180deg, #2c0e46 0%, #1f0a35 100%)",
-          borderBottomColor: "rgba(255,255,255,0.1)",
-          color: "#f3e9ff",
+          background: "linear-gradient(180deg, var(--a-plum-900) 0%, var(--a-plum-800) 100%)",
+          color: "var(--a-text-on-plum)",
         }}
       >
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Mở danh mục"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
+          aria-expanded={open}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10"
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.8}
-            strokeLinecap="round"
-            className="h-5 w-5"
-            aria-hidden="true"
-          >
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
+          <AdminIcon name="menu" size={26} />
         </button>
         <Link
           href="/admin"
           aria-label="Về trang tổng quan"
-          className="inline-flex items-center rounded-lg bg-[#f9f3e5] px-2 py-1"
+          className="mx-auto inline-flex max-w-[230px] items-center rounded-xl bg-[color:var(--a-cream-50)] px-3 py-1.5 shadow-md"
         >
           <Image
             src="/brand/logo.png"
@@ -71,15 +69,17 @@ export function AdminMobileNav({ items, currentPath, displayName }: Props) {
             width={2172}
             height={724}
             priority
-            className="h-7 w-auto"
+            className="h-9 w-auto"
           />
         </Link>
-        <span className="ml-auto truncate text-[13px] opacity-80">{displayName}</span>
+        <span className="a-avatar a-avatar--sm justify-self-end" title={displayName}>
+          {avatar}
+        </span>
       </header>
 
       {open && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-label="Danh mục quản trị"
@@ -88,74 +88,84 @@ export function AdminMobileNav({ items, currentPath, displayName }: Props) {
           }}
         >
           <nav
-            className="absolute left-0 top-0 flex h-full w-72 flex-col gap-2 overflow-y-auto p-4 shadow-xl"
+            className="absolute left-0 top-0 flex h-full w-[290px] flex-col overflow-y-auto p-4 shadow-xl"
             style={{
-              background: "linear-gradient(180deg, #2c0e46 0%, #1f0a35 100%)",
-              color: "#f3e9ff",
+              background: "linear-gradient(180deg, var(--a-plum-900) 0%, var(--a-plum-950) 100%)",
+              color: "var(--a-text-on-plum)",
             }}
             onClick={(e) => {
-              // Đóng drawer khi click trúng 1 Link bên trong — tránh setState
-              // trong useEffect theo currentPath (rule set-state-in-effect).
               const target = e.target as HTMLElement;
               if (target.closest("a[href]")) setOpen(false);
             }}
           >
-            <div className="mb-2 flex items-center justify-between">
-              <div className="rounded-xl bg-[#f9f3e5] p-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="rounded-xl bg-[color:var(--a-cream-50)] px-3 py-2">
                 <Image
                   src="/brand/logo.png"
                   alt="levienlanhuong.com"
                   width={2172}
                   height={724}
                   priority
-                  className="h-8 w-auto"
+                  className="h-9 w-auto"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Đóng"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10"
               >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={1.8}
-                  strokeLinecap="round"
-                  className="h-5 w-5"
-                  aria-hidden="true"
-                >
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
+                <AdminIcon name="x" size={22} />
               </button>
             </div>
 
-            {items.map((item) => {
-              const active =
-                item.href === "/admin"
-                  ? currentPath === "/admin"
-                  : currentPath === item.href || currentPath.startsWith(item.href + "/");
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className="admin-v2__nav-item"
-                  style={{
-                    background: active
-                      ? "linear-gradient(90deg, rgba(246,216,117,0.18), rgba(246,216,117,0.06))"
-                      : undefined,
-                    border: active ? "1px solid rgba(246,216,117,0.35)" : "1px solid transparent",
-                  }}
-                >
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              );
-            })}
+            <hr className="admin-v2__gold-rule" />
+
+            <div className="flex flex-col gap-1">
+              {items.map((item) => {
+                const active =
+                  item.href === "/admin"
+                    ? currentPath === "/admin"
+                    : currentPath === item.href || currentPath.startsWith(item.href + "/");
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className="admin-v2__nav-item"
+                  >
+                    <AdminIcon
+                      name={NAV_ICON[item.href] ?? "home"}
+                      className="admin-v2__nav-icon"
+                    />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+
+            <hr className="admin-v2__gold-rule" />
+
+            <div className="flex items-center gap-3 px-1">
+              <span className="admin-v2__user-avatar" aria-hidden="true">
+                {avatar}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] font-semibold">{displayName}</div>
+                {email && <div className="truncate text-[12px] opacity-75">{email}</div>}
+              </div>
+              <AdminSignOut />
+            </div>
           </nav>
         </div>
       )}
     </div>
   );
+}
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }

@@ -1,27 +1,50 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
+import { AdminIcon } from "@/components/shell/admin-icons";
 import { Alert } from "@/components/ui/alert";
 import { listAuditLogs, listDistinctActions, normalizeFilter } from "@/lib/audit-logs/queries";
-import { labelAction, labelRole, labelTarget } from "@/lib/audit-logs/labels";
+import { labelAction } from "@/lib/audit-logs/labels";
 import type { AuditLogItem } from "@/lib/audit-logs/types";
+import { EmptyState } from "../_components/admin-ui";
 import { AuditFilterBar } from "./_components/audit-filter-bar";
 import { Pagination } from "./_components/pagination";
+import { EventChanges, EventFacts, actorDisplay } from "./_components/event-detail";
+import { objectLabel, reasonOf, splitDateTime, summaryOf, todayVN } from "./_components/format";
 
 export const metadata: Metadata = {
   title: "Nhật ký",
   robots: { index: false, follow: false },
 };
 
+type SearchParams = {
+  action?: string;
+  actor?: string;
+  role?: string;
+  from?: string;
+  to?: string;
+  page?: string;
+  page_size?: string;
+  selected?: string;
+};
+
 interface PageProps {
-  searchParams: Promise<{
-    action?: string;
-    actor?: string;
-    from?: string;
-    to?: string;
-    page?: string;
-    page_size?: string;
-  }>;
+  searchParams: Promise<SearchParams>;
+}
+
+const PARAM_KEYS = ["action", "actor", "role", "from", "to", "page", "page_size"] as const;
+
+/** Href giữ nguyên bộ lọc + trang, đổi `selected`. */
+function hrefWithSelected(sp: SearchParams, selected: string | null): string {
+  const params = new URLSearchParams();
+  for (const k of PARAM_KEYS) {
+    const v = sp[k];
+    if (typeof v === "string" && v.length > 0) params.set(k, v);
+  }
+  if (selected) params.set("selected", selected);
+  const qs = params.toString();
+  return `/admin/audit-logs${qs ? `?${qs}` : ""}`;
 }
 
 export default async function AdminAuditLogsPage({ searchParams }: PageProps) {
@@ -29,6 +52,7 @@ export default async function AdminAuditLogsPage({ searchParams }: PageProps) {
   const filter = normalizeFilter({
     action: sp.action,
     actor: sp.actor,
+    role: sp.role,
     from: sp.from,
     to: sp.to,
     page: sp.page,
@@ -48,206 +72,258 @@ export default async function AdminAuditLogsPage({ searchParams }: PageProps) {
   const hasFilter =
     filter.action.length > 0 ||
     filter.actorSearch.length > 0 ||
+    filter.actorRole.length > 0 ||
     filter.from.length > 0 ||
     filter.to.length > 0;
+
+  const selectedId = typeof sp.selected === "string" ? sp.selected : "";
+  const selected = page.items.find((i) => i.id === selectedId) ?? null;
+  const closeHref = hrefWithSelected(sp, null);
 
   return (
     <>
       <AdminPageHeader
-        breadcrumb={<span>Nhật ký</span>}
+        showSite
+        breadcrumb="Nhật ký"
         title="Nhật ký hệ thống"
-        description="Theo dõi các thao tác quan trọng và thay đổi dữ liệu."
+        description="Theo dõi các thao tác quan trọng và thay đổi dữ liệu"
       />
 
-      <section className="a-panel a-panel--pad">
-        <AuditFilterBar
-          actions={actions}
-          defaultAction={filter.action}
-          defaultActor={filter.actorSearch}
-          defaultFrom={filter.from}
-          defaultTo={filter.to}
-        />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start xl:gap-6">
+        <div className="flex min-w-0 flex-col gap-5 xl:gap-6">
+          <section className="a-panel a-panel--pad" aria-label="Bộ lọc nhật ký">
+            <AuditFilterBar
+              actions={actions}
+              defaultAction={filter.action}
+              defaultActor={filter.actorSearch}
+              defaultRole={filter.actorRole}
+              defaultFrom={filter.from}
+              defaultTo={filter.to}
+              today={todayVN()}
+            />
+          </section>
 
-        {loadError && (
-          <div className="mt-4">
-            <Alert tone="danger" title="Không tải được nhật ký">
-              <p>{loadError}</p>
-            </Alert>
-          </div>
-        )}
-
-        {!loadError && page.items.length === 0 && !hasFilter && (
-          <div className="mt-4 rounded-[14px] border border-dashed p-6 text-center text-[color:var(--a-text-on-cream-muted)]"
-               style={{ borderColor: "var(--a-border-cream)" }}>
-            <p className="font-semibold text-[color:var(--a-text-on-cream)]">Chưa có sự kiện.</p>
-            <p className="mt-1 text-[13px]">
-              Khi có hành động quản trị đầu tiên, nhật ký sẽ hiển thị tại đây.
-            </p>
-          </div>
-        )}
-
-        {!loadError && page.items.length === 0 && hasFilter && (
-          <div className="mt-4 rounded-[14px] border border-dashed p-6 text-center text-[color:var(--a-text-on-cream-muted)]"
-               style={{ borderColor: "var(--a-border-cream)" }}>
-            <p className="font-semibold text-[color:var(--a-text-on-cream)]">
-              Không có kết quả phù hợp.
-            </p>
-            <p className="mt-1 text-[13px]">Điều chỉnh bộ lọc hoặc khoảng thời gian.</p>
-          </div>
-        )}
-
-        {!loadError && page.items.length > 0 && (
-          <>
-            <AuditTable items={page.items} />
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[13px] text-[color:var(--a-text-on-cream-muted)]">
-                Tổng:{" "}
-                <span className="font-semibold text-[color:var(--a-text-on-cream)]">
-                  {page.total}
-                </span>{" "}
-                bản ghi
-              </p>
-              <Pagination page={page.page} totalPages={page.totalPages} />
+          {/* lg → xl: panel chi tiết nằm trên bảng (chưa đủ chỗ cho 2 cột). */}
+          {selected && (
+            <div className="hidden lg:block xl:hidden">
+              <DetailPanel item={selected} closeHref={closeHref} idPrefix="md" />
             </div>
-          </>
-        )}
-      </section>
+          )}
+
+          <section className="a-panel a-panel--pad" aria-label="Danh sách sự kiện">
+            {loadError && (
+              <Alert tone="danger" title="Không tải được nhật ký">
+                <p>{loadError}</p>
+              </Alert>
+            )}
+
+            {!loadError && page.items.length === 0 && (
+              <EmptyState
+                illustration="clipboard"
+                compact
+                title={hasFilter ? "Không có kết quả phù hợp" : "Chưa có sự kiện"}
+                description={
+                  hasFilter
+                    ? "Điều chỉnh bộ lọc hoặc khoảng thời gian."
+                    : "Khi có hành động quản trị đầu tiên, nhật ký sẽ hiển thị tại đây."
+                }
+              />
+            )}
+
+            {!loadError && page.items.length > 0 && (
+              <>
+                <AuditTable items={page.items} selectedId={selected?.id ?? null} sp={sp} />
+                <AuditTimeline items={page.items} selectedId={selected?.id ?? null} />
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="m-0 text-[14px] text-[color:var(--a-text-on-cream-muted)]">
+                    Tổng:{" "}
+                    <span className="font-semibold text-[color:var(--a-text-on-cream)]">
+                      {page.total.toLocaleString("vi-VN")}
+                    </span>{" "}
+                    sự kiện
+                  </p>
+                  <Pagination page={page.page} totalPages={page.totalPages} />
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+
+        <div className="hidden xl:sticky xl:top-6 xl:block">
+          {selected ? (
+            <DetailPanel item={selected} closeHref={closeHref} idPrefix="xl" />
+          ) : (
+            <section className="a-panel a-panel--pad" aria-labelledby="h-detail-empty">
+              <h2 id="h-detail-empty" className="a-panel__title">
+                Chi tiết sự kiện
+              </h2>
+              <div className="a-divider" />
+              <EmptyState
+                illustration="inbox"
+                compact
+                title="Chưa chọn sự kiện"
+                description="Chọn một dòng trong bảng để xem chi tiết."
+              />
+            </section>
+          )}
+        </div>
+      </div>
     </>
   );
 }
 
-function formatDateTime(iso: string): string {
-  const d = new Date(iso);
-  return new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "short",
-    timeStyle: "medium",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(d);
-}
-
-function summarizeMeta(meta: Record<string, unknown>): string {
-  const keys = Object.keys(meta);
-  if (keys.length === 0) return "";
-  const parts: string[] = [];
-  for (const key of keys.slice(0, 4)) {
-    const v = meta[key];
-    let str: string;
-    if (v === null || v === undefined) str = "null";
-    else if (typeof v === "object") str = JSON.stringify(v);
-    else str = String(v);
-    if (str.length > 60) str = str.slice(0, 57) + "…";
-    parts.push(`${key}: ${str}`);
-  }
-  if (keys.length > 4) parts.push(`+${keys.length - 4}`);
-  return parts.join(" · ");
-}
-
-function AuditTable({ items }: { items: AuditLogItem[] }) {
+function DetailPanel({
+  item,
+  closeHref,
+  idPrefix,
+}: {
+  item: AuditLogItem;
+  closeHref: string;
+  idPrefix: string;
+}) {
+  const hid = `h-detail-${idPrefix}`;
   return (
-    <>
-      <div className="mt-4 hidden md:block overflow-x-auto rounded-[14px] border"
-           style={{ borderColor: "var(--a-border-cream)" }}>
-        <table className="a-table">
-          <thead>
-            <tr>
-              <th className="whitespace-nowrap">Thời điểm</th>
-              <th>Người thực hiện</th>
-              <th>Hành động</th>
-              <th>Đối tượng</th>
-              <th>Chi tiết</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td className="whitespace-nowrap tabular-nums text-[13px] text-[color:var(--a-text-on-cream-muted)]">
-                  {formatDateTime(item.created_at)}
+    <section className="a-panel a-panel--pad" aria-labelledby={hid}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={hid} className="a-panel__title !mb-0">
+          Chi tiết sự kiện
+        </h2>
+        <Link
+          href={closeHref}
+          scroll={false}
+          className="a-icon-btn a-icon-btn--bare"
+          aria-label="Đóng chi tiết sự kiện"
+        >
+          <AdminIcon name="x" size={22} />
+        </Link>
+      </div>
+      <div className="a-divider" />
+      <div className="mb-1">
+        <span className="a-pill">{labelAction(item.action)}</span>
+      </div>
+      <div className="mt-4">
+        <EventFacts item={item} />
+      </div>
+      <div className="a-divider" />
+      <h3 className="m-0 mb-3 text-[18px] font-bold">Thay đổi dữ liệu</h3>
+      <EventChanges item={item} />
+    </section>
+  );
+}
+
+function AuditTable({
+  items,
+  selectedId,
+  sp,
+}: {
+  items: AuditLogItem[];
+  selectedId: string | null;
+  sp: SearchParams;
+}) {
+  return (
+    <div className="a-table-wrap hidden lg:block">
+      <table className="a-table">
+        <thead>
+          <tr>
+            <th scope="col">Thời gian</th>
+            <th scope="col">Người thực hiện</th>
+            <th scope="col">Hành động</th>
+            <th scope="col">Đối tượng</th>
+            <th scope="col">Chi tiết</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => {
+            const isSel = item.id === selectedId;
+            const { date, time } = splitDateTime(item.created_at);
+            const summary = summaryOf(item);
+            return (
+              <tr key={item.id} aria-selected={isSel} className="relative">
+                <td className="whitespace-nowrap align-top tabular-nums">
+                  <Link
+                    href={hrefWithSelected(sp, item.id)}
+                    scroll={false}
+                    aria-current={isSel ? "true" : undefined}
+                    className="text-inherit no-underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-[color:var(--a-plum-400)]"
+                  >
+                    {date}
+                    <br />
+                    {time}
+                    <span className="sr-only"> — xem chi tiết sự kiện</span>
+                  </Link>
                 </td>
-                <td>
-                  <div className="font-semibold">
-                    {item.actor_name ?? (
-                      <span className="text-[color:var(--a-text-on-cream-muted)]">
-                        (Hệ thống / đã xoá)
-                      </span>
-                    )}
-                  </div>
-                  {item.actor_role && (
-                    <div className="mt-1">
-                      <span className="a-pill">{labelRole(item.actor_role)}</span>
-                    </div>
-                  )}
+                <td className="align-top">{actorDisplay(item)}</td>
+                <td className="align-top">
+                  <span className="a-pill !whitespace-normal">{labelAction(item.action)}</span>
                 </td>
-                <td>
-                  <div className="font-semibold">{labelAction(item.action)}</div>
-                  <div className="mt-0.5 font-mono text-[12px] text-[color:var(--a-text-on-cream-muted)]">
-                    {item.action}
-                  </div>
-                </td>
-                <td>
-                  <div>{labelTarget(item.target_type)}</div>
-                  {item.target_id && (
-                    <div className="mt-0.5 font-mono text-[12px] text-[color:var(--a-text-on-cream-muted)] break-all">
-                      {item.target_id}
-                    </div>
-                  )}
-                </td>
-                <td className="max-w-[360px] break-words text-[13px] text-[color:var(--a-text-on-cream-muted)]">
-                  {summarizeMeta(item.meta) || <span className="italic">—</span>}
+                <td className="align-top">{objectLabel(item)}</td>
+                <td className="max-w-[300px] align-top text-[14px] break-words">
+                  {summary || <span className="a-muted">—</span>}
                 </td>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
-      <div className="mt-4 flex flex-col gap-3 md:hidden">
-        {items.map((item) => (
-          <div key={item.id} className="a-panel a-panel--pad">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold">{labelAction(item.action)}</div>
-                <div className="mt-0.5 font-mono text-[12px] text-[color:var(--a-text-on-cream-muted)]">
-                  {item.action}
+/** Mobile: timeline, mỗi mục mở rộng xem Lý do + Thay đổi dữ liệu. */
+function AuditTimeline({
+  items,
+  selectedId,
+}: {
+  items: AuditLogItem[];
+  selectedId: string | null;
+}) {
+  return (
+    <ol className="relative m-0 flex list-none flex-col gap-3 p-0 pl-7 lg:hidden">
+      <span
+        aria-hidden="true"
+        className="absolute top-3 bottom-3 left-[9px] w-px bg-[color:var(--a-lav-300)]"
+      />
+      {items.map((item, idx) => {
+        const { date, time } = splitDateTime(item.created_at);
+        const open = selectedId ? item.id === selectedId : idx === 0;
+        const reason = reasonOf(item);
+        return (
+          <li key={item.id} className="relative">
+            <span
+              aria-hidden="true"
+              className="absolute top-4 -left-7 h-[18px] w-[18px] rounded-full border-2 border-[color:var(--a-plum-400)] bg-white"
+            />
+            <details className="a-card-item group" open={open}>
+              <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] tabular-nums">
+                    {date} {time}
+                  </div>
+                  <span className="a-pill mt-1 !whitespace-normal">{labelAction(item.action)}</span>
+                  <div className="mt-1 text-[14px]">{actorDisplay(item)}</div>
+                  <div className="text-[14px]">{objectLabel(item)}</div>
+                </div>
+                <span className="mt-1 transition-transform group-open:rotate-180">
+                  <AdminIcon name="chevron-down" size={20} />
+                </span>
+                <span className="sr-only">Mở / thu gọn chi tiết</span>
+              </summary>
+              <div className="mt-3 flex flex-col gap-3 border-t border-[color:var(--a-border-lav)] pt-3">
+                <div>
+                  <div className="text-[13px] font-bold">Lý do</div>
+                  <p className="m-0 text-[13px]">
+                    {reason ?? <span className="a-muted">Không ghi lý do</span>}
+                  </p>
+                </div>
+                <div>
+                  <div className="mb-1.5 text-[13px] font-bold">Thay đổi dữ liệu</div>
+                  <EventChanges item={item} compact />
                 </div>
               </div>
-              {item.actor_role && <span className="a-pill">{labelRole(item.actor_role)}</span>}
-            </div>
-            <dl className="mt-3 grid grid-cols-2 gap-2 text-[13px]">
-              <div>
-                <dt className="text-[color:var(--a-text-on-cream-muted)]">Người thực hiện</dt>
-                <dd className="mt-0.5 font-semibold">
-                  {item.actor_name ?? (
-                    <span className="text-[color:var(--a-text-on-cream-muted)]">
-                      (Hệ thống / đã xoá)
-                    </span>
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[color:var(--a-text-on-cream-muted)]">Thời điểm</dt>
-                <dd className="mt-0.5 tabular-nums">{formatDateTime(item.created_at)}</dd>
-              </div>
-              <div className="col-span-2">
-                <dt className="text-[color:var(--a-text-on-cream-muted)]">Đối tượng</dt>
-                <dd className="mt-0.5">
-                  {labelTarget(item.target_type)}
-                  {item.target_id && (
-                    <span className="mt-0.5 block font-mono text-[12px] text-[color:var(--a-text-on-cream-muted)] break-all">
-                      {item.target_id}
-                    </span>
-                  )}
-                </dd>
-              </div>
-              {Object.keys(item.meta).length > 0 && (
-                <div className="col-span-2">
-                  <dt className="text-[color:var(--a-text-on-cream-muted)]">Chi tiết</dt>
-                  <dd className="mt-0.5 break-words">{summarizeMeta(item.meta)}</dd>
-                </div>
-              )}
-            </dl>
-          </div>
-        ))}
-      </div>
-    </>
+            </details>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

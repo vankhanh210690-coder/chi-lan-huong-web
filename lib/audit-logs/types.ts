@@ -20,9 +20,23 @@ export interface AuditLogItem extends AuditLogRow {
   actor_role: string | null;
 }
 
+/**
+ * Lọc theo vai trò người thực hiện. `system` = actor_id NULL (hệ thống /
+ * tài khoản đã xoá). Chuỗi rỗng = mọi vai trò.
+ */
+export type AuditActorRoleFilter = "" | "admin" | "teacher" | "student" | "system";
+
+export const AUDIT_ACTOR_ROLE_FILTERS: readonly Exclude<AuditActorRoleFilter, "">[] = [
+  "admin",
+  "teacher",
+  "student",
+  "system",
+];
+
 export interface AuditLogFilter {
   action: string;
   actorSearch: string;
+  actorRole: AuditActorRoleFilter;
   from: string;
   to: string;
   page: number;

@@ -27,11 +27,11 @@ export default async function BulkProvisionPage({ params }: PageProps) {
       <AdminPageHeader
         breadcrumb={
           <>
-            <Link href="/admin/classes" className="a-link--on-plum">Lớp</Link>
-            <span className="mx-2">/</span>
-            <Link href={`/admin/classes/${cls.id}`} className="a-link--on-plum">{cls.name}</Link>
-            <span className="mx-2">/</span>
-            <span>Cấp phát</span>
+            <Link href="/admin/classes">Lớp</Link>
+            <span aria-hidden="true">/</span>
+            <Link href={`/admin/classes/${cls.id}`}>{cls.name}</Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Cấp phát</span>
           </>
         }
         title={`Cấp phát hàng loạt · ${cls.code}`}
@@ -39,7 +39,9 @@ export default async function BulkProvisionPage({ params }: PageProps) {
       />
 
       <div className="a-panel a-panel--pad mb-4">
-        <div className="text-[13px]" style={{ color: "var(--a-text-on-cream-muted)" }}>Lớp</div>
+        <div className="text-[13px]" style={{ color: "var(--a-text-on-cream-muted)" }}>
+          Lớp
+        </div>
         <div className="text-[18px] font-semibold" style={{ color: "var(--a-text-on-cream)" }}>
           {cls.code} — {cls.name}
         </div>

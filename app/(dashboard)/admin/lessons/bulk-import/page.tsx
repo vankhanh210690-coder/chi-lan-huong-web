@@ -16,9 +16,11 @@ export default function BulkImportLessonsPage() {
       <AdminPageHeader
         breadcrumb={
           <>
-            <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
-            <span className="mx-2">/</span>
-            <span>Nhập hàng loạt</span>
+            <Link href="/admin/lessons" className="a-link--on-plum">
+              Bài giảng
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Nhập hàng loạt</span>
           </>
         }
         title="Nhập hàng loạt bài giảng"

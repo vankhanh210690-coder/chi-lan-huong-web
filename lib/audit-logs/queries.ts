@@ -6,8 +6,10 @@ import "server-only";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  AUDIT_ACTOR_ROLE_FILTERS,
   AUDIT_LOG_DEFAULT_PAGE_SIZE,
   AUDIT_LOG_MAX_PAGE_SIZE,
+  type AuditActorRoleFilter,
   type AuditLogFilter,
   type AuditLogItem,
   type AuditLogRow,
@@ -25,6 +27,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function normalizeFilter(input: {
   action?: string | null;
   actor?: string | null;
+  role?: string | null;
   from?: string | null;
   to?: string | null;
   page?: string | null;
@@ -32,6 +35,12 @@ export function normalizeFilter(input: {
 }): AuditLogFilter {
   const action = (input.action ?? "").trim().slice(0, 64);
   const actorSearch = (input.actor ?? "").trim().slice(0, 100);
+  const roleRaw = (input.role ?? "").trim();
+  const actorRole: AuditActorRoleFilter = (AUDIT_ACTOR_ROLE_FILTERS as readonly string[]).includes(
+    roleRaw,
+  )
+    ? (roleRaw as AuditActorRoleFilter)
+    : "";
   const from = input.from && ISO_DATE.test(input.from) ? input.from : "";
   const to = input.to && ISO_DATE.test(input.to) ? input.to : "";
 
@@ -44,7 +53,7 @@ export function normalizeFilter(input: {
       ? sizeNum
       : AUDIT_LOG_DEFAULT_PAGE_SIZE;
 
-  return { action, actorSearch, from, to, page, pageSize };
+  return { action, actorSearch, actorRole, from, to, page, pageSize };
 }
 
 export interface AuditLogListPage {
@@ -68,7 +77,9 @@ async function resolveActorIds(search: string): Promise<string[]> {
   const { data, error } = await supabase
     .from("profiles")
     .select("id")
-    .or(`full_name.ilike."${pattern.replace(/"/g, '\\"')}",email.ilike."${pattern.replace(/"/g, '\\"')}"`)
+    .or(
+      `full_name.ilike."${pattern.replace(/"/g, '\\"')}",email.ilike."${pattern.replace(/"/g, '\\"')}"`,
+    )
     .limit(500);
   if (error) throw new AuditLogQueryError(error.message);
   return (data ?? []).map((r) => r.id as string);
@@ -77,17 +88,30 @@ async function resolveActorIds(search: string): Promise<string[]> {
 export async function listAuditLogs(filter: AuditLogFilter): Promise<AuditLogListPage> {
   const supabase = await createSupabaseServerClient();
 
-  let query = supabase
-    .from("audit_logs")
-    .select("id, actor_id, action, target_type, target_id, meta, created_at", {
-      count: "exact",
-    });
+  // Lọc theo vai trò: inner-join profiles qua FK actor_id (không dựng IN
+  // list — số học viên có thể vượt giới hạn 500 id).
+  const roleJoin = filter.actorRole !== "" && filter.actorRole !== "system";
+  const columns =
+    "id, actor_id, action, target_type, target_id, meta, created_at" +
+    (roleJoin ? ", actor:profiles!inner(role)" : "");
+
+  let query = supabase.from("audit_logs").select(columns, { count: "exact" });
 
   if (filter.action) {
     query = query.eq("action", filter.action);
   }
 
-  if (filter.actorSearch) {
+  if (roleJoin) {
+    query = query.eq("actor.role", filter.actorRole);
+  }
+
+  if (filter.actorRole === "system") {
+    // Hệ thống / tài khoản đã xoá: actor_id NULL → không thể khớp tên.
+    if (filter.actorSearch) {
+      return { items: [], total: 0, page: filter.page, pageSize: filter.pageSize, totalPages: 1 };
+    }
+    query = query.is("actor_id", null);
+  } else if (filter.actorSearch) {
     const actorIds = await resolveActorIds(filter.actorSearch);
     if (actorIds.length === 0) {
       return {
@@ -119,7 +143,7 @@ export async function listAuditLogs(filter: AuditLogFilter): Promise<AuditLogLis
 
   if (error) throw new AuditLogQueryError(error.message);
 
-  const rows = (data ?? []) as AuditLogRow[];
+  const rows = (data ?? []) as unknown as AuditLogRow[];
   const total = count ?? rows.length;
   const totalPages = Math.max(1, Math.ceil(total / filter.pageSize));
 
@@ -149,7 +173,13 @@ export async function listAuditLogs(filter: AuditLogFilter): Promise<AuditLogLis
   const items: AuditLogItem[] = rows.map((row) => {
     const prof = row.actor_id ? actorById.get(row.actor_id) : undefined;
     return {
-      ...row,
+      id: row.id,
+      actor_id: row.actor_id,
+      action: row.action,
+      target_type: row.target_type,
+      target_id: row.target_id,
+      meta: row.meta ?? {},
+      created_at: row.created_at,
       actor_name: prof?.full_name ?? null,
       actor_role: prof?.role ?? null,
     };

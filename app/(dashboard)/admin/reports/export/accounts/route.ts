@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSessionContext } from "@/lib/auth/session-context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { fetchEmailsByIds } from "@/lib/accounts/queries";
 
 /**
  * CSV export danh sách tài khoản cho admin. BOM UTF-8 để Excel VN mở chuẩn.
@@ -25,17 +25,13 @@ export async function GET() {
   }
 
   const ids = (data ?? []).map((r) => r.id as string);
-  const emailById = new Map<string, string>();
-  if (ids.length > 0) {
-    const admin = createSupabaseAdminClient();
-    const { data: emails } = await admin
-      .schema("auth")
-      .from("users")
-      .select("id, email")
-      .in("id", ids);
-    for (const r of emails ?? []) {
-      if (r.email) emailById.set(r.id as string, r.email as string);
-    }
+  // Email đọc qua Auth Admin API (schema `auth` không mở qua PostgREST).
+  // Fail-closed: lỗi đọc email → 500, không xuất file thiếu cột email.
+  let emailById: Map<string, string>;
+  try {
+    emailById = await fetchEmailsByIds(ids);
+  } catch {
+    return new NextResponse("Lỗi: không đọc được email tài khoản.", { status: 500 });
   }
 
   const header = [

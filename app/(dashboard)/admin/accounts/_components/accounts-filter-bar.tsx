@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
+import { AdminIcon } from "@/components/shell/admin-icons";
 
 interface Props {
   defaultRole: "all" | "student" | "teacher" | "admin";
@@ -36,6 +34,7 @@ export function AccountsFilterBar({ defaultRole, defaultStatus, defaultSearch }:
         else params.set("search", next.search);
       }
       params.delete("page");
+      params.delete("selected");
       startTransition(() => {
         router.push(`/admin/accounts${params.toString() ? `?${params.toString()}` : ""}`);
       });
@@ -52,72 +51,86 @@ export function AccountsFilterBar({ defaultRole, defaultStatus, defaultSearch }:
   const hasFilter = role !== "all" || status !== "all" || search.length > 0;
 
   return (
-    <div className="mt-2 flex flex-col sm:flex-row gap-2">
-      <div className="flex-1">
-        <label htmlFor="acc-search" className="sr-only">
-          Tìm theo tên hoặc email
+    <div className="flex flex-col gap-2.5" aria-busy={isPending}>
+      <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_minmax(150px,190px)_minmax(160px,210px)]">
+        <label className="a-search" htmlFor="acc-search">
+          <span className="sr-only">Tìm theo tên hoặc email</span>
+          <AdminIcon name="search" size={20} />
+          <input
+            id="acc-search"
+            type="search"
+            inputMode="search"
+            className="a-field"
+            placeholder="Tìm theo tên hoặc email"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </label>
-        <Input
-          id="acc-search"
-          type="search"
-          inputMode="search"
-          placeholder="Tìm theo tên hoặc email…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div>
+          <label htmlFor="acc-role" className="sr-only">
+            Vai trò
+          </label>
+          <select
+            id="acc-role"
+            className="a-field"
+            value={role}
+            onChange={(e) => {
+              const next = e.target.value as Props["defaultRole"];
+              setRole(next);
+              applyToUrl({ role: next });
+            }}
+          >
+            <option value="all">Vai trò: Tất cả</option>
+            <option value="student">Vai trò: Học viên</option>
+            <option value="teacher">Vai trò: Giáo viên</option>
+            <option value="admin">Vai trò: Quản trị</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="acc-status" className="sr-only">
+            Trạng thái
+          </label>
+          <select
+            id="acc-status"
+            className="a-field"
+            value={status}
+            onChange={(e) => {
+              const next = e.target.value as Props["defaultStatus"];
+              setStatus(next);
+              applyToUrl({ status: next });
+            }}
+          >
+            <option value="all">Trạng thái: Tất cả</option>
+            <option value="active">Trạng thái: Hoạt động</option>
+            <option value="inactive">Trạng thái: Đã khóa</option>
+          </select>
+        </div>
       </div>
-      <div className="sm:w-44">
-        <label htmlFor="acc-role" className="sr-only">
-          Vai trò
-        </label>
-        <Select
-          id="acc-role"
-          value={role}
-          onChange={(e) => {
-            const next = e.target.value as Props["defaultRole"];
-            setRole(next);
-            applyToUrl({ role: next });
-          }}
-        >
-          <option value="all">Tất cả vai trò</option>
-          <option value="student">Học viên</option>
-          <option value="teacher">Giáo viên</option>
-          <option value="admin">Quản trị</option>
-        </Select>
-      </div>
-      <div className="sm:w-44">
-        <label htmlFor="acc-status" className="sr-only">
-          Trạng thái
-        </label>
-        <Select
-          id="acc-status"
-          value={status}
-          onChange={(e) => {
-            const next = e.target.value as Props["defaultStatus"];
-            setStatus(next);
-            applyToUrl({ status: next });
-          }}
-        >
-          <option value="all">Tất cả trạng thái</option>
-          <option value="active">Đang hoạt động</option>
-          <option value="inactive">Đã khoá</option>
-        </Select>
-      </div>
-      {hasFilter && (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => {
-            setRole("all");
-            setStatus("all");
-            setSearch("");
-            applyToUrl({ role: "all", status: "all", search: "" });
-          }}
-          loading={isPending}
-          loadingText="Đang xoá lọc…"
-        >
-          Xoá lọc
-        </Button>
+      {(hasFilter || isPending) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+          <span className="a-muted" aria-live="polite">
+            {isPending
+              ? "Đang lọc…"
+              : search.length > 0 && !search.includes("@")
+                ? "Tìm theo họ tên · nhập “@” để tìm theo email."
+                : ""}
+          </span>
+          {hasFilter && (
+            <button
+              type="button"
+              className="a-btn a-btn--ghost a-btn--sm"
+              onClick={() => {
+                setRole("all");
+                setStatus("all");
+                setSearch("");
+                applyToUrl({ role: "all", status: "all", search: "" });
+              }}
+            >
+              <AdminIcon name="x" size={16} />
+              Xóa lọc
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

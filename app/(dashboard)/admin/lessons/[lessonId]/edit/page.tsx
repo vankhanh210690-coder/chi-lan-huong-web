@@ -31,9 +31,11 @@ export default async function EditLessonPage({ params }: PageProps) {
           <AdminPageHeader
             breadcrumb={
               <>
-                <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
-                <span className="mx-2">/</span>
-                <span>Sửa</span>
+                <Link href="/admin/lessons" className="a-link--on-plum">
+                  Bài giảng
+                </Link>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">Sửa</span>
               </>
             }
             title="Sửa bài giảng"
@@ -59,11 +61,15 @@ export default async function EditLessonPage({ params }: PageProps) {
       <AdminPageHeader
         breadcrumb={
           <>
-            <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
-            <span className="mx-2">/</span>
-            <Link href={`/admin/lessons/${lesson.id}`} className="a-link--on-plum">{lesson.title}</Link>
-            <span className="mx-2">/</span>
-            <span>Sửa</span>
+            <Link href="/admin/lessons" className="a-link--on-plum">
+              Bài giảng
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link href={`/admin/lessons/${lesson.id}`} className="a-link--on-plum">
+              {lesson.title}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Sửa</span>
           </>
         }
         title="Sửa bài giảng"

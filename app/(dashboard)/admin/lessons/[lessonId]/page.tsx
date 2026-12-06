@@ -56,9 +56,11 @@ export default async function AdminLessonDetailPage({ params }: PageProps) {
         <AdminPageHeader
           breadcrumb={
             <>
-              <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
-              <span className="mx-2">/</span>
-              <span>Chi tiết</span>
+              <Link href="/admin/lessons" className="a-link--on-plum">
+                Bài giảng
+              </Link>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page">Chi tiết</span>
             </>
           }
           title="Chi tiết bài giảng"
@@ -82,9 +84,11 @@ export default async function AdminLessonDetailPage({ params }: PageProps) {
       <AdminPageHeader
         breadcrumb={
           <>
-            <Link href="/admin/lessons" className="a-link--on-plum">Bài giảng</Link>
-            <span className="mx-2">/</span>
-            <span>{lesson.title}</span>
+            <Link href="/admin/lessons" className="a-link--on-plum">
+              Bài giảng
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{lesson.title}</span>
           </>
         }
         title={lesson.title}

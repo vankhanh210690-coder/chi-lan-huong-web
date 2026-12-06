@@ -15,17 +15,15 @@ export default function CreateClassPage() {
       <AdminPageHeader
         breadcrumb={
           <>
-            <Link href="/admin/classes" className="a-link--on-plum">Lớp</Link>
-            <span className="mx-2">/</span>
-            <span>Tạo mới</span>
+            <Link href="/admin/classes">Lớp</Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Tạo mới</span>
           </>
         }
         title="Tạo lớp mới"
         description="Điền thông tin lớp. Chỉ mã và tên lớp là bắt buộc."
       />
-      <div className="a-panel a-panel--pad">
-        <CreateClassForm />
-      </div>
+      <CreateClassForm />
     </>
   );
 }

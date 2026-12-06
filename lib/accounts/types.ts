@@ -19,6 +19,8 @@ export interface AccountRow {
   email: string | null;
 }
 
+export type AccountRoleCounts = Record<AccountRole | "all", number>;
+
 export interface AccountFilter {
   role: AccountRole | "all";
   status: "all" | "active" | "inactive";

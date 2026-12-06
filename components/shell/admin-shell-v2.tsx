@@ -1,19 +1,20 @@
 "use client";
 
 /**
- * AdminShellV2 — layout quản trị theo mockup V2 (04/12/2026, cô Hương chốt).
+ * AdminShellV2 — layout quản trị. Skin V3 theo 10 ảnh "Thiết kế đề xuất"
+ * (desktop 1440 + mobile 390, cô Hương 06/12/2026).
  *
- *  - Sidebar tím đậm cố định bên trái desktop; mobile collapse về top bar + drawer.
- *  - Logo kem phía trên sidebar (dùng logo.png — nguồn chính thức).
- *  - Breadcrumb "Quản trị / <trang>" + h1 serif Noto Serif.
- *  - Styles scope qua `.admin-v2` (xem `admin.css`).
+ *  - Sidebar tím đậm cố định bên trái desktop: logo kem, vạch vàng, nav
+ *    icon nét + vạch vàng bên trái mục active, thẻ người dùng ở đáy.
+ *  - Mobile: top bar (menu · logo · avatar) + drawer.
+ *  - Mỗi trang dùng `AdminPageHeader` (breadcrumb + h1 serif + notice).
+ *  - Styles scope qua `.admin-v2` (xem `app/(dashboard)/admin/admin.css`).
  *
  * Client component: dùng `usePathname()` để highlight nav active. Layout
- * server-side gọi component này và chỉ truyền prop đã verify (displayName,
- * email) — không có logic server bị kéo vào client bundle.
+ * server-side chỉ truyền prop đã verify (displayName, email).
  */
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -22,6 +23,7 @@ import type { NavItem } from "./nav-config";
 import { navForRole } from "./nav-config";
 import { AdminMobileNav } from "./admin-mobile-nav";
 import { AdminSignOut } from "./admin-sign-out";
+import { AdminIcon, NAV_ICON } from "./admin-icons";
 
 interface AdminShellV2Props {
   displayName: string;
@@ -42,15 +44,16 @@ export function AdminShellV2({ displayName, email, children }: AdminShellV2Props
         Bỏ qua điều hướng
       </a>
 
-      <AdminMobileNav items={items} currentPath={currentPath} displayName={displayName} />
+      <AdminMobileNav
+        items={items}
+        currentPath={currentPath}
+        displayName={displayName}
+        email={email}
+      />
 
       <div className="admin-v2__layout">
         <aside className="admin-v2__sidebar hidden lg:flex" aria-label="Điều hướng quản trị">
-          <Link
-            href="/admin"
-            className="admin-v2__brand"
-            aria-label="Về trang tổng quan quản trị"
-          >
+          <Link href="/admin" className="admin-v2__brand" aria-label="Về trang tổng quan quản trị">
             <Image
               src="/brand/logo.png"
               alt="levienlanhuong.com — Learn with clarity · Write with confidence"
@@ -60,22 +63,17 @@ export function AdminShellV2({ displayName, email, children }: AdminShellV2Props
             />
           </Link>
 
+          <hr className="admin-v2__gold-rule" />
+
           <nav className="admin-v2__nav" aria-label="Danh mục quản trị">
             {items.map((item) => (
               <AdminNavLink key={item.href} item={item} active={isActive(currentPath, item.href)} />
             ))}
           </nav>
 
-          <div className="admin-v2__user">
-            <span className="admin-v2__user-avatar" aria-hidden="true">
-              {initials(displayName)}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold text-[13px]">{displayName}</div>
-              {email && <div className="truncate text-[11px] opacity-80">{email}</div>}
-            </div>
-            <AdminSignOut />
-          </div>
+          <hr className="admin-v2__gold-rule" />
+
+          <AdminUserMenu displayName={displayName} email={email} />
         </aside>
 
         <main id="admin-main" className="admin-v2__main min-w-0">
@@ -86,108 +84,76 @@ export function AdminShellV2({ displayName, email, children }: AdminShellV2Props
   );
 }
 
-function AdminNavLink({ item, active }: { item: NavItem; active: boolean }) {
+export function AdminNavLink({ item, active }: { item: NavItem; active: boolean }) {
   return (
     <Link
       href={item.href}
       className="admin-v2__nav-item"
       aria-current={active ? "page" : undefined}
     >
-      <NavIcon href={item.href} />
+      <AdminIcon name={NAV_ICON[item.href] ?? "home"} className="admin-v2__nav-icon" />
       <span className="truncate">{item.label}</span>
     </Link>
   );
 }
 
 /**
- * Icon SVG inline cho từng nav item — không cần icon pack lib.
+ * Thẻ người dùng ở đáy sidebar: avatar · tên · mũi tên mở menu (đăng xuất).
  */
-function NavIcon({ href }: { href: string }) {
-  const common = {
-    className: "admin-v2__nav-icon",
-    "aria-hidden": true,
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.6,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-  switch (href) {
-    case "/admin":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <path d="M3 12 12 4l9 8" />
-          <path d="M5 10v10h14V10" />
-        </svg>
-      );
-    case "/admin/accounts":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
-        </svg>
-      );
-    case "/admin/classes":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <rect x="3" y="5" width="18" height="14" rx="2" />
-          <path d="M3 9h18" />
-        </svg>
-      );
-    case "/admin/lessons":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <path d="M4 5h11a3 3 0 0 1 3 3v12H7a3 3 0 0 1-3-3V5z" />
-          <path d="M4 5v12" />
-        </svg>
-      );
-    case "/admin/ai-credits":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <path d="M12 3v3M12 18v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M3 12h3M18 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-      );
-    case "/admin/review-routing":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <path d="M4 7h12l-3-3M20 17H8l3 3" />
-        </svg>
-      );
-    case "/admin/rubrics":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <path d="M9 11l2 2 4-4" />
-          <rect x="4" y="4" width="16" height="16" rx="2" />
-        </svg>
-      );
-    case "/admin/reports":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />
-        </svg>
-      );
-    case "/admin/audit-logs":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <path d="M6 3h9l4 4v14H6z" />
-          <path d="M8 11h8M8 15h5" />
-        </svg>
-      );
-    case "/admin/settings":
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <circle cx="12" cy="12" r="3" />
-          <path d="M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4L7 17M17 7l1.4-1.4" />
-        </svg>
-      );
-    default:
-      return (
-        <svg viewBox="0 0 24 24" {...common}>
-          <circle cx="12" cy="12" r="4" />
-        </svg>
-      );
-  }
+function AdminUserMenu({ displayName, email }: { displayName: string; email?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      {open && (
+        <div
+          role="menu"
+          aria-label="Tài khoản của bạn"
+          className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-[color:var(--a-border-cream)] bg-[color:var(--a-cream-50)] p-2 shadow-xl"
+        >
+          {email && (
+            <div className="truncate px-3 pt-1 pb-2 text-[13px] text-[color:var(--a-text-on-cream-muted)]">
+              {email}
+            </div>
+          )}
+          <AdminSignOut variant="item" />
+        </div>
+      )}
+      <button
+        type="button"
+        className="admin-v2__user w-full rounded-xl text-left hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--a-gold)]"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="admin-v2__user-avatar" aria-hidden="true">
+          {initials(displayName)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{displayName}</span>
+          <span className="block truncate text-[13px] opacity-75">Quản trị hệ thống</span>
+        </span>
+        <AdminIcon name="chevron-down" size={20} />
+      </button>
+    </div>
+  );
 }
 
 function isActive(currentPath: string, href: string): boolean {
@@ -195,45 +161,92 @@ function isActive(currentPath: string, href: string): boolean {
   return currentPath === href || currentPath.startsWith(href + "/");
 }
 
-function initials(name: string): string {
+export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 /**
- * Breadcrumb + heading dùng ở mỗi trang admin V2. Đặt ở top của main content.
+ * Breadcrumb + heading dùng ở mỗi trang admin. Đặt ở top của main content.
+ *
+ *  - `breadcrumb`: phần sau "Quản trị /" (chuỗi hoặc node). Chuỗi được đánh
+ *    dấu `aria-current="page"`.
+ *  - `notice`: dải vàng dưới tiêu đề (vd. "Thiết kế đề xuất — chức năng
+ *    chưa triển khai"). Chỉ dùng cho trang chưa có chức năng thật.
+ *  - `actions`: nút bên phải tiêu đề (desktop) / xếp dưới (mobile).
  */
 export function AdminPageHeader({
   breadcrumb,
   title,
   description,
   actions,
+  notice,
+  showSite = false,
 }: {
   breadcrumb?: ReactNode;
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
+  notice?: ReactNode;
+  showSite?: boolean;
 }) {
   return (
-    <header className="mb-4">
-      <div className="admin-v2__breadcrumb">
-        <Link href="/admin">Quản trị</Link>
-        {breadcrumb && (
-          <>
-            <span className="mx-2">/</span>
-            {breadcrumb}
-          </>
-        )}
+    <header className="admin-v2__page-head">
+      <div className="admin-v2__topbar">
+        <nav className="admin-v2__breadcrumb" aria-label="Vị trí">
+          <Link href="/admin">Quản trị</Link>
+          <span aria-hidden="true">/</span>
+          {breadcrumb ? (
+            typeof breadcrumb === "string" ? (
+              <span aria-current="page">{breadcrumb}</span>
+            ) : (
+              breadcrumb
+            )
+          ) : (
+            <span aria-current="page">{title}</span>
+          )}
+        </nav>
+        {showSite && <span className="admin-v2__site hidden lg:inline">levienlanhuong.com</span>}
       </div>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 flex-1">
           <h1 className="admin-v2__h1">{title}</h1>
           {description && <p className="admin-v2__subtitle">{description}</p>}
         </div>
-        {actions && <div className="flex flex-wrap gap-2 pt-1">{actions}</div>}
+        {actions && <div className="flex flex-wrap gap-3 lg:pb-1">{actions}</div>}
       </div>
+      {notice && <div className="mt-5">{notice}</div>}
     </header>
+  );
+}
+
+/**
+ * Dải vàng thông báo. `inline` = co theo nội dung (mockup Tài khoản / Lượt AI).
+ */
+export function AdminNotice({
+  children,
+  icon = "alert",
+  inline = false,
+}: {
+  children: ReactNode;
+  icon?: "alert" | "info";
+  inline?: boolean;
+}) {
+  return (
+    <div className={inline ? "a-notice a-notice--inline" : "a-notice"} role="note">
+      <AdminIcon name={icon} size={22} />
+      <span>{children}</span>
+    </div>
+  );
+}
+
+/** Notice chuẩn cho trang chưa triển khai chức năng. */
+export function AdminDraftNotice({ inline = true }: { inline?: boolean }) {
+  return (
+    <AdminNotice icon="info" inline={inline}>
+      <em className="not-italic lg:italic">Thiết kế đề xuất — chức năng chưa triển khai</em>
+    </AdminNotice>
   );
 }

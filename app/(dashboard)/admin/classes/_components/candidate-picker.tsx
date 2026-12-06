@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -20,6 +20,13 @@ interface CandidatePickerProps {
   title: string;
   submitLabel: string;
   className?: string;
+  /**
+   * Class cho nút mở dialog theo skin admin V3 (vd. `a-btn a-btn--primary
+   * a-btn--sm`). Khi có, trigger render `<button>` thuần với class này.
+   */
+  triggerClassName?: string;
+  /** Icon (JSX tĩnh) đặt trước nhãn của nút trigger. */
+  triggerIcon?: ReactNode;
 }
 
 const initialActionState: ActionState = { ok: false };
@@ -49,6 +56,8 @@ export function CandidatePicker({
   title,
   submitLabel,
   className,
+  triggerClassName,
+  triggerIcon,
 }: CandidatePickerProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -146,9 +155,21 @@ export function CandidatePicker({
 
   return (
     <>
-      <Button type="button" variant="secondary" onClick={() => setOpen(true)} className={className}>
-        {triggerLabel}
-      </Button>
+      {triggerClassName ? (
+        <button type="button" className={triggerClassName} onClick={() => setOpen(true)}>
+          {triggerIcon}
+          <span>{triggerLabel}</span>
+        </button>
+      ) : (
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => setOpen(true)}
+          className={className}
+        >
+          {triggerLabel}
+        </Button>
+      )}
       <Dialog
         open={open}
         onClose={() => {
