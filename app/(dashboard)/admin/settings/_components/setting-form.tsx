@@ -50,7 +50,7 @@ export function SettingForm({ schema, currentValue, updatedAt, updatedByName }: 
               aria-describedby={describedBy}
             />
             <span>
-              <span className="block text-[15px] font-bold">{schema.label}</span>
+              <span className="block text-[15px] font-semibold">{schema.label}</span>
               <span id={helpId} className="a-help block">
                 {schema.description}
               </span>

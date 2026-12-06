@@ -310,7 +310,7 @@ function ClassActions({ cls }: { cls: ClassRow }) {
             <>
               <p>
                 Bạn sắp lưu trữ lớp <span className="font-medium">{cls.name}</span> (mã{" "}
-                <span className="font-mono">{cls.code}</span>).
+                <span className="font-semibold">{cls.code}</span>).
               </p>
               <p className="mt-2">
                 Sau khi lưu trữ, không thể thêm giáo viên/học viên vào lớp này. Danh sách thành viên
@@ -409,7 +409,7 @@ function MemberCard({
   return (
     <div className="rounded-xl border border-[color:var(--a-border-cream)] bg-white/70 px-3 py-3 sm:px-4 lg:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[color:var(--a-border-cream)] pb-2.5">
-        <h3 className="flex min-w-0 flex-1 basis-28 items-center gap-2.5 text-[16px] font-bold lg:text-[17px]">
+        <h3 className="flex min-w-0 flex-1 basis-28 items-center gap-2.5 text-[16px] font-semibold lg:text-[17px]">
           <AdminIcon name={icon} size={22} className="shrink-0" />
           {title}
         </h3>
@@ -540,7 +540,7 @@ function ManagedList({
 function EndedCard({ members }: { members: MembershipWithProfile[] }) {
   return (
     <div className="rounded-xl border border-[color:var(--a-border-cream)] bg-white/50 px-4 py-3 lg:px-5">
-      <h3 className="border-b border-[color:var(--a-border-cream)] pb-2.5 text-[15px] font-bold">
+      <h3 className="border-b border-[color:var(--a-border-cream)] pb-2.5 text-[15px] font-semibold">
         Đã kết thúc ({members.length})
       </h3>
       <ul className="divide-y divide-[color:var(--a-border-cream)]">

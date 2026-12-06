@@ -13,8 +13,10 @@ interface CategoryCardProps {
 /**
  * Card danh mục (Codex S2C3.10). Dùng `<Link>` semantic — không div giả button.
  *
- * Active state: `aria-current="page"` + border trắng + nền sáng hơn + số
- * thứ tự vàng (combo cue, không chỉ màu).
+ * Skin V3 (06/12/2026): thẻ trắng ngà trong panel kem (cùng họ `.a-card-item`
+ * admin) — ô số thứ tự lavender, tên danh mục, số học liệu, chevron.
+ * Active: `aria-current="page"` + nền lavender + viền tím + ô số mật ong
+ * (combo cue, không chỉ màu — giống mục đang chọn ở sidebar).
  *
  * Touch target ≥ 44×44px cho mobile. Chevron trang trí aria-hidden.
  */
@@ -32,37 +34,34 @@ export function CategoryCard({
       aria-current={active ? "page" : undefined}
       aria-label={`${title}, ${count} ${countUnit}`}
       className={cn(
-        "group flex min-h-[64px] items-center gap-4 rounded-[16px] border px-4 py-3",
-        "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2",
-        "focus-visible:outline-[color:var(--color-focus-ring)]",
-        "motion-safe:transition-transform motion-safe:hover:scale-[1.01]",
+        "group flex min-h-[56px] w-[250px] shrink-0 snap-start items-center gap-3 rounded-[12px] border px-3 py-2 sm:w-auto",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--a-plum-400)]",
+        "motion-safe:transition-[background-color,border-color,transform] motion-safe:duration-150",
         active
-          ? "border-white/50 bg-white/15 shadow-[0_0_0_1px_rgba(255,255,255,0.3)_inset]"
-          : "border-white/15 bg-white/5 hover:bg-white/10",
+          ? "border-[color:var(--a-plum-400)] bg-[color:var(--a-lav-100)] shadow-[inset_0_0_0_1px_var(--a-plum-400)]"
+          : "border-[color:var(--a-border-lav)] bg-[#fffdfa] hover:bg-[color:var(--a-lav-50)] motion-safe:hover:-translate-y-px",
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-[15px] font-bold",
+          "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[15px] font-semibold tabular-nums",
           active
-            ? "bg-[color:var(--color-brand-gold,#f5c21b)]/90 text-[color:var(--color-brand-navy)]"
-            : "bg-white/15 text-white",
+            ? "bg-[color:var(--a-gold)] text-[color:var(--a-gold-ink)]"
+            : "bg-[color:var(--a-lav-100)] text-[color:var(--a-plum-600)]",
         )}
       >
         {index}
       </span>
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block text-[16px] font-semibold leading-tight text-white sm:text-[18px]">
-          {title}
-        </span>
+      <span className="min-w-0 flex-1 truncate text-left text-[15px] leading-tight font-semibold text-[color:var(--a-text-on-cream)] lg:text-[16px]">
+        {title}
       </span>
       <span
         className={cn(
-          "shrink-0 text-[14px] font-medium",
+          "shrink-0 text-[13px] whitespace-nowrap",
           active
-            ? "text-[color:var(--color-brand-gold,#f5c21b)]"
-            : "text-white/80 group-hover:text-white",
+            ? "font-semibold text-[color:var(--a-plum-600)]"
+            : "text-[color:var(--a-text-on-cream-muted)] group-hover:text-[color:var(--a-plum-600)]",
         )}
       >
         {count} {countUnit}
@@ -70,8 +69,10 @@ export function CategoryCard({
       <span
         aria-hidden="true"
         className={cn(
-          "shrink-0 text-[18px]",
-          active ? "text-white" : "text-white/60 group-hover:text-white/90",
+          "shrink-0 text-[18px] leading-none",
+          active
+            ? "text-[color:var(--a-plum-600)]"
+            : "text-[color:var(--a-text-on-cream-muted)] group-hover:text-[color:var(--a-plum-600)]",
         )}
       >
         ›

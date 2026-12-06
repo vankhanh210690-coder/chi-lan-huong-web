@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { AdminIcon } from "@/components/shell/admin-icons";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
+import { EmptyState } from "@/components/shell/v3-ui";
 import { Alert } from "@/components/ui/alert";
-import { EmptyState } from "@/components/ui/empty-state";
 import { LessonKindChipStrip } from "@/components/lessons/lesson-kind-chip-strip";
 import { LessonsFilterBar } from "@/components/lessons/lessons-filter-bar";
 import { LessonsPagination } from "@/components/lessons/pagination";
@@ -32,9 +34,11 @@ interface PageProps {
 }
 
 /**
- * Student library — layout V2 theo mockup cô Hương Dec-2026.
+ * Student library — layout V2 theo mockup cô Hương Dec-2026, skin V3 (06/12/2026).
  *
- * Desktop (≥lg): library pane trái 360px, lesson list phải (grid 1-2 cột).
+ * Header trang V3 trên nền tím (breadcrumb · h1), bên dưới là 2 panel kem.
+ * Desktop (≥lg): library pane trái 360px, lesson list phải
+ * (panel kem, grid 1-2 cột).
  * Mobile (<lg):
  *  - KHÔNG drawer. Khi mở trang (không có ?category=) → hiển thị library pane
  *    full-width, lesson list ẨN.
@@ -86,107 +90,119 @@ export default async function StudentLessonsV2Page({ searchParams }: PageProps) 
   const backToLibraryHref = `/student/lessons-v2${backToLibrarySp.toString() ? `?${backToLibrarySp.toString()}` : ""}`;
 
   return (
-    <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-      {/* Library pane — luôn hiện desktop, ẩn trên mobile khi đã chọn category */}
-      <div
-        className={`w-full shrink-0 lg:w-[360px] ${hasCategoryFilter ? "hidden lg:block" : "block"}`}
-      >
-        <LibrarySidebarPane
-          basePath="/student/lessons-v2"
-          categories={studentCategories}
-          stats={library.stats}
-          currentCategoryToken={sp.category}
-          queryToPreserve={preservedQuery}
-        />
-      </div>
+    <>
+      <AdminPageHeader
+        breadcrumb="Bài giảng"
+        title="Thư viện bài giảng"
+        description="Chọn nhóm học liệu để xem bài giảng giáo viên đã cấp cho em."
+      />
 
-      {/* Lesson list — ẩn trên mobile khi chưa chọn category, luôn hiện desktop */}
-      <section
-        aria-label="Bài giảng"
-        className={`flex min-w-0 flex-1 flex-col gap-4 ${hasCategoryFilter ? "block" : "hidden lg:flex"}`}
-      >
-        {/* Mobile back button — chỉ hiện khi đã chọn category trên mobile */}
-        {hasCategoryFilter && (
-          <Link
-            href={backToLibraryHref}
-            className="inline-flex min-h-[40px] w-fit items-center gap-2 rounded-full bg-[color:var(--color-primary-soft)] px-4 py-2 text-[14px] font-semibold text-[color:var(--color-brand-navy)] hover:bg-[color:var(--color-primary-soft)]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] lg:hidden"
-          >
-            <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
-              <path
-                d="M12.5 5l-5 5 5 5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            Quay lại thư viện
-          </Link>
-        )}
-
-        <LessonsFilterBar
-          basePath="/student/lessons-v2"
-          variant="student"
-          defaultSkill={filter.skill}
-          defaultSearch={filter.search}
-        />
-        <LessonKindChipStrip
-          basePath="/student/lessons-v2"
-          current={filter.kind}
-          queryToPreserve={{
-            skill: sp.skill,
-            search: sp.search,
-            category: sp.category,
-            page_size: sp.page_size,
-          }}
-        />
-
-        {loadError && (
-          <Alert
-            tone={loadError.kind === "denied" ? "warning" : "danger"}
-            title="Không tải được thư viện"
-          >
-            <p>{loadError.message}</p>
-          </Alert>
-        )}
-
-        {!loadError && page.items.length === 0 && (
-          <EmptyState
-            title="Chưa có bài giảng ở bộ lọc hiện tại"
-            description={
-              hasCategoryFilter ? "Chọn nhóm khác hoặc bỏ bộ lọc." : "Em chưa được cấp bài giảng."
-            }
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
+        {/* Library pane — luôn hiện desktop, ẩn trên mobile khi đã chọn category */}
+        <div
+          className={`w-full shrink-0 lg:w-[360px] ${hasCategoryFilter ? "hidden lg:block" : "block"}`}
+        >
+          <LibrarySidebarPane
+            basePath="/student/lessons-v2"
+            categories={studentCategories}
+            stats={library.stats}
+            currentCategoryToken={sp.category}
+            queryToPreserve={preservedQuery}
           />
-        )}
+        </div>
 
-        {!loadError && page.items.length > 0 && (
-          <>
-            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-2">
-              {page.items.map((lesson) => (
-                <li key={lesson.id} className="list-none">
-                  <StudentLessonCardV2
-                    lesson={lesson}
-                    detailHref={`/student/lessons/${lesson.id}`}
-                  />
-                </li>
-              ))}
-            </ul>
+        {/* Lesson list — ẩn trên mobile khi chưa chọn category, luôn hiện desktop */}
+        <section
+          aria-label="Bài giảng"
+          className={`a-panel a-panel--pad min-w-0 flex-1 flex-col max-sm:p-3! ${hasCategoryFilter ? "flex" : "hidden lg:flex"}`}
+        >
+          {/* Mobile back button — chỉ hiện khi đã chọn category trên mobile */}
+          {hasCategoryFilter && (
+            <Link
+              href={backToLibraryHref}
+              className="a-btn a-btn--secondary a-btn--sm mb-3 w-fit lg:hidden"
+            >
+              <AdminIcon name="chevron-left" size={16} />
+              Quay lại thư viện
+            </Link>
+          )}
 
-            <div className="flex items-center justify-between text-[14px] text-[color:var(--color-text-muted)]">
-              <span>
-                Tổng:{" "}
-                <strong className="text-[color:var(--color-text-primary)]">{page.total}</strong> bài
-              </span>
-              <LessonsPagination
-                page={page.page}
-                totalPages={page.totalPages}
-                basePath="/student/lessons-v2"
+          <LessonsFilterBar
+            basePath="/student/lessons-v2"
+            variant="student"
+            defaultSkill={filter.skill}
+            defaultSearch={filter.search}
+          />
+          <div className="mt-4">
+            <LessonKindChipStrip
+              basePath="/student/lessons-v2"
+              current={filter.kind}
+              queryToPreserve={{
+                skill: sp.skill,
+                search: sp.search,
+                category: sp.category,
+                page_size: sp.page_size,
+              }}
+            />
+          </div>
+
+          {loadError && (
+            <div className="mt-4">
+              <Alert
+                tone={loadError.kind === "denied" ? "warning" : "danger"}
+                title="Không tải được thư viện"
+              >
+                <p>{loadError.message}</p>
+              </Alert>
+            </div>
+          )}
+
+          {!loadError && page.items.length === 0 && (
+            <div className="mt-4">
+              <EmptyState
+                illustration="book"
+                compact
+                title="Chưa có bài giảng ở bộ lọc hiện tại"
+                description={
+                  hasCategoryFilter
+                    ? "Chọn nhóm khác hoặc bỏ bộ lọc."
+                    : "Em chưa được cấp bài giảng."
+                }
               />
             </div>
-          </>
-        )}
-      </section>
-    </div>
+          )}
+
+          {!loadError && page.items.length > 0 && (
+            <>
+              <ul className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-4">
+                {page.items.map((lesson) => (
+                  <li key={lesson.id} className="list-none">
+                    <StudentLessonCardV2
+                      lesson={lesson}
+                      detailHref={`/student/lessons/${lesson.id}`}
+                    />
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-5 flex flex-col items-center gap-3 border-t border-[color:var(--a-gold-line)] pt-4 text-[14px] text-[color:var(--a-text-on-cream-muted)] sm:flex-row sm:justify-between">
+                <span>
+                  Tổng:{" "}
+                  <strong className="font-semibold text-[color:var(--a-text-on-cream)]">
+                    {page.total}
+                  </strong>{" "}
+                  bài
+                </span>
+                <LessonsPagination
+                  page={page.page}
+                  totalPages={page.totalPages}
+                  basePath="/student/lessons-v2"
+                />
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </>
   );
 }

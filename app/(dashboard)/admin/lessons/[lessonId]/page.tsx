@@ -132,7 +132,7 @@ export default async function AdminLessonDetailPage({ params }: PageProps) {
           </div>
           <div className="md:col-span-2">
             <dt className="text-[color:var(--color-text-muted)]">Đường dẫn nguồn</dt>
-            <dd className="break-all font-mono text-[13px]">
+            <dd className="break-all text-[13px]">
               <a
                 href={lesson.source_url}
                 target="_blank"
@@ -155,9 +155,7 @@ export default async function AdminLessonDetailPage({ params }: PageProps) {
       </Card>
 
       <div className="mt-6">
-        <h2 className="mb-3 text-[16px] font-semibold text-[color:var(--color-text-primary)]">
-          Phân quyền bài giảng
-        </h2>
+        <h2 className="a-section-title">Phân quyền bài giảng</h2>
         <LessonPermissionsPanel
           lessonId={lesson.id}
           classPermissions={panelData.classPermissions}
@@ -165,12 +163,12 @@ export default async function AdminLessonDetailPage({ params }: PageProps) {
           userPermissions={panelData.userPermissions}
           userPermissionsError={panelData.userPermissionsError}
           grantClassAction={grantLessonToClassAction}
-          buildRevokeClassAction={(classId) => () =>
-            revokeLessonFromClassAction(lesson.id, classId)
+          buildRevokeClassAction={(classId) =>
+            revokeLessonFromClassAction.bind(null, lesson.id, classId)
           }
           grantStudentAction={grantLessonToStudentAction}
-          buildRevokeStudentAction={(studentId) => () =>
-            revokeLessonFromStudentAction(lesson.id, studentId)
+          buildRevokeStudentAction={(studentId) =>
+            revokeLessonFromStudentAction.bind(null, lesson.id, studentId)
           }
           classDirectory={panelData.classDirectory}
           classDirectoryError={panelData.classDirectoryError}
@@ -190,7 +188,7 @@ export default async function AdminLessonDetailPage({ params }: PageProps) {
               dialogTitle="Xác nhận lưu trữ"
               dialogDescription="Sau khi lưu trữ, học viên sẽ không thấy bài giảng trong thư viện. Thao tác khôi phục chưa có ở vòng UI hiện tại."
               confirmLabel="Lưu trữ"
-              action={() => archiveLessonAction(lesson.id)}
+              action={archiveLessonAction.bind(null, lesson.id)}
               successMessage="Đã lưu trữ bài giảng."
             />
           </div>

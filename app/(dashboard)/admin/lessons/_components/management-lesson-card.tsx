@@ -38,7 +38,7 @@ export function ManagementLessonCard({ lesson, detailHref }: ManagementLessonCar
       <LessonCover title={lesson.title} skill={lesson.skill} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <h3 className="line-clamp-2 text-[16px] font-bold leading-snug text-[color:var(--a-text-on-cream)] lg:text-[17px]">
+        <h3 className="line-clamp-2 text-[16px] font-semibold leading-snug text-[color:var(--a-text-on-cream)] lg:text-[17px]">
           <Link href={detailHref} className="hover:text-[color:var(--a-plum-500)]">
             {lesson.title}
           </Link>

@@ -10,7 +10,7 @@ export function Card({ children, padded = true, className, ...rest }: CardProps)
   return (
     <div
       className={cn(
-        "bg-[color:var(--color-surface)] rounded-[14px]",
+        "bg-[color:var(--color-surface)] text-[color:var(--color-text-primary)] rounded-[14px]",
         "border border-[color:var(--color-border)]",
         "shadow-[0_1px_2px_rgba(40,35,49,0.04),0_4px_12px_rgba(105,38,138,0.05)]",
         padded && "p-5 sm:p-6",

@@ -54,6 +54,12 @@ function describedBy(htmlFor: string, hasHint: boolean, hasError: boolean): stri
   return undefined;
 }
 
+/**
+ * Form tạo / sửa bài giảng (admin · giáo viên). Đặt trong panel kem
+ * (`a-panel` / Card) của khung V3: ô nhập dùng token cầu nối kem/tím, ô
+ * "Cảnh báo bài công khai" nền lavender, hàng nút ngăn bằng vạch vàng —
+ * "Huỷ" viền lavender, nút chính mật ong.
+ */
 export function LessonForm({ mode, action, initial, cancelHref }: LessonFormProps) {
   const [state, formAction] = useActionState<LessonActionState, FormData>(action, INITIAL_STATE);
 
@@ -224,16 +230,16 @@ export function LessonForm({ mode, action, initial, cancelHref }: LessonFormProp
           error={state.fieldErrors?.is_public_warning}
           className="md:col-span-2"
         >
-          <label className="flex items-start gap-3 rounded-[10px] border border-[color:var(--color-border)] bg-white p-3">
+          <label className="flex cursor-pointer items-start gap-3 rounded-[10px] border border-[color:var(--a-border-lav)] bg-[color:var(--a-lav-50)] p-3 text-[color:var(--a-text-on-cream)]">
             <input
               id="is_public_warning"
               name="is_public_warning"
               type="checkbox"
               value="true"
               defaultChecked={initial ? initial.is_public_warning : true}
-              className="mt-1 h-4 w-4 accent-[color:var(--color-brand-navy)]"
+              className="a-check mt-0.5"
             />
-            <span className="text-[14px] text-[color:var(--color-text-primary)]">
+            <span className="text-[14px] leading-relaxed">
               Hiển thị nhắc nhở &ldquo;Bài giảng công khai — không chia sẻ đường dẫn ra ngoài
               lớp&rdquo; trên trang chi tiết học viên.
             </span>
@@ -241,11 +247,8 @@ export function LessonForm({ mode, action, initial, cancelHref }: LessonFormProp
         </FormField>
       </div>
 
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Link
-          href={cancelHref}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[color:var(--color-border)] px-5 text-[16px] font-medium text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-primary-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)]"
-        >
+      <div className="flex flex-col-reverse gap-3 border-t border-[color:var(--a-gold-line)] pt-5 sm:flex-row sm:justify-end">
+        <Link href={cancelHref} className="a-btn a-btn--secondary a-btn--lg">
           Huỷ
         </Link>
         <SubmitButton mode={mode} />

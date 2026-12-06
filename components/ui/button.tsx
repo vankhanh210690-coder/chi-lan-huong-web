@@ -43,7 +43,10 @@ const variants: Record<Variant, string> = {
     "bg-[color:var(--color-danger)] text-white " + "hover:bg-[color:var(--color-danger-hover)]",
 };
 
-/** Class `a-btn` (admin.css) khi Button nằm trong Dialog của trang admin. */
+/**
+ * Class `a-btn` (admin.css) khi Button nằm trong khung V3 (admin · giáo viên ·
+ * học viên) hoặc Dialog mở từ đó: nút mật ong / viền lavender.
+ */
 const adminVariants: Record<Variant, string> = {
   primary: "a-btn a-btn--primary",
   secondary: "a-btn a-btn--secondary",
@@ -64,7 +67,7 @@ export function Button({
   type = "button",
   ...rest
 }: ButtonProps) {
-  const adminSkin = useUiSkin() === "admin-dialog";
+  const adminSkin = useUiSkin() !== "default";
   const classes = adminSkin
     ? cn(
         adminVariants[variant],

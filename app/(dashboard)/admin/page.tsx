@@ -61,7 +61,7 @@ export default async function AdminOverviewPage() {
                         <AdminIcon name="alert" size={22} />
                       </span>
                       <div>
-                        <div className="text-[16px] font-bold">{a.title}</div>
+                        <div className="text-[16px] font-semibold">{a.title}</div>
                         <div className="text-[14px] text-[color:var(--a-text-on-cream-muted)]">
                           {a.description}
                         </div>
@@ -94,7 +94,7 @@ export default async function AdminOverviewPage() {
                           <AdminIcon name="arrow-right" size={22} />
                         </span>
                         <div>
-                          <div className="text-[16px] font-bold">{t.title}</div>
+                          <div className="text-[16px] font-semibold">{t.title}</div>
                           <div className="text-[14px] text-[color:var(--a-text-on-cream-muted)]">
                             {t.description}
                           </div>

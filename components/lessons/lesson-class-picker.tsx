@@ -133,7 +133,7 @@ export function LessonClassPicker({
           aria-haspopup="dialog"
           aria-describedby={describedById}
           aria-invalid={invalid || undefined}
-          className={invalid ? "border-[color:var(--color-danger)]" : undefined}
+          className={invalid ? "border-[color:var(--a-danger,var(--color-danger))]" : undefined}
         >
           {value ? "Đổi lớp…" : "Chọn lớp…"}
         </Button>
@@ -152,11 +152,11 @@ export function LessonClassPicker({
 
       {value && (
         <div
-          className="rounded-[10px] border border-[color:var(--color-border)] bg-[color:var(--color-bg)] px-3 py-2 text-[14px]"
+          className="rounded-[10px] border border-[color:var(--a-lav-300)] bg-[color:var(--a-lav-50)] px-3 py-2 text-[14px] text-[color:var(--a-text-on-cream)]"
           aria-live="polite"
         >
-          <span className="text-[color:var(--color-text-muted)]">Đã chọn:</span>{" "}
-          <span className="font-medium text-[color:var(--color-text-primary)]">
+          <span className="text-[color:var(--a-text-on-cream-muted)]">Đã chọn:</span>{" "}
+          <span className="font-semibold">
             {value.code} · {value.name}
           </span>
         </div>
@@ -214,7 +214,7 @@ export function LessonClassPicker({
             </div>
           )}
           {!loading && items.length === 0 && !loadError && (
-            <p className="text-[14px] text-[color:var(--color-text-muted)]">
+            <p className="py-2 text-center text-[14px] text-[color:var(--a-text-on-cream-muted)]">
               {search.trim().length > 0
                 ? "Không tìm thấy lớp phù hợp."
                 : "Chưa có lớp hoạt động trong phạm vi em được quản lý."}
@@ -232,12 +232,11 @@ export function LessonClassPicker({
                   <li key={item.id}>
                     <label
                       className={[
-                        "flex items-center gap-3 rounded-[8px] border px-3 py-2 cursor-pointer",
-                        "hover:bg-[color:var(--color-bg)]",
-                        "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[color:var(--color-focus-ring)]",
+                        "flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[10px] border px-3 py-2",
+                        "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[color:var(--a-plum-400)]",
                         isSelected
-                          ? "border-[color:var(--color-brand-navy)] bg-[color:var(--color-brand-navy-tint)]"
-                          : "border-[color:var(--color-border)]",
+                          ? "border-[color:var(--a-lav-300)] bg-[color:var(--a-lav-100)]"
+                          : "border-[color:var(--a-border-lav)] bg-white hover:bg-[color:var(--a-lav-50)]",
                       ].join(" ")}
                     >
                       <input
@@ -246,11 +245,11 @@ export function LessonClassPicker({
                         value={item.id}
                         checked={isSelected}
                         onChange={() => setSelected(item)}
-                        className="h-4 w-4"
+                        className="a-check h-[18px]! w-[18px]!"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] font-medium">{item.code}</span>
-                        <span className="block text-[13px] text-[color:var(--color-text-muted)]">
+                        <span className="block text-[15px] font-semibold">{item.code}</span>
+                        <span className="block text-[13px] text-[color:var(--a-text-on-cream-muted)]">
                           {item.name}
                         </span>
                       </span>

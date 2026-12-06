@@ -8,37 +8,32 @@ interface LibraryShellProps {
 }
 
 /**
- * Layout wrapper Thư viện Học liệu (Codex S2C3.10).
+ * Layout wrapper Thư viện Học liệu (Codex S2C3.10) — skin V3 (06/12/2026).
  *
- * Mobile (≤ lg): 1 cột — hero → categories → stats → content.
- * Desktop (lg+): 2 cột — sidebar hero+categories+stats bên trái, content bên phải.
- *
- * Nền gradient tím đậm bao toàn bộ shell. Content bên phải có nền trắng
- * nếu cần contrast với list học liệu.
+ * Không còn khối tím 2 cột có sidebar riêng (shell V3 đã có sidebar + logo).
+ * Bố cục một cột theo luồng trang admin, mobile lẫn desktop:
+ *  1. `hero` — header trang trên nền tím (breadcrumb · h1 · nút thao tác).
+ *  2. `stats` — panel kem thống kê (StatsBar).
+ *  3. `categories` — panel kem `<nav>` chứa các nhóm danh mục (bỏ qua khi
+ *     truyền `null`, vd. chưa có danh mục nào).
+ *  4. `content` — panel kem chứa công cụ quản lý + danh sách bài.
  */
 export function LibraryShell({ hero, categories, stats, content }: LibraryShellProps) {
   return (
-    <div
-      className="rounded-[24px] p-4 sm:p-6 lg:p-8"
-      style={{
-        background:
-          "radial-gradient(circle at 15% 10%, rgba(255,255,255,0.08) 0, transparent 40%), " +
-          "radial-gradient(circle at 85% 90%, rgba(245,194,27,0.1) 0, transparent 40%), " +
-          "linear-gradient(145deg, var(--color-brand-navy) 0%, #3d1f5a 50%, var(--color-brand-navy-active) 100%)",
-      }}
-    >
-      <div className="grid gap-6 lg:grid-cols-[minmax(320px,420px)_1fr]">
-        <nav aria-label="Danh mục học liệu" className="flex flex-col gap-6">
-          {hero}
-          <div className="flex flex-col gap-5">{categories}</div>
-          {stats}
-        </nav>
-        {content && (
-          <div className="rounded-[18px] bg-white/95 p-4 text-[color:var(--color-text-primary)] shadow-xl sm:p-6">
-            {content}
-          </div>
-        )}
+    <>
+      {hero}
+      <div className="flex flex-col gap-4 lg:gap-6">
+        {stats}
+        {categories ? (
+          <nav
+            aria-label="Danh mục học liệu"
+            className="a-panel a-panel--pad flex flex-col gap-5 max-sm:p-3!"
+          >
+            {categories}
+          </nav>
+        ) : null}
+        {content && <div className="a-panel a-panel--pad max-sm:p-3!">{content}</div>}
       </div>
-    </div>
+    </>
   );
 }

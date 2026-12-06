@@ -39,7 +39,7 @@ export default async function EditClassPage({ params }: PageProps) {
         title="Sửa thông tin lớp"
         description={
           <>
-            Đang sửa lớp <span className="font-mono">{cls.code}</span> — {cls.name}
+            Đang sửa lớp <span className="font-semibold">{cls.code}</span> — {cls.name}
           </>
         }
       />

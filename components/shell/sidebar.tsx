@@ -1,186 +1,178 @@
 "use client";
 
+/**
+ * Sidebar V3 dùng chung cho cả 3 không gian (admin · giáo viên · học viên),
+ * theo mẫu sidebar bài giảng của cô Hương
+ * (levienlanhuongk84.github.io/life-pre-u10cd-stuff-websites-en):
+ *
+ *  - Nền lụa tím đậm, khung logo JH + quầng sáng + vạch vàng (BrandLockup).
+ *  - Nhóm có nhãn chữ hoa nhỏ, giãn cách (BẮT ĐẦU, HỌC TẬP…).
+ *  - Mỗi mục là thẻ kính tím bo 13px: ô vuông chứa icon · nhãn · mũi tên ›.
+ *    Hover: nền + viền sáng hơn. Bấm: nhún nhẹ. Đang mở: thẻ tím sáng viền
+ *    trắng phát quang, ô icon vàng mật ong, sóng lụa ở góc.
+ *  - Thẻ người dùng ở đáy (mở menu đăng xuất).
+ *
+ * `ShellNavList` dùng chung cho sidebar desktop và drawer mobile.
+ * Styles: `.admin-v2__*` trong app/(dashboard)/admin/admin.css.
+ */
+
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { Role } from "@/lib/auth/roles";
-import { isActiveItem } from "@/lib/shell/active-nav";
-import { cn } from "@/lib/ui/cn";
+
+import { BrandLockup } from "@/components/brand/brand-lockup";
+import { pickActiveHref } from "@/lib/shell/active-nav";
+
 import type { NavItem } from "./nav-config";
+import { AdminIcon, NAV_ICON } from "./admin-icons";
+import { AdminSignOut } from "./admin-sign-out";
+import { initials, useShellConfig } from "./shell-config";
 
 interface SidebarProps {
   items: NavItem[];
-  displayName?: string;
+  displayName: string;
   email?: string;
-  role?: Role;
-  brand?: string;
+  /** Dòng phụ trong thẻ người dùng; mặc định theo không gian hiện tại. */
+  userRoleLabel?: string;
 }
 
-const ROLE_SHORT: Record<Role, string> = {
-  student: "Học viên",
-  teacher: "Giáo viên",
-  admin: "Quản trị viên",
-};
-
-const BRAND_INITIAL = "LH";
-
-/**
- * App shell sidebar — compact navigation rail.
- *
- * Dự định: KHÔNG có logo lớn + decorations ở đây để tránh trùng lặp với
- * LibrarySidebarPane (nơi tái hiện mockup học liệu đầy đủ). Rail này chỉ
- * phục vụ chuyển trang chính + tên user.
- *
- * Phong cách: tím đậm nhẹ + text/badge Roboto Condensed khớp library pane
- * để visual language đồng bộ, nhưng không "cạnh tranh" độ nổi với khối học
- * liệu bên phải.
- */
-export function Sidebar({ items, displayName, email, role }: SidebarProps) {
-  const pathname = usePathname();
-  const initial = (displayName?.trim().charAt(0) || email?.trim().charAt(0) || "·").toUpperCase();
+export function Sidebar({ items, displayName, email, userRoleLabel }: SidebarProps) {
+  const config = useShellConfig();
 
   return (
-    <aside
-      aria-label="Điều hướng chính"
-      className="relative hidden md:flex md:w-[216px] md:flex-shrink-0 md:flex-col"
-      style={{
-        background: "linear-gradient(180deg, #2A1440 0%, #3A1C61 100%)",
-        color: "#EADFF4",
-      }}
-    >
-      {/* Compact brand mark — chỉ LH text badge, logo lớn dành cho library pane */}
-      <div
-        className="flex items-center gap-2"
-        style={{ padding: "18px 16px 14px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}
+    <aside className="admin-v2__sidebar hidden lg:flex" aria-label="Điều hướng chính">
+      <Link
+        href={config.homeHref}
+        className="admin-v2__brand"
+        aria-label={`Về trang tổng quan — ${config.spaceLabel}`}
       >
-        <Link
-          href="/"
-          aria-label="Về trang chủ levienlanhuong.com"
-          className="flex items-center gap-2 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCB715]"
-        >
-          <div
-            aria-hidden="true"
-            className="grid place-items-center font-bold"
-            style={{
-              width: "34px",
-              height: "34px",
-              borderRadius: "9px",
-              background: "linear-gradient(135deg, #7A3E9C, #4A2467)",
-              color: "#FCB715",
-              fontFamily: "var(--font-roboto-condensed), Arial, sans-serif",
-              fontSize: "13px",
-              letterSpacing: "0.02em",
-              border: "1px solid rgba(252,183,21,0.4)",
-            }}
-          >
-            {BRAND_INITIAL}
-          </div>
-          <div
-            style={{
-              fontFamily: "var(--font-roboto-condensed), Arial, sans-serif",
-              fontSize: "11px",
-              letterSpacing: "0.14em",
-              color: "#EADFF4",
-              textTransform: "uppercase",
-              fontWeight: 700,
-            }}
-          >
-            levienlanhuong
-          </div>
-        </Link>
-      </div>
+        <BrandLockup markWidth={156} priority />
+      </Link>
 
-      {/* Nav items */}
-      <nav className="flex-1 overflow-y-auto" style={{ padding: "10px 10px 14px" }}>
-        <ul className="flex flex-col" style={{ gap: "2px" }}>
-          {items.map((item, idx) => {
-            const isActive = isActiveItem(items, pathname, item.href);
-            return (
-              <li key={item.href} className="list-none">
-                <Link
-                  href={item.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "w-full flex items-center text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#FCB715]",
-                    isActive ? "" : "hover:bg-white/[0.06]",
-                  )}
-                  style={{
-                    gap: "10px",
-                    padding: "9px 12px",
-                    borderRadius: "9px",
-                    fontFamily: "var(--font-roboto-condensed), 'Arial Narrow', Arial, sans-serif",
-                    fontWeight: 700,
-                    fontSize: "14px",
-                    letterSpacing: "0.01em",
-                    borderLeft: `3px solid ${isActive ? "#FCB715" : "transparent"}`,
-                    background: isActive ? "rgba(255,255,255,0.1)" : "transparent",
-                    color: isActive ? "#fff" : "#C9B3DF",
-                  }}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="shrink-0 grid place-items-center"
-                    style={{
-                      width: "22px",
-                      height: "22px",
-                      borderRadius: "6px",
-                      background: isActive
-                        ? "linear-gradient(135deg, #DD5A28, #FCB715)"
-                        : "rgba(255,255,255,0.08)",
-                      fontFamily: "var(--font-roboto-mono), Menlo, monospace",
-                      fontSize: "11px",
-                      color: isActive ? "#3A1E00" : "#C9B3DF",
-                      fontWeight: 700,
-                    }}
-                  >
-                    {idx + 1}
-                  </span>
-                  <span className="flex-1 truncate">{item.label}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+      <nav className="admin-v2__nav" aria-label="Danh mục">
+        <ShellNavList items={items} />
       </nav>
 
-      {/* User card */}
-      {displayName && (
-        <div
-          className="flex items-center gap-2"
-          style={{
-            padding: "12px 14px 16px",
-            borderTop: "1px solid rgba(255,255,255,0.1)",
-          }}
-        >
-          <div
-            aria-hidden="true"
-            className="grid place-items-center font-bold shrink-0"
-            style={{
-              width: "32px",
-              height: "32px",
-              borderRadius: "9px",
-              background: "linear-gradient(135deg, #DD5A28, #FCB715)",
-              color: "#3A1E00",
-              fontFamily: "var(--font-roboto-condensed), Arial, sans-serif",
-              fontSize: "14px",
-            }}
-          >
-            {initial}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate" style={{ color: "#fff", fontSize: "12px", fontWeight: 600 }}>
-              {displayName}
+      <hr className="admin-v2__gold-rule" />
+
+      <ShellUserMenu
+        displayName={displayName}
+        email={email}
+        roleLabel={userRoleLabel ?? config.userRoleLabel}
+      />
+    </aside>
+  );
+}
+
+/** Danh mục chia nhóm theo `navGroups` của không gian hiện tại. */
+export function ShellNavList({ items }: { items: NavItem[] }) {
+  const { navGroups } = useShellConfig();
+  const pathname = usePathname() ?? "";
+  const activeHref = pickActiveHref(items, pathname);
+
+  const grouped = new Set(navGroups.flatMap((g) => g.hrefs));
+  const groups = navGroups.map((g) => ({
+    label: g.label,
+    items: items.filter((i) => g.hrefs.includes(i.href)),
+  }));
+  const rest = items.filter((i) => !grouped.has(i.href));
+  if (rest.length > 0) groups.push({ label: "Khác", items: rest });
+
+  return (
+    <>
+      {groups
+        .filter((g) => g.items.length > 0)
+        .map((g) => (
+          <div key={g.label} className="admin-v2__nav-group" role="group" aria-label={g.label}>
+            <div className="admin-v2__nav-group-label" aria-hidden="true">
+              {g.label}
             </div>
-            {role && (
-              <div
-                className="truncate"
-                style={{ color: "#B9A3CF", fontSize: "10.5px", letterSpacing: "0.02em" }}
-              >
-                {ROLE_SHORT[role]}
-              </div>
-            )}
+            {g.items.map((item) => {
+              const isActive = item.href === activeHref;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="admin-v2__nav-item"
+                  aria-current={isActive ? "page" : undefined}
+                >
+                  <span className="admin-v2__nav-idx" aria-hidden="true">
+                    <AdminIcon name={NAV_ICON[item.href] ?? "home"} size={17} strokeWidth={1.8} />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
           </div>
+        ))}
+    </>
+  );
+}
+
+/**
+ * Thẻ người dùng ở đáy sidebar: avatar · tên · vai trò · mũi tên mở menu
+ * (email + đăng xuất).
+ */
+function ShellUserMenu({
+  displayName,
+  email,
+  roleLabel,
+}: {
+  displayName: string;
+  email?: string;
+  roleLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      {open && (
+        <div
+          role="menu"
+          aria-label="Tài khoản của bạn"
+          className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-[color:var(--a-border-cream)] bg-[color:var(--a-cream-50)] p-2 shadow-xl"
+        >
+          {email && (
+            <div className="truncate px-3 pt-1 pb-2 text-[13px] text-[color:var(--a-text-on-cream-muted)]">
+              {email}
+            </div>
+          )}
+          <AdminSignOut variant="item" />
         </div>
       )}
-    </aside>
+      <button
+        type="button"
+        className="admin-v2__user w-full rounded-xl text-left hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--a-gold)]"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="admin-v2__user-avatar" aria-hidden="true">
+          {initials(displayName)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{displayName}</span>
+          <span className="block truncate text-[13px] opacity-75">{roleLabel}</span>
+        </span>
+        <AdminIcon name="chevron-down" size={20} />
+      </button>
+    </div>
   );
 }

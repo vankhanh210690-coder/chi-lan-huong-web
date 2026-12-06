@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
+import { AdminIcon } from "@/components/shell/admin-icons";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { LessonActionState, LessonViewResult } from "@/lib/lessons/types";
@@ -33,6 +34,9 @@ interface OpenLessonButtonProps {
  *  - Không log URL. Không render URL trước khi user chủ động bấm.
  *  - Mở tab mới với `rel="noopener noreferrer"` cho URL bên ngoài.
  *  - Trạng thái conflict/denied/error hiện qua Alert an toàn (kind switch, không parse SQL).
+ *
+ * Skin V3: nút mật ong cỡ lớn rộng hết panel (`a-btn--primary a-btn--lg`), ghi chú phụ màu
+ * chữ mờ trên panel kem.
  */
 export function OpenLessonButton({ isPublicWarning, lessonId, action }: OpenLessonButtonProps) {
   const router = useRouter();
@@ -76,12 +80,13 @@ export function OpenLessonButton({ isPublicWarning, lessonId, action }: OpenLess
           href={result.source_url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-[48px] items-center justify-center rounded-[10px] bg-[color:var(--color-brand-navy)] px-6 text-[17px] font-medium text-white hover:bg-[color:var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)]"
+          className="a-btn a-btn--primary a-btn--lg a-btn--block whitespace-normal! py-2 text-center"
         >
-          Mở bài giảng ({result.title})
+          <span>Mở bài giảng ({result.title})</span>
+          <AdminIcon name="arrow-right" size={18} className="shrink-0" />
         </a>
         {isPublicWarning && (
-          <p className="text-[13px] text-[color:var(--color-text-muted)]">
+          <p className="text-[13px] text-[color:var(--a-text-on-cream-muted)]">
             Bài giảng công khai — không chia sẻ đường dẫn ra ngoài lớp.
           </p>
         )}
@@ -106,11 +111,13 @@ export function OpenLessonButton({ isPublicWarning, lessonId, action }: OpenLess
         loading={pending}
         loadingText="Đang mở…"
         onClick={handleOpen}
+        fullWidth
+        leadingIcon={<AdminIcon name="book" size={20} />}
       >
         Mở bài giảng
       </Button>
       {isPublicWarning && (
-        <p className="text-[13px] text-[color:var(--color-text-muted)]">
+        <p className="text-[13px] text-[color:var(--a-text-on-cream-muted)]">
           Bài giảng là link công khai. Hệ thống sẽ mở đường dẫn ở tab mới sau khi ghi nhận lượt xem
           của em.
         </p>

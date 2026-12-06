@@ -186,7 +186,7 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
             >
               <AdminIcon name="alert" size={22} />
               <div>
-                <p className="font-bold">Không tải được danh sách</p>
+                <p className="font-semibold">Không tải được danh sách</p>
                 <p className="mt-0.5">{loadError}</p>
               </div>
             </div>
@@ -246,9 +246,7 @@ export default async function AdminAccountsPage({ searchParams }: PageProps) {
               className="a-card-item group mt-4 scroll-mt-4 lg:hidden"
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1 [&::-webkit-details-marker]:hidden">
-                <h2 className="m-0 font-[family-name:var(--font-serif)] text-[18px] font-bold">
-                  Chi tiết tài khoản
-                </h2>
+                <h2 className="m-0 text-[18px] font-semibold">Chi tiết tài khoản</h2>
                 <span className="transition-transform group-open:rotate-180" aria-hidden="true">
                   <AdminIcon name="chevron-down" size={20} />
                 </span>
@@ -455,7 +453,7 @@ function AccountsCards({ items, selfId, selectedId, selectHref }: ListProps) {
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-bold leading-snug">
+                  <div className="font-semibold leading-snug">
                     {name}
                     {isSelf && <SelfBadge />}
                   </div>

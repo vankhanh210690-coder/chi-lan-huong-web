@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { AdminIcon } from "@/components/shell/admin-icons";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { LESSON_SKILLS, type LessonListFilter } from "@/lib/lessons/types";
 
 import { labelLessonSkill } from "./format";
@@ -23,6 +22,10 @@ interface LessonsFilterBarProps {
  *
  * - Management: có filter status (all/active/archived).
  * - Student: KHÔNG có status (RLS mặc định lọc active).
+ *
+ * Skin V3 (đặt trong panel kem `a-panel`): ô tìm có kính lúp + select
+ * `a-field` viền lavender; nút "Xoá lọc" ghost nhỏ. Mobile 390px: ô tìm
+ * một hàng, select bên dưới; desktop (xl): tất cả trên một hàng.
  */
 export function LessonsFilterBar({
   basePath,
@@ -70,69 +73,92 @@ export function LessonsFilterBar({
   const isDirty =
     (variant === "management" && status !== "all") || skill !== "all" || search.length > 0;
 
+  // Select V3 thu gọn padding trên mobile (2 ô cạnh nhau ở 390px).
+  const selectClass =
+    "a-field truncate pl-3! pr-8! text-[14px]! bg-position-[right_10px_center]! lg:pl-[14px]! lg:pr-10! lg:text-[15px]! lg:bg-position-[right_14px_center]!";
+
   return (
-    <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+    <div
+      className="flex flex-col gap-2.5 lg:gap-3 xl:flex-row xl:items-center xl:gap-4"
+      aria-busy={isPending || undefined}
+    >
       <div className="min-w-0 flex-1">
         <label htmlFor="lesson-filter-search" className="sr-only">
           Tìm bài giảng theo tiêu đề hoặc slug
         </label>
-        <Input
-          id="lesson-filter-search"
-          type="search"
-          inputMode="search"
-          placeholder="Tìm bài giảng…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <span className="a-search">
+          <AdminIcon name="search" size={20} />
+          <input
+            id="lesson-filter-search"
+            type="search"
+            inputMode="search"
+            className="a-field"
+            placeholder="Tìm bài giảng…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </span>
       </div>
 
-      {variant === "management" && (
-        <div className="sm:w-48">
-          <label htmlFor="lesson-filter-status" className="sr-only">
-            Lọc theo trạng thái
+      <div
+        className={
+          variant === "management"
+            ? "grid grid-cols-2 gap-2.5 lg:gap-3 xl:flex xl:gap-4"
+            : "grid grid-cols-1 gap-2.5 sm:w-60 xl:flex"
+        }
+      >
+        {variant === "management" && (
+          <div className="min-w-0 xl:w-[232px]">
+            <label htmlFor="lesson-filter-status" className="sr-only">
+              Lọc theo trạng thái
+            </label>
+            <select
+              id="lesson-filter-status"
+              className={selectClass}
+              value={status}
+              onChange={(e) => {
+                const next = e.target.value as LessonListFilter["status"];
+                setStatus(next);
+                applyToUrl({ status: next });
+              }}
+            >
+              <option value="all">Tất cả trạng thái</option>
+              <option value="active">Đang hoạt động</option>
+              <option value="archived">Đã lưu trữ</option>
+            </select>
+          </div>
+        )}
+
+        <div className="min-w-0 xl:w-[216px]">
+          <label htmlFor="lesson-filter-skill" className="sr-only">
+            Lọc theo kỹ năng
           </label>
-          <Select
-            id="lesson-filter-status"
-            value={status}
+          <select
+            id="lesson-filter-skill"
+            className={selectClass}
+            value={skill}
             onChange={(e) => {
-              const next = e.target.value as LessonListFilter["status"];
-              setStatus(next);
-              applyToUrl({ status: next });
+              const next = e.target.value as LessonListFilter["skill"];
+              setSkill(next);
+              applyToUrl({ skill: next });
             }}
           >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="active">Đang hoạt động</option>
-            <option value="archived">Đã lưu trữ</option>
-          </Select>
+            <option value="all">Tất cả kỹ năng</option>
+            {LESSON_SKILLS.map((s) => (
+              <option key={s} value={s}>
+                {labelLessonSkill(s)}
+              </option>
+            ))}
+          </select>
         </div>
-      )}
-
-      <div className="sm:w-44">
-        <label htmlFor="lesson-filter-skill" className="sr-only">
-          Lọc theo kỹ năng
-        </label>
-        <Select
-          id="lesson-filter-skill"
-          value={skill}
-          onChange={(e) => {
-            const next = e.target.value as LessonListFilter["skill"];
-            setSkill(next);
-            applyToUrl({ skill: next });
-          }}
-        >
-          <option value="all">Tất cả kỹ năng</option>
-          {LESSON_SKILLS.map((s) => (
-            <option key={s} value={s}>
-              {labelLessonSkill(s)}
-            </option>
-          ))}
-        </Select>
       </div>
 
       {isDirty && (
         <Button
           type="button"
           variant="ghost"
+          className="a-btn--sm self-start xl:self-auto"
+          leadingIcon={<AdminIcon name="x" size={16} />}
           onClick={() => {
             setStatus("all");
             setSkill("all");

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import { PageHeader } from "@/components/ui/page-header";
-import { Card } from "@/components/ui/card";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { LessonForm } from "@/components/lessons/lesson-form";
 import { createLessonAction } from "../actions";
 
@@ -10,16 +10,26 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+/** Tạo bài giảng (giáo viên) — skin V3: tiêu đề trên nền tím, form trong panel kem. */
 export default function NewTeacherLessonPage() {
   return (
     <>
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/teacher/lessons" className="a-link--on-plum">
+              Bài giảng
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Tạo mới</span>
+          </>
+        }
         title="Tạo bài giảng"
         description="Thêm liên kết bài giảng công khai để cấp cho lớp bạn phụ trách."
       />
-      <Card>
+      <section className="a-panel a-panel--pad" aria-label="Thông tin bài giảng mới">
         <LessonForm mode="create" action={createLessonAction} cancelHref="/teacher/lessons" />
-      </Card>
+      </section>
     </>
   );
 }

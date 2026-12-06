@@ -184,8 +184,8 @@ function ResultRow({ row }: { row: ProvisionedRow }) {
   return (
     <tr className="border-b border-[color:var(--color-border)] last:border-b-0">
       <td className="py-2 pr-3">{row.full_name}</td>
-      <td className="py-2 pr-3 font-mono text-[13px]">{row.email}</td>
-      <td className="py-2 pr-3 font-mono text-[13px]">
+      <td className="py-2 pr-3 text-[13px]">{row.email}</td>
+      <td className="py-2 pr-3 text-[13px]">
         {row.status === "success" ? (
           row.password
         ) : (
