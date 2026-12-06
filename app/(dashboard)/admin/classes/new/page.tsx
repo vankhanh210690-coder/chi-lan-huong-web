@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PageHeader } from "@/components/ui/page-header";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { CreateClassForm } from "./create-class-form";
 
 export const metadata: Metadata = {
@@ -12,18 +12,17 @@ export const metadata: Metadata = {
 export default function CreateClassPage() {
   return (
     <>
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/admin/classes">Lớp</Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Tạo mới</span>
+          </>
+        }
         title="Tạo lớp mới"
         description="Điền thông tin lớp. Chỉ mã và tên lớp là bắt buộc."
       />
-      <div className="mb-4">
-        <Link
-          href="/admin/classes"
-          className="text-[14px] font-medium text-[color:var(--color-brand-navy)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] rounded"
-        >
-          ← Quay lại danh sách lớp
-        </Link>
-      </div>
       <CreateClassForm />
     </>
   );

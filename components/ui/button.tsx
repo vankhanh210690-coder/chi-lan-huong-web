@@ -1,5 +1,8 @@
+"use client";
+
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/ui/cn";
+import { useUiSkin } from "./ui-skin";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "md" | "lg";
@@ -40,6 +43,14 @@ const variants: Record<Variant, string> = {
     "bg-[color:var(--color-danger)] text-white " + "hover:bg-[color:var(--color-danger-hover)]",
 };
 
+/** Class `a-btn` (admin.css) khi Button nằm trong Dialog của trang admin. */
+const adminVariants: Record<Variant, string> = {
+  primary: "a-btn a-btn--primary",
+  secondary: "a-btn a-btn--secondary",
+  ghost: "a-btn a-btn--ghost",
+  danger: "a-btn a-btn--danger",
+};
+
 export function Button({
   variant = "primary",
   size = "md",
@@ -53,10 +64,19 @@ export function Button({
   type = "button",
   ...rest
 }: ButtonProps) {
+  const adminSkin = useUiSkin() === "admin-dialog";
+  const classes = adminSkin
+    ? cn(
+        adminVariants[variant],
+        size === "lg" && "a-btn--lg",
+        fullWidth && "a-btn--block",
+        className,
+      )
+    : cn(base, sizes[size], variants[variant], fullWidth && "w-full", className);
   return (
     <button
       type={type}
-      className={cn(base, sizes[size], variants[variant], fullWidth && "w-full", className)}
+      className={classes}
       aria-busy={loading || undefined}
       disabled={disabled || loading}
       {...rest}

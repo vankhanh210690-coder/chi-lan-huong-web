@@ -4,9 +4,13 @@ import { AppShell } from "@/components/shell/app-shell";
 
 export default async function StudentLayout({ children }: { children: ReactNode }) {
   const ctx = await requireRole(["student"], "/student");
+  // `role="student"` cố định cho space này → nav + title hiển thị student.
+  // `actualRole` là role thực của user (admin khi preview, student khi login
+  // đúng). AppShell dùng để hiện banner "Chế độ xem" khi actualRole ≠ role.
   return (
     <AppShell
-      role={ctx.role}
+      role="student"
+      actualRole={ctx.role}
       displayName={ctx.fullName}
       email={ctx.user.email ?? undefined}
       brand="Lê Viên Lan Hương"

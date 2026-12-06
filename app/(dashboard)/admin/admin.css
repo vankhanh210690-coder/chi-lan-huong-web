@@ -1,0 +1,1352 @@
+/*
+ * Admin V3 — design tokens + helpers
+ *
+ * Scope: mọi phần tử trong <div class="admin-v2">…</div>.
+ * Nguồn chuẩn: 10 ảnh "Thiết kế đề xuất" (desktop 1440 + mobile 390),
+ * cô Hương gửi 06/12/2026. V3 kế thừa tên class V2 (a-panel, a-btn,
+ * a-pill, a-table, a-field…) để trang cũ tự nhận skin mới.
+ *
+ * Nguyên tắc:
+ *  - Không đụng :root / palette student-teacher trong globals.css.
+ *  - Heading dùng Noto Serif (`--font-serif` → Noto Serif, app/layout.tsx).
+ *  - Nền tím đậm + dải lụa ở đầu trang; panel kem; nút mật ong; bảng
+ *    header lavender.
+ *  - Toàn bộ rule nằm trong `@layer components` để class Tailwind (layer
+ *    utilities) ghi đè được khi cần (vd. `w-40`, `pl-12` trên `.a-field`).
+ */
+
+@layer components {
+  .admin-v2,
+  .admin-v2-portal {
+    /* Tím thương hiệu */
+    --a-plum-950: #1c0630;
+    --a-plum-900: #250a3d;
+    --a-plum-850: #2d0d49;
+    --a-plum-800: #3a1159;
+    --a-plum-700: #4a1a6e;
+    --a-plum-600: #5d2487;
+    --a-plum-500: #7434a3;
+    --a-plum-400: #9256c2;
+    --a-plum-300: #b892db;
+
+    /* Lavender (header bảng, pill vai trò, tab nhạt) */
+    --a-lav-50: #f7f1fb;
+    --a-lav-100: #efe4f7;
+    --a-lav-200: #e3d1f1;
+    --a-lav-300: #cfb3e6;
+
+    /* Panel kem */
+    --a-cream-50: #fdf9f3;
+    --a-cream-100: #f8f0e4;
+    --a-cream-200: #eee0cb;
+    --a-cream-ink: #2d0f4a;
+
+    /* Mật ong — nút chính + điểm nhấn */
+    --a-gold-light: #f2cd80;
+    --a-gold: #e8b85f;
+    --a-gold-dark: #c79536;
+    --a-gold-line: rgba(214, 172, 92, 0.55);
+    --a-gold-ink: #3b1f0c;
+    --a-gold-soft: #f9dfa8;
+
+    /* Chữ trên nền tím */
+    --a-text-on-plum: #f8ecdb;
+    --a-text-on-plum-muted: #d6c2e6;
+
+    /* Chữ trên panel kem */
+    --a-text-on-cream: #2d0f4a;
+    --a-text-on-cream-muted: #6f5d82;
+
+    /* Border */
+    --a-border-plum: rgba(255, 255, 255, 0.12);
+    --a-border-cream: #eadfd0;
+    --a-border-lav: #e4d6ef;
+
+    /* Status */
+    --a-ok: #2e7d45;
+    --a-ok-bg: #e2f2e5;
+    --a-warn: #a3620f;
+    --a-warn-bg: #fbe9c8;
+    --a-danger: #c0392b;
+    --a-danger-bg: #fbe1de;
+    --a-muted-bg: #ece8ee;
+    --a-muted: #5d5466;
+
+    /* Shadow */
+    --a-shadow-panel: 0 1px 2px rgba(20, 5, 40, 0.1), 0 10px 28px rgba(20, 5, 40, 0.18);
+    --a-shadow-sidebar: 2px 0 24px rgba(10, 2, 20, 0.35);
+
+    /* Radius */
+    --a-radius-panel: 16px;
+    --a-radius-field: 10px;
+    --a-radius-btn: 10px;
+    --a-radius-pill: 999px;
+  }
+
+  /* ------------------------------------------------- Shell layout */
+
+  .admin-v2 {
+    color: var(--a-text-on-cream);
+    background: linear-gradient(
+      180deg,
+      var(--a-plum-700) 0%,
+      var(--a-plum-800) 55%,
+      var(--a-plum-850) 100%
+    );
+    min-height: 100dvh;
+  }
+
+  .admin-v2__layout {
+    display: grid;
+    grid-template-columns: 264px minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+
+  @media (max-width: 1023px) {
+    .admin-v2__layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* ------------------------------------------------- Sidebar */
+
+  .admin-v2__sidebar {
+    background: linear-gradient(180deg, var(--a-plum-900) 0%, var(--a-plum-950) 100%);
+    color: var(--a-text-on-plum);
+    /* Ẩn dưới lg — mobile dùng AdminMobileNav. Đặt display ở đây (không dựa
+       vào class `hidden lg:flex` của Tailwind, vì rule này đứng sau và đè). */
+    display: none;
+    flex-direction: column;
+    padding: 22px 16px 18px;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    box-shadow: var(--a-shadow-sidebar);
+    z-index: 1;
+  }
+
+  @media (min-width: 1024px) {
+    .admin-v2__sidebar {
+      display: flex;
+    }
+  }
+
+  .admin-v2__brand {
+    display: block;
+    background: var(--a-cream-50);
+    border-radius: 16px;
+    padding: 16px 14px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+
+  .admin-v2__brand img {
+    display: block;
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .admin-v2__gold-rule {
+    height: 1px;
+    margin: 20px 6px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--a-gold-line) 15%,
+      var(--a-gold-line) 85%,
+      transparent
+    );
+    border: 0;
+  }
+
+  .admin-v2__nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .admin-v2__nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 16px;
+    border-radius: 12px;
+    color: var(--a-text-on-plum);
+    font-size: 16px;
+    font-weight: 500;
+    text-decoration: none;
+    transition:
+      background 150ms ease,
+      color 150ms ease;
+    min-height: 48px;
+  }
+
+  .admin-v2__nav-item:hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  .admin-v2__nav-item[aria-current="page"] {
+    background: linear-gradient(90deg, rgba(146, 86, 194, 0.55), rgba(116, 52, 163, 0.45));
+    font-weight: 600;
+  }
+
+  .admin-v2__nav-item[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 4px;
+    border-radius: 4px;
+    background: var(--a-gold);
+  }
+
+  .admin-v2__nav-item:focus-visible {
+    outline: 2px solid var(--a-gold);
+    outline-offset: 2px;
+  }
+
+  .admin-v2__nav-icon {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    color: var(--a-text-on-plum);
+    opacity: 0.92;
+  }
+
+  .admin-v2__user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 6px;
+    color: var(--a-text-on-plum);
+    font-size: 15px;
+  }
+
+  /* Avatar tròn lavender (QT) */
+  :is(.admin-v2, .admin-v2-portal) .a-avatar,
+  .admin-v2__user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--a-lav-200);
+    color: var(--a-plum-700);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 15px;
+    flex: 0 0 40px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-avatar--sm {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+    font-size: 13px;
+  }
+
+  /* ------------------------------------------------- Main + page hero */
+
+  .admin-v2__main {
+    position: relative;
+    padding: 0 20px 40px;
+    color: var(--a-text-on-plum);
+    min-width: 0;
+    isolation: isolate;
+  }
+
+  /* Dải lụa tím ở đầu vùng nội dung (giống mockup). */
+  .admin-v2__main::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 340px;
+    z-index: -1;
+    background:
+      linear-gradient(180deg, rgba(74, 26, 110, 0) 45%, var(--a-plum-700) 100%),
+      linear-gradient(
+        90deg,
+        rgba(58, 17, 89, 0.88) 0%,
+        rgba(58, 17, 89, 0.55) 55%,
+        rgba(58, 17, 89, 0.15) 100%
+      ),
+      url("/brand/ui-kit/silk-band.webp") right top / cover no-repeat;
+    pointer-events: none;
+  }
+
+  @media (min-width: 1024px) {
+    .admin-v2__main {
+      padding: 0 32px 48px;
+    }
+  }
+
+  .admin-v2__topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 58px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    margin-bottom: 26px;
+  }
+
+  @media (max-width: 1023px) {
+    .admin-v2__topbar {
+      min-height: 40px;
+      margin-bottom: 14px;
+      border-bottom: 0;
+    }
+  }
+
+  .admin-v2__breadcrumb {
+    font-size: 15px;
+    color: var(--a-text-on-plum-muted);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (max-width: 1023px) {
+    .admin-v2__breadcrumb {
+      font-size: 13px;
+    }
+  }
+
+  .admin-v2__breadcrumb a {
+    color: var(--a-text-on-plum-muted);
+    text-decoration: none;
+  }
+
+  .admin-v2__breadcrumb a:hover {
+    color: var(--a-text-on-plum);
+  }
+
+  .admin-v2__breadcrumb [aria-current="page"] {
+    color: var(--a-text-on-plum);
+    font-weight: 600;
+  }
+
+  .admin-v2__site {
+    font-size: 16px;
+    color: var(--a-text-on-plum);
+    opacity: 0.9;
+  }
+
+  .admin-v2__h1 {
+    font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 1.18;
+    letter-spacing: -0.01em;
+    margin: 0;
+    color: var(--a-text-on-plum);
+  }
+
+  @media (min-width: 1024px) {
+    .admin-v2__h1 {
+      font-size: 48px;
+    }
+  }
+
+  .admin-v2__subtitle {
+    margin: 6px 0 0;
+    font-size: 15px;
+    color: var(--a-text-on-plum-muted);
+  }
+
+  @media (min-width: 1024px) {
+    .admin-v2__subtitle {
+      font-size: 19px;
+    }
+  }
+
+  .admin-v2__page-head {
+    margin-bottom: 22px;
+  }
+
+  /* Section heading trên nền tím (vd. "Truy cập nhanh") */
+  :is(.admin-v2, .admin-v2-portal) .a-section-title {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-family: var(--font-serif), Georgia, serif;
+    font-weight: 700;
+    font-size: 22px;
+    color: var(--a-text-on-plum);
+    margin: 0 0 14px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-section-title::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--a-gold-line);
+  }
+
+  @media (min-width: 1024px) {
+    :is(.admin-v2, .admin-v2-portal) .a-section-title {
+      font-size: 30px;
+    }
+  }
+
+  /* ------------------------------------------------- Notice (dải vàng) */
+
+  :is(.admin-v2, .admin-v2-portal) .a-notice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 18px;
+    border-radius: 12px;
+    background: var(--a-gold-soft);
+    color: var(--a-gold-ink);
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 2px 10px rgba(20, 5, 40, 0.15);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-notice--inline {
+    display: inline-flex;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-notice svg {
+    flex: 0 0 auto;
+  }
+
+  /* Dải thông tin mờ ở chân trang (trên nền tím) */
+  :is(.admin-v2, .admin-v2-portal) .a-info-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--a-text-on-plum);
+    font-size: 15px;
+  }
+
+  /* Dải thông tin lavender trong panel kem */
+  :is(.admin-v2, .admin-v2-portal) .a-info-bar--lav {
+    background: var(--a-lav-100);
+    border-color: var(--a-lav-200);
+    color: var(--a-text-on-cream);
+  }
+
+  /* ------------------------------------------------- Panels */
+
+  :is(.admin-v2, .admin-v2-portal) .a-panel {
+    background: var(--a-cream-50);
+    border: 1px solid var(--a-border-cream);
+    border-radius: var(--a-radius-panel);
+    color: var(--a-text-on-cream);
+    box-shadow: var(--a-shadow-panel);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-panel--pad {
+    padding: 18px;
+  }
+
+  @media (min-width: 640px) {
+    :is(.admin-v2, .admin-v2-portal) .a-panel--pad {
+      padding: 22px 24px;
+    }
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-panel__title {
+    font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 20px;
+    line-height: 1.25;
+    color: var(--a-text-on-cream);
+    margin: 0 0 4px;
+  }
+
+  @media (min-width: 1024px) {
+    :is(.admin-v2, .admin-v2-portal) .a-panel__title {
+      font-size: 24px;
+    }
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-panel__title--lg {
+    font-size: 26px;
+  }
+
+  @media (min-width: 1024px) {
+    :is(.admin-v2, .admin-v2-portal) .a-panel__title--lg {
+      font-size: 34px;
+    }
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-panel__subtitle {
+    font-size: 14px;
+    color: var(--a-text-on-cream-muted);
+    margin: 0 0 14px;
+  }
+
+  /* Header panel có icon + vạch vàng (Cảnh báo vận hành, Việc cần xử lý) */
+  :is(.admin-v2, .admin-v2-portal) .a-panel__head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--a-gold-line);
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--a-text-on-cream);
+  }
+
+  @media (min-width: 1024px) {
+    :is(.admin-v2, .admin-v2-portal) .a-panel__head {
+      font-size: 22px;
+    }
+  }
+
+  /* ------------------------------------------------- Buttons */
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: var(--a-radius-btn);
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-decoration: none;
+    transition:
+      filter 150ms ease,
+      background 150ms ease,
+      box-shadow 150ms ease;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--sm {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--lg {
+    min-height: 50px;
+    padding: 0 24px;
+    font-size: 17px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--block {
+    width: 100%;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn:focus-visible {
+    outline: 2px solid var(--a-plum-400);
+    outline-offset: 2px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn:disabled,
+  :is(.admin-v2, .admin-v2-portal) .a-btn[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--primary {
+    background: var(--a-gold);
+    color: var(--a-gold-ink);
+    border-color: var(--a-gold-dark);
+    box-shadow: 0 2px 8px rgba(199, 149, 54, 0.35);
+  }
+
+  :is(.admin-v2, .admin-v2-portal)
+    .a-btn--primary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--a-gold-light);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--secondary {
+    background: #ffffff;
+    color: var(--a-text-on-cream);
+    border-color: var(--a-border-lav);
+  }
+
+  :is(.admin-v2, .admin-v2-portal)
+    .a-btn--secondary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--a-lav-50);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--ghost {
+    background: transparent;
+    color: var(--a-plum-600);
+    border-color: transparent;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--ghost:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: rgba(93, 36, 135, 0.08);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--danger {
+    background: var(--a-danger);
+    color: #ffffff;
+    border-color: var(--a-danger);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--danger:hover:not(:disabled):not([aria-disabled="true"]) {
+    filter: brightness(1.05);
+  }
+
+  /* Nút viền đỏ (Khoá tài khoản) */
+  :is(.admin-v2, .admin-v2-portal) .a-btn--danger-outline {
+    background: #ffffff;
+    color: var(--a-danger);
+    border-color: rgba(192, 57, 43, 0.55);
+  }
+
+  :is(.admin-v2, .admin-v2-portal)
+    .a-btn--danger-outline:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--a-danger-bg);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-btn--on-plum {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--a-text-on-plum);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  :is(.admin-v2, .admin-v2-portal)
+    .a-btn--on-plum:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  /* Nút icon vuông (sửa / thêm thao tác trong bảng) */
+  :is(.admin-v2, .admin-v2-portal) .a-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    border: 1px solid var(--a-border-lav);
+    background: #ffffff;
+    color: var(--a-text-on-cream);
+    cursor: pointer;
+    transition: background 150ms ease;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-icon-btn:hover:not(:disabled) {
+    background: var(--a-lav-50);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-icon-btn--bare {
+    border-color: transparent;
+    background: transparent;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-icon-btn:focus-visible {
+    outline: 2px solid var(--a-plum-400);
+    outline-offset: 2px;
+  }
+
+  /* ------------------------------------------------- Pills / Badges */
+
+  :is(.admin-v2, .admin-v2-portal) .a-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: var(--a-radius-pill);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+    background: var(--a-lav-100);
+    color: var(--a-plum-600);
+    border: 1px solid transparent;
+  }
+
+  /* Pill trạng thái có chấm tròn phía trước */
+  :is(.admin-v2, .admin-v2-portal) .a-pill--dot::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-pill--ok {
+    background: var(--a-ok-bg);
+    color: var(--a-ok);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-pill--warn {
+    background: var(--a-warn-bg);
+    color: var(--a-warn);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-pill--danger {
+    background: var(--a-danger-bg);
+    color: var(--a-danger);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-pill--muted {
+    background: var(--a-muted-bg);
+    color: var(--a-muted);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-pill--gold {
+    background: var(--a-gold-soft);
+    color: var(--a-gold-ink);
+  }
+
+  /* Chip lọc (Tất cả / Life Pre-Int / CEFR A2…) */
+  :is(.admin-v2, .admin-v2-portal) .a-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 20px;
+    border-radius: var(--a-radius-pill);
+    border: 1px solid var(--a-lav-300);
+    background: var(--a-lav-50);
+    color: var(--a-text-on-cream);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-chip:hover {
+    background: var(--a-lav-100);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-chip[aria-current="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-chip[aria-pressed="true"] {
+    background: var(--a-gold);
+    border-color: var(--a-gold-dark);
+    color: var(--a-gold-ink);
+    font-weight: 600;
+  }
+
+  /* ------------------------------------------------- Tabs */
+
+  /* Tab dạng thanh nền kem, mục active tô tím (Cài đặt, Lớp) */
+  :is(.admin-v2, .admin-v2-portal) .a-tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--bar {
+    padding: 10px 12px;
+    background: var(--a-cream-50);
+    border: 1px solid var(--a-border-cream);
+    border-radius: var(--a-radius-panel);
+    box-shadow: var(--a-shadow-panel);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 42px;
+    padding: 0 24px;
+    border-radius: 10px;
+    color: var(--a-text-on-cream);
+    font-size: 16px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-tab:hover {
+    background: var(--a-lav-50);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-tab[aria-selected="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-tab[aria-current="page"],
+  :is(.admin-v2, .admin-v2-portal) .a-tab[aria-current="true"] {
+    background: var(--a-plum-500);
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  /* Tab nhạt (lavender) — "Tất cả (3) / Giáo viên (1)", "Chờ duyệt (3)" */
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--soft .a-tab[aria-selected="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--soft .a-tab[aria-current="page"],
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--soft .a-tab[aria-current="true"] {
+    background: var(--a-lav-200);
+    color: var(--a-plum-700);
+  }
+
+  /* Tab gạch chân vàng bên dưới cả dải */
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--rule {
+    border-bottom: 1px solid var(--a-gold-line);
+    padding-bottom: 6px;
+  }
+
+  /* Segmented (Tuần / Tháng) */
+  :is(.admin-v2, .admin-v2-portal) .a-segment {
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--a-lav-100);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-segment > * {
+    min-height: 36px;
+    padding: 0 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--a-text-on-cream);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-segment > [aria-pressed="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-segment > [aria-current="true"] {
+    background: var(--a-plum-500);
+    color: #ffffff;
+  }
+
+  /* ------------------------------------------------- Table */
+
+  :is(.admin-v2, .admin-v2-portal) .a-table-wrap {
+    border: 1px solid var(--a-border-lav);
+    border-radius: 12px;
+    overflow: hidden;
+    overflow-x: auto;
+    background: #fffdfa;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 15px;
+    color: var(--a-text-on-cream);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-table thead th {
+    background: var(--a-lav-100);
+    color: var(--a-text-on-cream);
+    font-weight: 700;
+    font-size: 15px;
+    text-align: left;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--a-border-lav);
+    white-space: nowrap;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-table tbody td {
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--a-border-lav);
+    vertical-align: middle;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-table tbody tr:hover {
+    background: var(--a-lav-50);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-table tbody tr[aria-selected="true"] {
+    background: var(--a-lav-100);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-table .a-cell-strong {
+    font-weight: 700;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-table .a-cell-sub {
+    font-size: 13px;
+    color: var(--a-text-on-cream-muted);
+  }
+
+  /* ------------------------------------------------- Fields */
+
+  :is(.admin-v2, .admin-v2-portal) .a-field {
+    display: block;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: var(--a-radius-field);
+    border: 1px solid var(--a-border-lav);
+    background: #ffffff;
+    color: var(--a-text-on-cream);
+    font-size: 15px;
+    min-height: 44px;
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) select.a-field {
+    appearance: none;
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232d0f4a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 18px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-field::placeholder {
+    color: #9a8ca8;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-field:focus {
+    outline: none;
+    border-color: var(--a-plum-400);
+    box-shadow: 0 0 0 3px rgba(116, 52, 163, 0.16);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-field:disabled {
+    background: #f6f2f8;
+    color: #8d8199;
+    cursor: not-allowed;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) textarea.a-field {
+    min-height: 92px;
+    resize: vertical;
+  }
+
+  /* Ô tìm kiếm có icon kính lúp */
+  :is(.admin-v2, .admin-v2-portal) .a-search {
+    position: relative;
+    display: block;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-search > svg {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--a-text-on-cream-muted);
+    pointer-events: none;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-search > .a-field {
+    padding-left: 44px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-label {
+    display: block;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--a-text-on-cream);
+    margin-bottom: 6px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-label .a-req {
+    color: var(--a-danger);
+    margin-left: 2px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-help {
+    font-size: 13px;
+    color: var(--a-text-on-cream-muted);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-check {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--a-plum-500);
+    flex: 0 0 auto;
+  }
+
+  /* ------------------------------------------------- Stat card */
+
+  :is(.admin-v2, .admin-v2-portal) .a-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 18px 20px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-stat__label {
+    font-size: 15px;
+    color: var(--a-text-on-cream);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-stat__value {
+    font-family: var(--font-serif), Georgia, serif;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--a-text-on-cream);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Ô icon vuông lavender (KPI, empty) */
+  :is(.admin-v2, .admin-v2-portal) .a-tile-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    background: var(--a-lav-100);
+    color: var(--a-plum-500);
+    flex: 0 0 auto;
+  }
+
+  /* ------------------------------------------------- Empty state */
+
+  :is(.admin-v2, .admin-v2-portal) .a-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 14px 12px 8px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-empty__title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--a-text-on-cream);
+    margin-top: 8px;
+  }
+
+  @media (min-width: 1024px) {
+    :is(.admin-v2, .admin-v2-portal) .a-empty__title {
+      font-size: 24px;
+    }
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-empty__desc {
+    font-size: 14px;
+    color: var(--a-text-on-cream-muted);
+  }
+
+  @media (min-width: 1024px) {
+    :is(.admin-v2, .admin-v2-portal) .a-empty__desc {
+      font-size: 17px;
+    }
+  }
+
+  /* ------------------------------------------------- Quick link card */
+
+  :is(.admin-v2, .admin-v2-portal) .a-quick {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 64px;
+    padding: 0 18px;
+    border-radius: 14px;
+    background: var(--a-cream-50);
+    border: 1px solid var(--a-border-cream);
+    color: var(--a-text-on-cream);
+    font-weight: 700;
+    font-size: 16px;
+    text-decoration: none;
+    box-shadow: var(--a-shadow-panel);
+    transition:
+      transform 150ms ease,
+      background 150ms ease;
+  }
+
+  @media (min-width: 1024px) {
+    :is(.admin-v2, .admin-v2-portal) .a-quick {
+      min-height: 82px;
+      font-size: 17px;
+    }
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-quick:hover {
+    background: #ffffff;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-quick:focus-visible {
+    outline: 2px solid var(--a-gold);
+    outline-offset: 2px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-quick > svg:last-child {
+    margin-left: auto;
+  }
+
+  /* ------------------------------------------------- Mobile card list */
+
+  :is(.admin-v2, .admin-v2-portal) .a-card-item {
+    border: 1px solid var(--a-border-lav);
+    border-radius: 12px;
+    background: #fffdfa;
+    padding: 12px 14px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-card-item[aria-selected="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-card-item[aria-current="true"] {
+    background: var(--a-lav-100);
+    border-color: var(--a-lav-300);
+  }
+
+  /* Danh sách key/value (Thông tin lớp, chi tiết sự kiện) */
+  :is(.admin-v2, .admin-v2-portal) .a-kv {
+    display: grid;
+    grid-template-columns: minmax(110px, 38%) 1fr;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dt,
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dd {
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--a-border-cream);
+    margin: 0;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dt {
+    font-weight: 700;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dt:last-of-type,
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dd:last-of-type {
+    border-bottom: 0;
+  }
+
+  /* ------------------------------------------------- Misc helpers */
+
+  :is(.admin-v2, .admin-v2-portal) .a-link {
+    color: var(--a-plum-600);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-link:hover {
+    color: var(--a-plum-500);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-link--on-plum {
+    color: var(--a-text-on-plum);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-link--on-plum:hover {
+    color: var(--a-gold-light);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-divider {
+    height: 1px;
+    background: var(--a-border-cream);
+    margin: 12px 0;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-divider--gold {
+    background: var(--a-gold-line);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-muted {
+    color: var(--a-text-on-cream-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .admin-v2 * {
+      transition: none !important;
+    }
+  }
+  /* ------------------------------------------------- Biến thể bổ sung (V3.1) */
+
+  /* Tab trên nền tím (Điều phối duyệt) */
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab {
+    color: var(--a-text-on-plum);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab[aria-selected="true"],
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab[aria-current="page"],
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--on-plum .a-tab[aria-current="true"] {
+    background: var(--a-lav-200);
+    color: var(--a-plum-700);
+  }
+
+  /* Tab viền (chưa chọn: nền trắng, viền lavender) — chi tiết lớp */
+  :is(.admin-v2, .admin-v2-portal) .a-tabs--outline .a-tab {
+    background: #ffffff;
+    border-color: var(--a-border-lav);
+  }
+
+  /* Tiêu đề panel cỡ vừa (panel bên ~320px) */
+  :is(.admin-v2, .admin-v2-portal) .a-panel__title--md {
+    font-size: 22px;
+  }
+
+  @media (min-width: 1024px) {
+    :is(.admin-v2, .admin-v2-portal) .a-panel__title--md {
+      font-size: 28px;
+    }
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-pill--sm {
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-chip--sm {
+    min-height: 32px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-kv > dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-link--on-plum {
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-segment > :disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Ô vuông màu cho chú thích biểu đồ */
+  :is(.admin-v2, .admin-v2-portal) .a-legend-swatch {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: var(--a-plum-500);
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-legend-swatch--soft {
+    background: var(--a-lav-300);
+  }
+
+  /* Hàng cuộn ngang (chip, tab) không hiện thanh cuộn */
+  :is(.admin-v2, .admin-v2-portal) .a-scroll-x {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :is(.admin-v2, .admin-v2-portal) .a-scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* ------------------------------------------------- Dialog (portal) */
+
+  /*
+   * components/ui/dialog.tsx render qua portal ra <body>, ngoài `.admin-v2`.
+   * Khi mở trong trang admin, lớp phủ mang class `.admin-v2-portal` để nhận
+   * token V3, và ghi đè token chung của globals.css để nội dung cũ (Alert,
+   * Input, Select, ô thông tin…) tự đổi sang tông kem / tím.
+   */
+  .admin-v2-portal {
+    --color-primary: var(--a-plum-600);
+    --color-primary-hover: var(--a-plum-700);
+    --color-primary-soft: var(--a-lav-50);
+    --color-brand-navy: var(--a-plum-600);
+    --color-brand-navy-hover: var(--a-plum-700);
+    --color-brand-navy-active: var(--a-plum-800);
+    --color-brand-navy-tint: var(--a-lav-100);
+    --color-surface: #ffffff;
+    --color-bg: var(--a-cream-100);
+    --color-border: var(--a-border-cream);
+    --color-text-primary: var(--a-text-on-cream);
+    --color-text-muted: var(--a-text-on-cream-muted);
+    --color-focus-ring: var(--a-plum-400);
+    color: var(--a-text-on-cream);
+  }
+
+  .a-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+    background: rgba(28, 6, 48, 0.62);
+    backdrop-filter: blur(3px);
+  }
+
+  @media (min-width: 640px) {
+    .a-dialog-backdrop {
+      align-items: center;
+      padding: 24px;
+    }
+  }
+
+  .admin-v2-portal .a-dialog {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    background: var(--a-cream-50);
+    border: 1px solid var(--a-border-cream);
+    border-top: 4px solid var(--a-gold);
+    border-radius: var(--a-radius-panel);
+    box-shadow:
+      0 2px 6px rgba(20, 5, 40, 0.18),
+      0 24px 60px rgba(20, 5, 40, 0.45);
+    outline: none;
+  }
+
+  .admin-v2-portal .a-dialog__head {
+    padding: 22px 24px 16px;
+    border-bottom: 1px solid var(--a-gold-line);
+  }
+
+  .admin-v2-portal .a-dialog__title {
+    font-family: var(--font-serif);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--a-plum-800);
+  }
+
+  .admin-v2-portal .a-dialog__desc {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--a-text-on-cream-muted);
+  }
+
+  .admin-v2-portal .a-dialog__body {
+    flex: 1 1 auto;
+    padding: 20px 24px;
+    font-size: 15px;
+  }
+
+  .admin-v2-portal .a-dialog__foot {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+    padding: 16px 24px;
+    background: var(--a-cream-100);
+    border-top: 1px solid var(--a-border-cream);
+    border-radius: 0 0 var(--a-radius-panel) var(--a-radius-panel);
+  }
+
+  @media (min-width: 640px) {
+    .admin-v2-portal .a-dialog__foot {
+      flex-direction: row;
+      justify-content: flex-end;
+    }
+  }
+}

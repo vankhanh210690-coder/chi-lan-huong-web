@@ -18,6 +18,14 @@ interface ConfirmActionButtonProps {
   action: (prev: ActionState, fd: FormData) => Promise<ActionState>;
   formData: Record<string, string>;
   successMessage?: string;
+  /**
+   * Class cho nút mở dialog theo skin admin V3 (vd. `a-btn a-btn--secondary`).
+   * Khi có, nút trigger render `<button>` thuần với class này thay cho
+   * `Button` của components/ui.
+   */
+  triggerClassName?: string;
+  /** Icon (JSX tĩnh) đặt trước nhãn của nút trigger. */
+  triggerIcon?: ReactNode;
 }
 
 const initial: ActionState = { ok: false };
@@ -46,6 +54,8 @@ export function ConfirmActionButton({
   action,
   formData,
   successMessage,
+  triggerClassName,
+  triggerIcon,
 }: ConfirmActionButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -83,9 +93,16 @@ export function ConfirmActionButton({
 
   return (
     <>
-      <Button type="button" variant={triggerVariant} onClick={() => setOpen(true)}>
-        {triggerLabel}
-      </Button>
+      {triggerClassName ? (
+        <button type="button" className={triggerClassName} onClick={() => setOpen(true)}>
+          {triggerIcon}
+          <span>{triggerLabel}</span>
+        </button>
+      ) : (
+        <Button type="button" variant={triggerVariant} onClick={() => setOpen(true)}>
+          {triggerLabel}
+        </Button>
+      )}
       <Dialog
         open={open}
         onClose={() => {

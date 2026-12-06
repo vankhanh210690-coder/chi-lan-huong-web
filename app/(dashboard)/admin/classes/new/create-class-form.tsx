@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +15,7 @@ export function CreateClassForm() {
   const [state, formAction, pending] = useActionState(createClassAction, initialState);
 
   return (
-    <Card padded className="max-w-2xl">
+    <div className="a-panel a-panel--pad max-w-2xl">
       {state.message && !state.ok && (
         <Alert tone="danger" title="Không tạo được lớp" className="mb-4">
           {state.message}
@@ -102,17 +101,20 @@ export function CreateClassForm() {
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-          <Link
-            href="/admin/classes"
-            className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-[10px] text-[16px] font-medium bg-white text-[color:var(--color-text-primary)] border border-[color:var(--color-border)] hover:bg-[color:var(--color-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)]"
-          >
+          <Link href="/admin/classes" className="a-btn a-btn--secondary">
             Huỷ
           </Link>
-          <Button type="submit" variant="primary" loading={pending} loadingText="Đang tạo lớp…">
+          <Button
+            type="submit"
+            variant="primary"
+            className="a-btn a-btn--primary"
+            loading={pending}
+            loadingText="Đang tạo lớp…"
+          >
             Tạo lớp
           </Button>
         </div>
       </form>
-    </Card>
+    </div>
   );
 }

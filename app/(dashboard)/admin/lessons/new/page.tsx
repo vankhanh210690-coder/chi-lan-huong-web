@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { LessonForm } from "@/components/lessons/lesson-form";
 import { LessonImportWizard } from "@/components/lessons/lesson-import-wizard";
 
@@ -16,13 +16,6 @@ export const metadata: Metadata = {
 interface PageProps {
   searchParams: Promise<{ from?: string | string[] }>;
 }
-
-const TAB_BASE =
-  "inline-flex min-h-[40px] items-center justify-center rounded-[10px] px-4 text-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)]";
-const TAB_ACTIVE =
-  "bg-[color:var(--color-brand-navy)] text-white hover:bg-[color:var(--color-brand-navy-hover)]";
-const TAB_INACTIVE =
-  "bg-transparent text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-bg)]";
 
 /**
  * `/admin/lessons/new` — 2 chế độ:
@@ -40,7 +33,16 @@ export default async function NewLessonPage({ searchParams }: PageProps) {
 
   return (
     <>
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/admin/lessons" className="a-link--on-plum">
+              Bài giảng
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Tạo mới</span>
+          </>
+        }
         title="Tạo bài giảng"
         description={
           isUrlImport
@@ -49,20 +51,22 @@ export default async function NewLessonPage({ searchParams }: PageProps) {
         }
       />
 
-      <div className="mb-4 flex items-center gap-2">
+      <nav aria-label="Cách tạo bài giảng" className="a-tabs a-tabs--bar mb-4 w-fit max-w-full">
         <Link
           href="/admin/lessons/new"
-          className={`${TAB_BASE} ${isUrlImport ? TAB_INACTIVE : TAB_ACTIVE}`}
+          className="a-tab"
+          aria-current={isUrlImport ? undefined : "page"}
         >
           Nhập thủ công
         </Link>
         <Link
           href="/admin/lessons/new?from=url"
-          className={`${TAB_BASE} ${isUrlImport ? TAB_ACTIVE : TAB_INACTIVE}`}
+          className="a-tab"
+          aria-current={isUrlImport ? "page" : undefined}
         >
           Nhập từ URL
         </Link>
-      </div>
+      </nav>
 
       {isUrlImport ? (
         <LessonImportWizard action={createLessonAction} cancelHref="/admin/lessons" />

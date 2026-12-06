@@ -120,7 +120,8 @@ describe("6 RPC S2B1 được gọi qua wrapper — không rải chuỗi 'create
     for (const rpcName of rpcNames) {
       // Chỉ được gọi từ lib/classes/rpc.ts (1 nơi tập trung)
       expect(
-        rpcCallers[rpcName].every((p) => p.endsWith("/lib/classes/rpc.ts")),
+        // Chuẩn hoá "\" → "/" để chạy đúng cả trên Windows.
+        rpcCallers[rpcName].every((p) => p.replaceAll("\\", "/").endsWith("/lib/classes/rpc.ts")),
         `RPC ${rpcName} gọi ngoài lib/classes/rpc.ts: ${rpcCallers[rpcName].join(", ")}`,
       ).toBe(true);
     }

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/ui/cn";
+import { UiSkinProvider, useUiSkin } from "./ui-skin";
 
 interface DialogProps {
   open: boolean;
@@ -35,6 +36,8 @@ export function Dialog({
   const previousActive = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const descId = useId();
+  // Trong AdminShellV2 → mặc skin admin V3 (portal nằm ngoài `.admin-v2`).
+  const admin = useUiSkin() !== "default";
 
   useEffect(() => {
     if (!open) return;
@@ -88,6 +91,44 @@ export function Dialog({
 
   if (!open) return null;
   if (typeof document === "undefined") return null;
+
+  if (admin) {
+    return createPortal(
+      <div
+        className="admin-v2-portal a-dialog-backdrop"
+        onMouseDown={(e) => {
+          if (!closeOnBackdrop) return;
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <UiSkinProvider skin="admin-dialog">
+          <div
+            ref={containerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={description ? descId : undefined}
+            tabIndex={-1}
+            className={cn("a-dialog", className)}
+          >
+            <div className="a-dialog__head">
+              <h2 id={titleId} className="a-dialog__title">
+                {title}
+              </h2>
+              {description && (
+                <p id={descId} className="a-dialog__desc">
+                  {description}
+                </p>
+              )}
+            </div>
+            <div className="a-dialog__body">{children}</div>
+            {footer && <div className="a-dialog__foot">{footer}</div>}
+          </div>
+        </UiSkinProvider>
+      </div>,
+      document.body,
+    );
+  }
 
   return createPortal(
     <div

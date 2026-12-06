@@ -41,16 +41,19 @@ const PAGES: { role: "admin" | "teacher" | "student"; path: string; basePath: st
 /**
  * Vòng S2C3.11: student page redesign — dùng `LibraryHeroCompact` +
  * `CategoryChipStrip` + `CategoryChip` + `StudentLessonCardV2` thay cho
- * shared `LibraryShell` v2. Admin + teacher giữ nguyên shared library UI
- * (brief: "Giới hạn thay đổi shared components để không vô tình đổi toàn
- * bộ admin/teacher").
+ * shared `LibraryShell` v2.
  *
- * Static scan dưới chia 2 nhánh:
- *  - Admin + Teacher: vẫn kiểm `LibraryShell` + friends như vòng 3.
- *  - Student: kiểm bộ component redesign + ẩn nhóm giáo viên khỏi chip strip.
+ * Vòng S2C3.13 (04/12/2026): Admin bỏ shared LibraryShell → chuyển sang
+ * `AdminShellV2` theo mockup cô Hương (logo kem, panel kem, button vàng).
+ * Teacher vẫn dùng shared library UI vì chưa có mockup redesign riêng.
+ *
+ * Static scan dưới chia 3 nhánh:
+ *  - Admin: dùng AdminShellV2 + category pills riêng; KHÔNG import LibraryShell.
+ *  - Teacher: giữ `LibraryShell` + friends như vòng 3.
+ *  - Student: bộ component redesign + ẩn nhóm giáo viên khỏi chip strip.
  */
 
-const SHARED_PAGES = PAGES.filter((p) => p.role !== "student");
+const SHARED_PAGES = PAGES.filter((p) => p.role === "teacher");
 
 describe("Shared Library UI — admin + teacher giữ LibraryShell (vòng 3 contract)", () => {
   for (const { role, path, basePath } of SHARED_PAGES) {
@@ -186,10 +189,39 @@ describe("Admin + Teacher giữ chức năng quản lý (vòng 2 không được
     it(`/${role}/lessons: giữ Alert cho loadError`, () => {
       expect(src).toMatch(/<Alert[\s\S]*?loadError\.kind\s*===\s*["']denied["']/);
     });
-    it(`/${role}/lessons: giữ EmptyState khi list rỗng`, () => {
-      expect(src).toMatch(/<EmptyState\b/);
+    it(`/${role}/lessons: có nhánh empty state khi list rỗng`, () => {
+      // Admin V2 dùng inline panel kem; teacher giữ <EmptyState>. Kiểm cả hai.
+      const hasEmpty = /<EmptyState\b/.test(src) || /page\.items\.length\s*===\s*0/.test(src);
+      expect(hasEmpty).toBe(true);
     });
   }
+});
+
+describe("Admin V2 (S2C3.13) — /admin/lessons tách khỏi shared LibraryShell", () => {
+  const src = readFileSync(resolve(ROOT, "app/(dashboard)/admin/lessons/page.tsx"), "utf8");
+
+  it("KHÔNG import LibraryShell / LibraryHero / CategoryCard / CategoryGroup / StatsBar", () => {
+    expect(src).not.toMatch(/\bLibraryShell\b/);
+    expect(src).not.toMatch(/\bLibraryHero\b/);
+    expect(src).not.toMatch(/\bCategoryCard\b/);
+    expect(src).not.toMatch(/\bCategoryGroup\b/);
+    expect(src).not.toMatch(/\bStatsBar\b/);
+  });
+
+  it("dùng AdminPageHeader của AdminShellV2", () => {
+    expect(src).toMatch(/\bAdminPageHeader\b/);
+    expect(src).toMatch(/from\s+["']@\/components\/shell\/admin-shell-v2["']/);
+  });
+
+  it("href category vẫn trỏ /admin/lessons (buildCategoryHref basePath đúng)", () => {
+    expect(src).toMatch(/buildCategoryHref\(\s*["']\/admin\/lessons["']/);
+    expect(src).not.toMatch(/buildCategoryHref\(\s*["']\/teacher\/lessons["']/);
+    expect(src).not.toMatch(/buildCategoryHref\(\s*["']\/student\/lessons["']/);
+  });
+
+  it("vẫn dùng getLibraryViewForCurrentUser để lấy stats + categories", () => {
+    expect(src).toMatch(/\bgetLibraryViewForCurrentUser\b/);
+  });
 });
 
 describe("Student giữ ràng buộc audience + RLS scope", () => {

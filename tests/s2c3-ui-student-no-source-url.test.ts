@@ -30,6 +30,21 @@ function walk(dir: string, out: string[] = []): string[] {
 const STUDENT_FILES = walk(resolve(ROOT, "app/(dashboard)/student/lessons"));
 
 /**
+ * S2C3.12 admin preview whitelist — file student lesson detail có nhánh
+ * admin preview dùng `getLessonDetailForManagement` + `.source_url` hợp pháp
+ * (admin role có quyền qua manager guard, không phá contract student). Branch
+ * được gate bằng `isAdminPreview` check trong code.
+ */
+const ADMIN_PREVIEW_WHITELIST = new Set<string>([
+  "app/(dashboard)/student/lessons/[lessonId]/page.tsx",
+]);
+
+/** Đường dẫn tương đối, luôn dùng "/" (chuẩn hoá "\" trên Windows). */
+function toRel(f: string): string {
+  return f.replaceAll("\\", "/").replace(ROOT.replaceAll("\\", "/") + "/", "");
+}
+
+/**
  * Loại bỏ block comment `/* ... *\/` và line comment `//` để tránh
  * match nhầm với ghi chú giải thích "KHÔNG dùng X".
  */
@@ -53,12 +68,14 @@ describe("Student pages/actions KHÔNG import management query", () => {
     expect(hits).toEqual([]);
   });
 
-  it("không import getLessonDetailForManagement", () => {
+  it("không import getLessonDetailForManagement (ngoài admin preview whitelist)", () => {
     const hits: string[] = [];
     for (const f of STUDENT_FILES) {
+      const rel = toRel(f);
+      if (ADMIN_PREVIEW_WHITELIST.has(rel)) continue;
       const content = stripComments(readFileSync(f, "utf8"));
       if (/getLessonDetailForManagement/.test(content)) {
-        hits.push(f.replace(ROOT + "/", ""));
+        hits.push(rel);
       }
     }
     expect(hits).toEqual([]);
@@ -73,6 +90,8 @@ describe("Student pages/actions KHÔNG import management query", () => {
     const forbidden = /\.(source_url|slug|created_by|archived_at|updated_at)\b/;
     const hits: Array<{ file: string; line: string }> = [];
     for (const f of renderFiles) {
+      const rel = toRel(f);
+      if (ADMIN_PREVIEW_WHITELIST.has(rel)) continue;
       const content = readFileSync(f, "utf8");
       const lines = content.split("\n");
       lines.forEach((line, i) => {

@@ -172,6 +172,37 @@ describe("parseLessonSourceUrl — pattern C (VSTEP result)", () => {
   });
 });
 
+describe("parseLessonSourceUrl — pattern D (Life Pre-Int unit)", () => {
+  it("parses `life-pre-u10cd-stuff-websites-en`", () => {
+    const r = parseLessonSourceUrl(`https://${HOST}/life-pre-u10cd-stuff-websites-en/`);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.pattern).toBe("life-pre-unit");
+    expect(r.metadata).toMatchObject({
+      exam_type: "cefr",
+      kind: "unit",
+      cefr_level: "B1",
+      unit_number: 10,
+      language_code: "en",
+    });
+    expect(r.suggestions).toMatchObject({
+      title: "Life Pre-Int · Unit 10CD · Stuff Websites",
+      slug: "life-pre-u10cd-stuff-websites-en",
+      program: "Life Pre-Int",
+      topic: "Stuff Websites",
+      level: "B1",
+    });
+  });
+
+  it("parses `life-pre-u3-daily-routine-en` (no suffix)", () => {
+    const r = parseLessonSourceUrl(`https://${HOST}/life-pre-u3-daily-routine-en/`);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.metadata.unit_number).toBe(3);
+    expect(r.suggestions.title).toBe("Life Pre-Int · Unit 3 · Daily Routine");
+  });
+});
+
 describe("parseLessonSourceUrl — slug ↔ lessons_slug_charset", () => {
   const LESSONS_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

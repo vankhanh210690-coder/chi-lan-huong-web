@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PageHeader } from "@/components/ui/page-header";
-import { Alert } from "@/components/ui/alert";
+import { AdminNotice, AdminPageHeader } from "@/components/shell/admin-shell-v2";
 import { getClassById } from "@/lib/classes/queries";
 import { EditClassForm } from "./edit-class-form";
 
@@ -27,15 +26,16 @@ export default async function EditClassPage({ params }: PageProps) {
 
   return (
     <>
-      <div className="mb-4">
-        <Link
-          href={`/admin/classes/${classId}`}
-          className="text-[14px] font-medium text-[color:var(--color-brand-navy)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)] rounded"
-        >
-          ← Quay lại chi tiết lớp
-        </Link>
-      </div>
-      <PageHeader
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/admin/classes">Lớp</Link>
+            <span aria-hidden="true">/</span>
+            <Link href={`/admin/classes/${classId}`}>{cls.name}</Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Sửa</span>
+          </>
+        }
         title="Sửa thông tin lớp"
         description={
           <>
@@ -44,10 +44,12 @@ export default async function EditClassPage({ params }: PageProps) {
         }
       />
       {cls.status !== "active" && (
-        <Alert tone="warning" title="Lớp đã lưu trữ" className="mb-4">
-          Bạn vẫn có thể sửa tên/mô tả/ngày, nhưng không thể thêm thành viên. Nếu cần khôi phục hoàn
-          toàn, hãy tạo lớp mới.
-        </Alert>
+        <div className="mb-4">
+          <AdminNotice icon="alert" inline>
+            Lớp đã lưu trữ: vẫn có thể sửa tên/mô tả/ngày, nhưng không thể thêm thành viên. Nếu cần
+            khôi phục hoàn toàn, hãy tạo lớp mới.
+          </AdminNotice>
+        </div>
       )}
       <EditClassForm
         classId={cls.id}
