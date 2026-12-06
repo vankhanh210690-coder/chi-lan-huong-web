@@ -55,10 +55,13 @@ const robotoMono = Roboto_Mono({
 });
 
 // Noto Serif cho heading admin V2 — dấu tiếng Việt đầy đủ.
+// Biến riêng `--font-noto-serif`: nếu đặt thẳng `--font-serif`, khai báo
+// `:root { --font-serif }` trong globals.css sẽ ghi đè → rơi về Georgia
+// (thiếu glyph tiếng Việt trên Windows → vỡ dấu).
 const notoSerif = Noto_Serif({
   subsets: ["latin", "vietnamese"],
   weight: ["400", "600", "700"],
-  variable: "--font-serif",
+  variable: "--font-noto-serif",
   display: "swap",
 });
 

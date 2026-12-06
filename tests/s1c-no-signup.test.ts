@@ -18,7 +18,8 @@ function walk(dir: string): string[] {
     const p = resolve(dir, name);
     const st = statSync(p);
     if (st.isDirectory()) out.push(...walk(p));
-    else out.push(p);
+    // Chuẩn hoá "\" → "/" để phép so `/${seg}/` bên dưới có hiệu lực trên Windows.
+    else out.push(p.replaceAll("\\", "/"));
   }
   return out;
 }
