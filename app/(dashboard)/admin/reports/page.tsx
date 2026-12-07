@@ -182,13 +182,13 @@ export default async function AdminReportsPage() {
                   {overview.lessons.byCefr.length > 0 && (
                     <>
                       <div className="a-divider a-divider--gold" />
-                      <h4 className="m-0 mb-2 text-[15px] font-bold">Bài giảng theo CEFR</h4>
+                      <h4 className="m-0 mb-2 text-[15px] font-semibold">Bài giảng theo CEFR</h4>
                       <p className="a-help mb-2">Chỉ tính bài đang hoạt động.</p>
                       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                         {overview.lessons.byCefr.map((item) => (
                           <li key={item.level}>
                             <span className="a-pill">
-                              {item.level}: <span className="ml-1 font-bold">{item.count}</span>
+                              {item.level}: <span className="ml-1 font-semibold">{item.count}</span>
                             </span>
                           </li>
                         ))}

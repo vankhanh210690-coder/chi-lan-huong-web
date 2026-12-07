@@ -12,3 +12,13 @@ Nội dung logo bao gồm:
 
 Nếu cần cập nhật, thay bằng file mới do chị Lê Viên Lan Hương duyệt và ghi lại vào
 DECISIONS.md.
+
+public/brand/logo-mark.png
+==========================
+
+Nguồn: file biểu tượng JH bản mới (nền trong suốt, 1254×1254) gửi ngày 06/12/2026,
+cắt sát viền + thu về 800×620. Không vẽ lại, không đổi màu.
+Cách thể hiện trên nền tím đậm: quầng sáng tím sau biểu tượng, dòng chữ
+LEVIENLANHUONG.COM viết hoa giãn cách, vạch sáng có ngôi sao ✦ ở giữa.
+Dùng qua components/brand/brand-lockup.tsx (sidebar admin, thanh mobile admin)
+và components/library/library-sidebar-pane.tsx.

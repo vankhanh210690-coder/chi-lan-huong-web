@@ -283,7 +283,7 @@ function ClassesTable({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-bold">{item.name}</span>
+                    <span className="font-semibold">{item.name}</span>
                     <span className="a-pill px-2! py-0.5! text-[12px]!">{item.code}</span>
                     <ClassStatusPill status={item.status} />
                   </div>

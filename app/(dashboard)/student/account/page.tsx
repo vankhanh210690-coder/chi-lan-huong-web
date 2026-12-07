@@ -1,38 +1,39 @@
 import { requireRole } from "@/lib/auth/require-session";
-import { Card, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
+import { AdminPageHeader } from "@/components/shell/admin-shell-v2";
+import { PanelHead } from "@/components/shell/v3-ui";
 import { SignOutButton } from "@/components/shell/sign-out-button";
 
 export default async function StudentAccountPage() {
   const ctx = await requireRole(["student"], "/student/account");
   return (
     <>
-      <PageHeader title="Tài khoản" description="Thông tin cá nhân và thao tác đăng xuất." />
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="Hồ sơ"
-            description="Chỉ giáo viên có thể đổi họ tên, email và mật khẩu."
-          />
-          <dl className="grid grid-cols-1 gap-3 text-[14px]">
-            <div>
-              <dt className="text-[color:var(--color-text-muted)]">Họ và tên</dt>
-              <dd className="mt-0.5 text-[color:var(--color-text-primary)] font-medium">
-                {ctx.fullName}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[color:var(--color-text-muted)]">Email</dt>
-              <dd className="mt-0.5 text-[color:var(--color-text-primary)] break-all">
-                {ctx.user.email ?? "Chưa liên kết"}
-              </dd>
-            </div>
+      <AdminPageHeader
+        breadcrumb="Tài khoản"
+        title="Tài khoản"
+        description="Thông tin cá nhân và thao tác đăng xuất."
+      />
+      <div className="grid gap-4 md:grid-cols-2 lg:gap-6">
+        <section className="a-panel a-panel--pad" aria-labelledby="h-profile">
+          <div id="h-profile">
+            <PanelHead icon="user">Hồ sơ</PanelHead>
+          </div>
+          <p className="a-muted mb-4 text-[14px]">
+            Chỉ giáo viên có thể đổi họ tên, email và mật khẩu.
+          </p>
+          <dl className="a-kv">
+            <dt>Họ và tên</dt>
+            <dd>{ctx.fullName}</dd>
+            <dt>Email</dt>
+            <dd className="break-all">{ctx.user.email ?? "Chưa liên kết"}</dd>
           </dl>
-        </Card>
-        <Card>
-          <CardHeader title="Phiên đăng nhập" description="Đăng xuất khỏi thiết bị này." />
+        </section>
+        <section className="a-panel a-panel--pad" aria-labelledby="h-session">
+          <div id="h-session">
+            <PanelHead icon="log-out">Phiên đăng nhập</PanelHead>
+          </div>
+          <p className="a-muted mb-4 text-[14px]">Đăng xuất khỏi thiết bị này.</p>
           <SignOutButton variant="primary" fullWidth />
-        </Card>
+        </section>
       </div>
     </>
   );

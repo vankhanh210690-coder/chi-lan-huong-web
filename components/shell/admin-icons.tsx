@@ -307,7 +307,7 @@ export function AdminIcon({
   );
 }
 
-/** Icon cho từng mục nav admin. */
+/** Icon cho từng mục nav (admin · giáo viên · học viên). */
 export const NAV_ICON: Record<string, AdminIconName> = {
   "/admin": "home",
   "/admin/accounts": "user",
@@ -319,4 +319,16 @@ export const NAV_ICON: Record<string, AdminIconName> = {
   "/admin/reports": "chart",
   "/admin/audit-logs": "clock",
   "/admin/settings": "settings",
+  "/teacher": "home",
+  "/teacher/classes": "cap",
+  "/teacher/assignments": "file-text",
+  "/teacher/review": "clipboard-check",
+  "/teacher/question-bank": "layers",
+  "/teacher/lessons": "book",
+  "/teacher/reports": "chart",
+  "/student": "home",
+  "/student/assignments": "file-text",
+  "/student/lessons": "book",
+  "/student/progress": "chart",
+  "/student/account": "user",
 };

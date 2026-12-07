@@ -111,7 +111,7 @@ function RadioGroup({
 }) {
   return (
     <fieldset disabled className="m-0 flex min-w-0 items-center border-0 p-0">
-      <legend className="float-left w-[96px] shrink-0 text-[14px] font-bold lg:w-auto lg:pr-10 lg:text-[16px]">
+      <legend className="float-left w-[96px] shrink-0 text-[14px] font-semibold lg:w-auto lg:pr-10 lg:text-[16px]">
         {legend}
       </legend>
       <div className="flex flex-1 gap-6 lg:gap-12">
@@ -207,7 +207,7 @@ function RubricDetail() {
               <tr key={c.name}>
                 <th
                   scope="row"
-                  className="w-[170px] border-b border-[color:var(--a-border-lav)] py-3 pl-[18px] text-left align-middle font-bold [tr:last-child>&]:border-b-0"
+                  className="w-[170px] border-b border-[color:var(--a-border-lav)] py-3 pl-[18px] text-left align-middle font-semibold [tr:last-child>&]:border-b-0"
                 >
                   {c.name}
                 </th>
@@ -330,7 +330,7 @@ function SubHeading({
   return (
     <h3
       id={id}
-      className={`mt-5 mb-2 text-[16px] font-bold text-[color:var(--a-plum-600)] lg:text-[18px] ${className}`}
+      className={`mt-5 mb-2 text-[16px] font-semibold text-[color:var(--a-plum-600)] lg:text-[18px] ${className}`}
     >
       {children}
     </h3>

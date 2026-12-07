@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Alert } from "@/components/ui/alert";
-import { Card, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { labelLessonSkill } from "@/components/lessons/format";
+import { AdminNotice, AdminPageHeader } from "@/components/shell/admin-shell-v2";
+import { InfoBar, PanelHead } from "@/components/shell/v3-ui";
+import { labelLessonSkill, skillAccent } from "@/components/lessons/format";
 import { OpenLessonButton } from "@/components/lessons/open-lesson-button";
 import { getSessionContext } from "@/lib/auth/session-context";
 import {
@@ -36,6 +35,11 @@ interface PageProps {
  *    gian học viên), dùng `getLessonDetailForManagement` để lấy source_url
  *    trực tiếp + render link mở tab mới KHÔNG ghi audit. Admin thấy cảnh báo
  *    rõ "chế độ admin — không ghi lượt xem".
+ *
+ * Giao diện V3: tiêu đề + breadcrumb trên nền lụa tím; desktop (lg) 2 cột —
+ * panel kem "Thông tin bài giảng" bên trái, panel "Mở bài giảng" (nút mật
+ * ong) bên phải; mobile xếp chồng, panel mở bài lên trước. Ghi chú về đường
+ * dẫn ở dải mờ cuối trang (admin preview: dải vàng).
  */
 async function findLessonForStudent(lessonId: string): Promise<LessonForStudent | null> {
   let page = 1;
@@ -98,66 +102,98 @@ export default async function StudentLessonDetailPage({ params }: PageProps) {
     if (!lesson) notFound();
   }
 
+  const accent = skillAccent(lesson.skill);
+
   return (
     <>
-      <PageHeader title={lesson.title} description={labelLessonSkill(lesson.skill)} />
+      <AdminPageHeader
+        breadcrumb={
+          <>
+            <Link href="/student/lessons" className="a-link--on-plum">
+              Bài giảng
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Chi tiết</span>
+          </>
+        }
+        title={lesson.title}
+        description={labelLessonSkill(lesson.skill)}
+      />
 
-      <Card className="mt-4">
-        <CardHeader title="Thông tin bài giảng" />
-        <div className="flex flex-wrap gap-2">
-          <StatusBadge tone="info">{labelLessonSkill(lesson.skill)}</StatusBadge>
-          {lesson.level && <StatusBadge tone="neutral">{lesson.level}</StatusBadge>}
-          {lesson.program && <StatusBadge tone="neutral">{lesson.program}</StatusBadge>}
-          {lesson.topic && <StatusBadge tone="neutral">{lesson.topic}</StatusBadge>}
-        </div>
-
-        {lesson.description && (
-          <div className="mt-4">
-            <h3 className="text-[14px] font-semibold text-[color:var(--color-text-muted)]">
-              Mô tả
-            </h3>
-            <p className="mt-1 whitespace-pre-wrap text-[15px] leading-relaxed text-[color:var(--color-text-primary)]">
-              {lesson.description}
-            </p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6">
+        <section
+          className="a-panel a-panel--pad order-2 lg:order-1"
+          aria-labelledby="lesson-info-title"
+        >
+          <div id="lesson-info-title">
+            <PanelHead icon="book">Thông tin bài giảng</PanelHead>
           </div>
-        )}
-      </Card>
+          <div className="flex flex-wrap gap-2">
+            <span
+              className="a-pill"
+              style={{ backgroundColor: accent.bg, color: accent.text }}
+              aria-label={`Kỹ năng ${labelLessonSkill(lesson.skill)}`}
+            >
+              {labelLessonSkill(lesson.skill)}
+            </span>
+            {lesson.level && <span className="a-pill">{lesson.level}</span>}
+            {lesson.program && <span className="a-pill">{lesson.program}</span>}
+            {lesson.topic && <span className="a-pill">{lesson.topic}</span>}
+          </div>
 
-      <Card className="mt-4">
-        <CardHeader
-          title="Mở bài giảng"
-          description={
-            isAdminPreview
+          {lesson.description ? (
+            <div className="mt-5">
+              <h3 className="a-label">Mô tả</h3>
+              <p className="whitespace-pre-wrap text-[15px] leading-relaxed">
+                {lesson.description}
+              </p>
+            </div>
+          ) : (
+            <p className="a-muted mt-5 text-[15px]">Bài giảng chưa có mô tả.</p>
+          )}
+        </section>
+
+        <section
+          className="a-panel a-panel--pad order-1 lg:sticky lg:top-6 lg:order-2"
+          aria-labelledby="lesson-open-title"
+        >
+          <div id="lesson-open-title">
+            <PanelHead icon="link">Mở bài giảng</PanelHead>
+          </div>
+          <p className="a-muted -mt-1 mb-4 text-[14px] leading-relaxed">
+            {isAdminPreview
               ? "Chế độ xem admin — URL mở trực tiếp, không ghi audit lượt xem."
-              : "Nhấn nút bên dưới để mở bài giảng ở tab mới. Hệ thống sẽ ghi nhận lượt xem."
-          }
-        />
-        {isAdminPreview && adminSourceUrl ? (
-          <AdminOpenLessonLink
-            sourceUrl={adminSourceUrl}
-            title={adminTitle ?? lesson.title}
-            isPublicWarning={lesson.is_public_warning}
-          />
-        ) : (
-          <OpenLessonButton
-            isPublicWarning={lesson.is_public_warning}
-            lessonId={lesson.id}
-            action={recordLessonViewAction}
-          />
-        )}
-      </Card>
+              : "Nhấn nút bên dưới để mở bài giảng ở tab mới. Hệ thống sẽ ghi nhận lượt xem."}
+          </p>
+          {isAdminPreview && adminSourceUrl ? (
+            <AdminOpenLessonLink
+              sourceUrl={adminSourceUrl}
+              title={adminTitle ?? lesson.title}
+              isPublicWarning={lesson.is_public_warning}
+            />
+          ) : (
+            <OpenLessonButton
+              isPublicWarning={lesson.is_public_warning}
+              lessonId={lesson.id}
+              action={recordLessonViewAction}
+            />
+          )}
+        </section>
+      </div>
 
-      <Alert
-        tone={isAdminPreview ? "warning" : "info"}
-        title={isAdminPreview ? "Đang xem với quyền quản trị" : "Lưu ý về đường dẫn bài giảng"}
-        className="mt-4"
-      >
-        <p>
-          {isAdminPreview
-            ? "Admin bypass audit trail để kiểm tra giao diện. Học viên thật mở bài sẽ ghi lượt xem đầy đủ."
-            : "Đường dẫn bài giảng chỉ được cung cấp sau khi hệ thống xác nhận quyền truy cập và ghi nhận lượt xem."}
-        </p>
-      </Alert>
+      <div className="mt-6">
+        {isAdminPreview ? (
+          <AdminNotice icon="alert">
+            <span className="font-semibold">Đang xem với quyền quản trị.</span> Admin bypass audit
+            trail để kiểm tra giao diện. Học viên thật mở bài sẽ ghi lượt xem đầy đủ.
+          </AdminNotice>
+        ) : (
+          <InfoBar>
+            Đường dẫn bài giảng chỉ được cung cấp sau khi hệ thống xác nhận quyền truy cập và ghi
+            nhận lượt xem.
+          </InfoBar>
+        )}
+      </div>
     </>
   );
 }
@@ -182,17 +218,13 @@ function AdminOpenLessonLink({
         href={sourceUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex min-h-[48px] items-center justify-center rounded-[10px] bg-[color:var(--color-brand-navy)] px-6 text-[17px] font-medium text-white hover:bg-[color:var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)]"
+        className="a-btn a-btn--primary a-btn--lg a-btn--block whitespace-normal! py-2 text-center"
       >
-        Mở bài giảng ({title}) ↗
+        <span>Mở bài giảng ({title}) ↗</span>
       </a>
-      {isPublicWarning && (
-        <p className="text-[13px] text-[color:var(--color-text-muted)]">
-          Bài giảng là link công khai.
-        </p>
-      )}
-      <p className="text-[12px] text-[color:var(--color-text-muted)]">
-        URL: <code className="break-all">{sourceUrl}</code>
+      {isPublicWarning && <p className="a-muted text-[13px]">Bài giảng là link công khai.</p>}
+      <p className="a-muted text-[12px]">
+        URL: <span className="break-all">{sourceUrl}</span>
       </p>
     </div>
   );

@@ -205,7 +205,7 @@ function DetailPanel({
         <EventFacts item={item} />
       </div>
       <div className="a-divider" />
-      <h3 className="m-0 mb-3 text-[18px] font-bold">Thay đổi dữ liệu</h3>
+      <h3 className="m-0 mb-3 text-[18px] font-semibold">Thay đổi dữ liệu</h3>
       <EventChanges item={item} />
     </section>
   );
@@ -310,13 +310,13 @@ function AuditTimeline({
               </summary>
               <div className="mt-3 flex flex-col gap-3 border-t border-[color:var(--a-border-lav)] pt-3">
                 <div>
-                  <div className="text-[13px] font-bold">Lý do</div>
+                  <div className="text-[13px] font-semibold">Lý do</div>
                   <p className="m-0 text-[13px]">
                     {reason ?? <span className="a-muted">Không ghi lý do</span>}
                   </p>
                 </div>
                 <div>
-                  <div className="mb-1.5 text-[13px] font-bold">Thay đổi dữ liệu</div>
+                  <div className="mb-1.5 text-[13px] font-semibold">Thay đổi dữ liệu</div>
                   <EventChanges item={item} compact />
                 </div>
               </div>

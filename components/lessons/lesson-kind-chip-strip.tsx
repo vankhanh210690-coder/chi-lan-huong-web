@@ -9,14 +9,16 @@ interface KindChipProps {
 }
 
 function KindChip({ label, active, href }: KindChipProps) {
+  // `.a-chip` chỉ tô vàng khi aria-current="true"; chip này giữ
+  // aria-current="page" (contract cũ) nên tô vàng bằng class riêng.
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-[36px] items-center rounded-full px-4 text-[13px] font-medium transition-colors ${
+      className={`a-chip a-chip--sm shrink-0 ${
         active
-          ? "bg-[color:var(--color-brand-navy)] text-white"
-          : "border border-[color:var(--color-border)] text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-bg)]"
+          ? "border-[color:var(--a-gold-dark)] bg-[color:var(--a-gold)] font-semibold text-[color:var(--a-gold-ink)] hover:bg-[color:var(--a-gold-light)]"
+          : ""
       }`}
     >
       {label}
@@ -26,7 +28,8 @@ function KindChip({ label, active, href }: KindChipProps) {
 
 /**
  * Chip strip filter theo vai trò bài giảng (practice/unit/result/all).
- * URL state: query param `?kind=`.
+ * URL state: query param `?kind=`. Skin V3: chip lavender, chip đang chọn
+ * màu mật ong; mobile cuộn ngang (không xuống dòng).
  */
 export function LessonKindChipStrip({
   basePath,
@@ -53,9 +56,9 @@ export function LessonKindChipStrip({
     <div
       role="tablist"
       aria-label="Lọc theo vai trò bài giảng"
-      className="flex flex-wrap items-center gap-2"
+      className="a-scroll-x -mx-1 flex items-center gap-2 px-1 py-0.5 sm:flex-wrap"
     >
-      <span className="text-[12px] font-semibold uppercase tracking-wider text-[color:var(--color-text-muted)]">
+      <span className="shrink-0 text-[12px] font-semibold uppercase tracking-wider text-[color:var(--a-text-on-cream-muted)]">
         Vai trò
       </span>
       <KindChip label="Tất cả" href={makeHref("all")} active={current === "all"} />

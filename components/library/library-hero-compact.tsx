@@ -1,68 +1,50 @@
-import { BrandLogo } from "@/components/brand/brand-logo";
+import type { ReactNode } from "react";
+
+import { AdminIcon } from "@/components/shell/admin-icons";
+
+import { LibraryPageHead } from "./library-hero";
 
 interface LibraryHeroCompactProps {
-  /** Phụ đề nhỏ phía dưới tiêu đề (ví dụ: "Chào em học viên"). */
+  /** Dòng tên miền nhỏ góc phải thanh breadcrumb (desktop). */
   subtitle?: string;
-  /** Tổng số bài giảng khả dụng — hiển thị khi > 0. */
+  /** Tổng số bài giảng khả dụng — hiển thị khi >= 0. */
   totalBadge?: number;
+  /** Mô tả ngắn dưới tiêu đề. */
+  description?: ReactNode;
 }
 
 /**
- * Hero banner thu gọn (Codex S2C3.11) cho `/student/lessons`.
+ * Header thư viện thu gọn cho `/student/lessons` — skin V3 (06/12/2026).
  *
- * Khác `LibraryHero` cũ ở `components/library/library-hero.tsx` (dùng cho
- * admin/teacher sidebar — cao, logo lớn): bản này nằm **full-width ngang**
- * trên desktop, chỉ chiếm 1 hàng → tránh "2 sidebar cạnh tranh" với rail
- * dashboard.
- *
- * Nền gradient tím đậm + icon vàng accent. Logo trắng + tên brand căn trái,
- * tiêu đề + phụ đề căn giữa, badge "N bài" căn phải (desktop) hoặc stack
- * dọc (mobile).
+ * Không còn banner gradient + logo riêng (logo đã nằm ở sidebar shell V3):
+ * header trang trên nền tím y như các trang khác — breadcrumb "Học viên /
+ * Bài giảng" → h1 "Thư viện bài giảng" → mô tả; badge "N bài" (viền vàng,
+ * icon sách mật ong) căn phải trên desktop, xuống dưới tiêu đề trên mobile.
  */
-export function LibraryHeroCompact({ subtitle, totalBadge }: LibraryHeroCompactProps) {
+export function LibraryHeroCompact({ subtitle, totalBadge, description }: LibraryHeroCompactProps) {
   return (
-    <header
-      aria-labelledby="library-hero-title"
-      className="relative overflow-hidden rounded-[20px] px-5 py-5 sm:px-7 sm:py-6"
-      style={{
-        background:
-          "radial-gradient(circle at 85% 30%, rgba(252,183,21,0.14) 0, transparent 42%), " +
-          "radial-gradient(circle at 15% 75%, rgba(255,255,255,0.08) 0, transparent 40%), " +
-          "linear-gradient(135deg, var(--color-brand-navy) 0%, #3d1f5a 55%, var(--color-brand-navy-active) 100%)",
-      }}
-    >
-      <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
-        <div className="flex shrink-0 items-center">
-          <BrandLogo size="sm" priority />
-        </div>
-
-        <div className="min-w-0 flex-1 sm:px-6">
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-white/70">
-            {subtitle ?? "LEVIENLANHUONG.COM"}
-          </p>
-          <h1
-            id="library-hero-title"
-            className="mt-1 text-[22px] font-bold leading-tight text-white sm:text-[26px]"
-          >
-            Thư viện bài giảng
-          </h1>
-        </div>
-
-        {typeof totalBadge === "number" && totalBadge >= 0 && (
+    <LibraryPageHead
+      titleId="library-hero-title"
+      title="Thư viện bài giảng"
+      site={subtitle ?? "LEVIENLANHUONG.COM"}
+      breadcrumb="Bài giảng"
+      description={description}
+      aside={
+        typeof totalBadge === "number" && totalBadge >= 0 ? (
           <span
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[color:var(--color-brand-gold)]/50 bg-white/10 px-4 text-[14px] font-semibold text-white"
+            className="inline-flex min-h-[44px] w-fit items-center gap-2.5 rounded-full border border-[color:var(--a-gold-line)] bg-white/10 py-1 pr-5 pl-1.5 text-[15px] font-semibold text-[color:var(--a-text-on-plum)] lg:mb-1"
             aria-label={`Tổng ${totalBadge} bài giảng`}
           >
             <span
               aria-hidden="true"
-              className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[color:var(--color-brand-gold)] text-[11px] font-bold text-[color:var(--color-brand-gold-ink)]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[color:var(--a-gold)] text-[color:var(--a-gold-ink)]"
             >
-              ★
+              <AdminIcon name="book" size={17} strokeWidth={2} />
             </span>
             <span>{totalBadge} bài</span>
           </span>
-        )}
-      </div>
-    </header>
+        ) : null
+      }
+    />
   );
 }

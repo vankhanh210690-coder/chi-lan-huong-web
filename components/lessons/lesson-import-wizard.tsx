@@ -4,13 +4,14 @@ import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 
+import type { ReactNode } from "react";
+
+import { AdminIcon } from "@/components/shell/admin-icons";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
   parseLessonSourceUrl,
@@ -37,8 +38,22 @@ interface LessonImportWizardProps {
 
 const INITIAL_STATE: LessonActionState = { ok: false, kind: "error" };
 
-const cancelLinkClass =
-  "inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[color:var(--color-border)] px-5 text-[16px] font-medium text-[color:var(--color-text-primary)] hover:bg-[color:var(--color-primary-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)]";
+const cancelLinkClass = "a-btn a-btn--secondary";
+
+/** Tiêu đề bước: ô số mật ong + tiêu đề panel (skin V3). */
+function StepTitle({ step, children }: { step: number; children: ReactNode }) {
+  return (
+    <h2 className="a-panel__title flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-[color:var(--a-gold-dark)] bg-[color:var(--a-gold)] text-[15px] font-semibold text-[color:var(--a-gold-ink)]"
+      >
+        {step}
+      </span>
+      <span className="min-w-0">{children}</span>
+    </h2>
+  );
+}
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -63,6 +78,9 @@ function describedBy(htmlFor: string, hasHint: boolean, hasError: boolean): stri
  *
  * Parser chạy client-side (pure, không gọi mạng). `createLessonAction` server
  * action vẫn là nguồn duy nhất tạo lesson → giữ guard + audit.
+ *
+ * Skin V3: mỗi bước là một panel kem `a-panel`, metadata đọc được hiện bằng
+ * pill lavender (kiểu URL: pill mật ong), nút chính mật ong.
  */
 export function LessonImportWizard({ action, cancelHref }: LessonImportWizardProps) {
   const [rawUrl, setRawUrl] = useState("");
@@ -90,12 +108,10 @@ export function LessonImportWizard({ action, cancelHref }: LessonImportWizardPro
   // Phase 1 — nhập URL
   if (!parseResult || !parseResult.ok) {
     return (
-      <Card className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-[18px] font-semibold text-[color:var(--color-text-primary)]">
-            Bước 1 · Dán URL bài giảng
-          </h2>
-          <p className="mt-1 text-[14px] text-[color:var(--color-text-muted)]">
+      <section className="a-panel a-panel--pad flex flex-col gap-4">
+        <div className="border-b border-[color:var(--a-gold-line)] pb-4">
+          <StepTitle step={1}>Bước 1 · Dán URL bài giảng</StepTitle>
+          <p className="a-muted mt-2 text-[14px] leading-relaxed">
             Hệ thống nhận diện 3 kiểu URL (CEFR Unit, VSTEP practice, VSTEP result) từ GitHub Pages
             của giáo viên và điền sẵn metadata.
           </p>
@@ -120,21 +136,33 @@ export function LessonImportWizard({ action, cancelHref }: LessonImportWizardPro
           />
         </FormField>
 
-        <div className="flex items-center gap-3">
-          <Button type="button" variant="primary" onClick={handleParse}>
-            Phân tích URL
-          </Button>
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
           <Link href={cancelHref} className={cancelLinkClass}>
             Huỷ
           </Link>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleParse}
+            leadingIcon={<AdminIcon name="link" size={18} />}
+            className="sm:order-first"
+          >
+            Phân tích URL
+          </Button>
         </div>
-      </Card>
+      </section>
     );
   }
 
   // Phase 2 — preview + form
   return (
-    <ImportFormPhase parsed={parseResult} action={formAction} state={state} onBack={handleReset} />
+    <ImportFormPhase
+      parsed={parseResult}
+      action={formAction}
+      state={state}
+      onBack={handleReset}
+      cancelHref={cancelHref}
+    />
   );
 }
 
@@ -145,9 +173,10 @@ interface ImportFormPhaseProps {
   action: (fd: FormData) => void;
   state: LessonActionState;
   onBack: () => void;
+  cancelHref: string;
 }
 
-function ImportFormPhase({ parsed, action, state, onBack }: ImportFormPhaseProps) {
+function ImportFormPhase({ parsed, action, state, onBack, cancelHref }: ImportFormPhaseProps) {
   const { metadata, suggestions, source_url, pattern } = parsed;
   const showBanner = state.kind !== "success" && state.message;
   const fe = state.fieldErrors ?? {};
@@ -155,52 +184,42 @@ function ImportFormPhase({ parsed, action, state, onBack }: ImportFormPhaseProps
   return (
     <div className="flex flex-col gap-4">
       {/* Metadata preview — read-only */}
-      <Card className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[18px] font-semibold text-[color:var(--color-text-primary)]">
-            Bước 2 · Xác nhận metadata
-          </h2>
-          <Button type="button" variant="ghost" onClick={onBack}>
+      <section className="a-panel a-panel--pad flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--a-gold-line)] pb-4">
+          <StepTitle step={2}>Bước 2 · Xác nhận metadata</StepTitle>
+          <Button type="button" variant="ghost" onClick={onBack} className="a-btn--sm">
             Đổi URL
           </Button>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <StatusBadge tone="info">{patternLabel(pattern)}</StatusBadge>
-          {metadata.exam_type && (
-            <StatusBadge tone="neutral">{metadata.exam_type.toUpperCase()}</StatusBadge>
-          )}
-          {metadata.kind && <StatusBadge tone="neutral">{kindLabel(metadata.kind)}</StatusBadge>}
-          {metadata.cefr_level && <StatusBadge tone="neutral">{metadata.cefr_level}</StatusBadge>}
+          <span className="a-pill a-pill--gold">{patternLabel(pattern)}</span>
+          {metadata.exam_type && <span className="a-pill">{metadata.exam_type.toUpperCase()}</span>}
+          {metadata.kind && <span className="a-pill">{kindLabel(metadata.kind)}</span>}
+          {metadata.cefr_level && <span className="a-pill">{metadata.cefr_level}</span>}
           {metadata.task_number !== null && (
-            <StatusBadge tone="neutral">Task {metadata.task_number}</StatusBadge>
+            <span className="a-pill">Task {metadata.task_number}</span>
           )}
           {metadata.unit_number !== null && (
-            <StatusBadge tone="neutral">Unit {metadata.unit_number}</StatusBadge>
+            <span className="a-pill">Unit {metadata.unit_number}</span>
           )}
           {metadata.exam_class_code && (
-            <StatusBadge tone="neutral">Lớp {metadata.exam_class_code}</StatusBadge>
+            <span className="a-pill">Lớp {metadata.exam_class_code}</span>
           )}
-          {metadata.student_code && (
-            <StatusBadge tone="neutral">HV {metadata.student_code}</StatusBadge>
-          )}
-          {metadata.exam_date && (
-            <StatusBadge tone="neutral">Ngày {metadata.exam_date}</StatusBadge>
-          )}
+          {metadata.student_code && <span className="a-pill">HV {metadata.student_code}</span>}
+          {metadata.exam_date && <span className="a-pill">Ngày {metadata.exam_date}</span>}
           {metadata.language_code && (
-            <StatusBadge tone="neutral">
+            <span className="a-pill">
               {metadata.language_code === "vi" ? "Tiếng Việt" : "English"}
-            </StatusBadge>
+            </span>
           )}
         </div>
 
-        <p className="text-[13px] text-[color:var(--color-text-muted)] break-all">
-          URL nguồn: {source_url}
-        </p>
-      </Card>
+        <p className="a-muted break-all text-[13px]">URL nguồn: {source_url}</p>
+      </section>
 
       {/* Form — pre-filled + editable */}
-      <Card>
+      <section className="a-panel a-panel--pad">
         <form action={action} className="flex flex-col gap-6">
           {showBanner && (
             <Alert
@@ -343,31 +362,31 @@ function ImportFormPhase({ parsed, action, state, onBack }: ImportFormPhaseProps
             />
           </FormField>
 
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-3 rounded-[10px] border border-[color:var(--a-border-lav)] bg-[color:var(--a-lav-50)] p-3">
             <input
               id="is_public_warning"
               name="is_public_warning"
               type="checkbox"
               value="true"
               defaultChecked
-              className="mt-[6px] size-4"
+              className="a-check mt-0.5"
             />
-            <label htmlFor="is_public_warning" className="text-[14px] leading-6">
+            <label htmlFor="is_public_warning" className="cursor-pointer text-[14px] leading-6">
               Hiển thị cảnh báo &quot;link công khai&quot; cho học viên khi mở bài.
             </label>
           </div>
 
-          <div className="flex items-center gap-3">
-            <SubmitButton />
-            <Button type="button" variant="ghost" onClick={onBack}>
-              Quay lại
-            </Button>
-            <Link href="/admin/lessons" className={cancelLinkClass}>
+          <div className="flex flex-col-reverse gap-3 border-t border-[color:var(--a-gold-line)] pt-5 sm:flex-row sm:items-center sm:justify-end">
+            <Link href={cancelHref} className={`${cancelLinkClass} a-btn--lg`}>
               Huỷ
             </Link>
+            <Button type="button" variant="secondary" size="lg" onClick={onBack}>
+              Quay lại
+            </Button>
+            <SubmitButton />
           </div>
         </form>
-      </Card>
+      </section>
     </div>
   );
 }

@@ -7,8 +7,15 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { LessonActionState } from "@/lib/lessons/types";
+import { cn } from "@/lib/ui/cn";
 
-type ConfirmVariant = "danger" | "primary";
+/**
+ * - "danger": nút đỏ đặc (Lưu trữ bài giảng).
+ * - "danger-outline": nút viền đỏ nền trắng (Thu hồi trong danh sách).
+ * - "primary": nút mật ong.
+ * Dialog xác nhận luôn dùng nút đặc (danger / primary) cho thao tác chính.
+ */
+type ConfirmVariant = "danger" | "danger-outline" | "primary";
 
 interface ConfirmActionButtonProps {
   label: ReactNode;
@@ -18,12 +25,15 @@ interface ConfirmActionButtonProps {
   confirmLabel: string;
   action: () => Promise<LessonActionState>;
   successMessage?: string;
+  /** "sm" = nút thấp 36px (dùng trong hàng danh sách). */
+  size?: "sm" | "md";
   className?: string;
 }
 
 /**
  * Button + confirm dialog cho các thao tác nguy hiểm (archive lesson, revoke
  * permission). Không kiểm quyền ở client — server action tự guard.
+ * Trong khung V3, Button tự thành `a-btn`; dialog mặc skin kem · viền vàng.
  */
 export function ConfirmActionButton({
   label,
@@ -33,6 +43,7 @@ export function ConfirmActionButton({
   confirmLabel,
   action,
   successMessage,
+  size = "md",
   className,
 }: ConfirmActionButtonProps) {
   const router = useRouter();
@@ -60,8 +71,12 @@ export function ConfirmActionButton({
     <>
       <Button
         type="button"
-        variant={buttonVariant === "danger" ? "danger" : "primary"}
-        className={className}
+        variant={buttonVariant === "primary" ? "primary" : "danger"}
+        className={cn(
+          buttonVariant === "danger-outline" && "a-btn--danger-outline",
+          size === "sm" && "a-btn--sm",
+          className,
+        )}
         onClick={() => {
           setState(null);
           setOpen(true);
@@ -83,7 +98,7 @@ export function ConfirmActionButton({
             </Button>
             <Button
               type="button"
-              variant={buttonVariant === "danger" ? "danger" : "primary"}
+              variant={buttonVariant === "primary" ? "primary" : "danger"}
               onClick={handleConfirm}
               loading={pending}
               loadingText="Đang xử lý…"
@@ -107,7 +122,7 @@ export function ConfirmActionButton({
           </Alert>
         )}
         {!state && (
-          <p className="text-[14px] text-[color:var(--color-text-primary)]">
+          <p className="text-[15px] text-[color:var(--color-text-primary)]">
             Bạn có chắc muốn thực hiện thao tác này?
           </p>
         )}

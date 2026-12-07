@@ -1,30 +1,99 @@
 "use client";
 
 /**
- * AdminShellV2 — layout quản trị. Skin V3 theo 10 ảnh "Thiết kế đề xuất"
- * (desktop 1440 + mobile 390, cô Hương 06/12/2026).
+ * Khung giao diện V3 — dùng chung cho admin · giáo viên · học viên
+ * (cô Hương 06/12/2026: "đồng bộ giao diện admin và người dùng").
+ * Skin theo 10 ảnh "Thiết kế đề xuất" (desktop 1440 + mobile 390).
  *
- *  - Sidebar tím đậm cố định bên trái desktop: logo kem, vạch vàng, nav
- *    icon nét + vạch vàng bên trái mục active, thẻ người dùng ở đáy.
- *  - Mobile: top bar (menu · logo · avatar) + drawer.
- *  - Mỗi trang dùng `AdminPageHeader` (breadcrumb + h1 serif + notice).
+ *  - Sidebar lụa tím cố định bên trái desktop (`Sidebar`): logo JH + quầng
+ *    sáng, danh mục chia nhóm dạng thẻ kính, thẻ người dùng ở đáy.
+ *  - Mobile: top bar (menu · logo · avatar) + drawer (`ShellMobileNav`).
+ *  - Mỗi trang dùng `AdminPageHeader` (breadcrumb + h1 + notice). Gốc
+ *    breadcrumb lấy theo không gian ("Quản trị" / "Giáo viên" / "Học viên").
  *  - Styles scope qua `.admin-v2` (xem `app/(dashboard)/admin/admin.css`).
  *
- * Client component: dùng `usePathname()` để highlight nav active. Layout
- * server-side chỉ truyền prop đã verify (displayName, email).
+ * `AdminShellV2` = khung cho /admin. `AppShell` (student/teacher) dựng trên
+ * `ShellFrame` và thêm banner xem thử + thanh điều hướng đáy mobile.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { usePathname } from "next/navigation";
 
-import type { NavItem } from "./nav-config";
-import { navForRole } from "./nav-config";
-import { AdminMobileNav } from "./admin-mobile-nav";
-import { AdminSignOut } from "./admin-sign-out";
-import { AdminIcon, NAV_ICON } from "./admin-icons";
+import type { Role } from "@/lib/auth/roles";
 import { UiSkinProvider } from "@/components/ui/ui-skin";
+
+import { navForRole } from "./nav-config";
+import { ShellMobileNav } from "./admin-mobile-nav";
+import { AdminIcon } from "./admin-icons";
+import { ShellConfigProvider, useShellConfig } from "./shell-config";
+import { Sidebar } from "./sidebar";
+
+interface ShellFrameProps {
+  /** Không gian đang mở — quyết định danh mục, nhãn, trang chủ. */
+  role: Role;
+  displayName: string;
+  email?: string;
+  /** Dòng phụ trong thẻ người dùng (vd. admin đang xem thử không gian học viên). */
+  userRoleLabel?: string;
+  /** id của <main> — đích của link "Bỏ qua điều hướng". */
+  mainId: string;
+  /** Link "Bỏ qua điều hướng" (do layout gọi truyền vào). */
+  skipLink: ReactNode;
+  /** Dải thông báo phía trên nội dung (vd. banner xem thử). */
+  banner?: ReactNode;
+  /** Phần tử cố định thêm (vd. thanh điều hướng đáy mobile). */
+  extra?: ReactNode;
+  children: ReactNode;
+}
+
+export function ShellFrame({
+  role,
+  displayName,
+  email,
+  userRoleLabel,
+  mainId,
+  skipLink,
+  banner,
+  extra,
+  children,
+}: ShellFrameProps) {
+  const items = navForRole(role);
+
+  return (
+    <UiSkinProvider skin="admin">
+      <ShellConfigProvider role={role}>
+        <div className="admin-v2" data-space={role}>
+          {skipLink}
+
+          <ShellMobileNav items={items} displayName={displayName} email={email} />
+
+          <div className="admin-v2__layout">
+            <Sidebar
+              items={items}
+              displayName={displayName}
+              email={email}
+              userRoleLabel={userRoleLabel}
+            />
+
+            <div className="flex min-w-0 flex-col">
+              {banner}
+              <main
+                id={mainId}
+                className={
+                  extra ? "admin-v2__main admin-v2__main--bnav min-w-0" : "admin-v2__main min-w-0"
+                }
+              >
+                {children}
+              </main>
+            </div>
+          </div>
+
+          {extra}
+        </div>
+      </ShellConfigProvider>
+    </UiSkinProvider>
+  );
+}
 
 interface AdminShellV2Props {
   displayName: string;
@@ -33,157 +102,31 @@ interface AdminShellV2Props {
 }
 
 export function AdminShellV2({ displayName, email, children }: AdminShellV2Props) {
-  const items = navForRole("admin");
-  const currentPath = usePathname() ?? "/admin";
-
   return (
-    <UiSkinProvider skin="admin">
-      <div className="admin-v2">
+    <ShellFrame
+      role="admin"
+      displayName={displayName}
+      email={email}
+      mainId="admin-main"
+      skipLink={
         <a
           href="#admin-main"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2"
         >
           Bỏ qua điều hướng
         </a>
-
-        <AdminMobileNav
-          items={items}
-          currentPath={currentPath}
-          displayName={displayName}
-          email={email}
-        />
-
-        <div className="admin-v2__layout">
-          <aside className="admin-v2__sidebar hidden lg:flex" aria-label="Điều hướng quản trị">
-            <Link
-              href="/admin"
-              className="admin-v2__brand"
-              aria-label="Về trang tổng quan quản trị"
-            >
-              <Image
-                src="/brand/logo.png"
-                alt="levienlanhuong.com — Learn with clarity · Write with confidence"
-                width={2172}
-                height={724}
-                priority
-              />
-            </Link>
-
-            <hr className="admin-v2__gold-rule" />
-
-            <nav className="admin-v2__nav" aria-label="Danh mục quản trị">
-              {items.map((item) => (
-                <AdminNavLink
-                  key={item.href}
-                  item={item}
-                  active={isActive(currentPath, item.href)}
-                />
-              ))}
-            </nav>
-
-            <hr className="admin-v2__gold-rule" />
-
-            <AdminUserMenu displayName={displayName} email={email} />
-          </aside>
-
-          <main id="admin-main" className="admin-v2__main min-w-0">
-            {children}
-          </main>
-        </div>
-      </div>
-    </UiSkinProvider>
-  );
-}
-
-export function AdminNavLink({ item, active }: { item: NavItem; active: boolean }) {
-  return (
-    <Link
-      href={item.href}
-      className="admin-v2__nav-item"
-      aria-current={active ? "page" : undefined}
+      }
     >
-      <AdminIcon name={NAV_ICON[item.href] ?? "home"} className="admin-v2__nav-icon" />
-      <span className="truncate">{item.label}</span>
-    </Link>
+      {children}
+    </ShellFrame>
   );
 }
 
 /**
- * Thẻ người dùng ở đáy sidebar: avatar · tên · mũi tên mở menu (đăng xuất).
- */
-function AdminUserMenu({ displayName, email }: { displayName: string; email?: string }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative">
-      {open && (
-        <div
-          role="menu"
-          aria-label="Tài khoản của bạn"
-          className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-[color:var(--a-border-cream)] bg-[color:var(--a-cream-50)] p-2 shadow-xl"
-        >
-          {email && (
-            <div className="truncate px-3 pt-1 pb-2 text-[13px] text-[color:var(--a-text-on-cream-muted)]">
-              {email}
-            </div>
-          )}
-          <AdminSignOut variant="item" />
-        </div>
-      )}
-      <button
-        type="button"
-        className="admin-v2__user w-full rounded-xl text-left hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-[color:var(--a-gold)]"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="admin-v2__user-avatar" aria-hidden="true">
-          {initials(displayName)}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{displayName}</span>
-          <span className="block truncate text-[13px] opacity-75">Quản trị hệ thống</span>
-        </span>
-        <AdminIcon name="chevron-down" size={20} />
-      </button>
-    </div>
-  );
-}
-
-function isActive(currentPath: string, href: string): boolean {
-  if (href === "/admin") return currentPath === "/admin";
-  return currentPath === href || currentPath.startsWith(href + "/");
-}
-
-export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-/**
- * Breadcrumb + heading dùng ở mỗi trang admin. Đặt ở top của main content.
+ * Breadcrumb + heading dùng ở mỗi trang (admin · giáo viên · học viên). Đặt ở top của main content.
  *
- *  - `breadcrumb`: phần sau "Quản trị /" (chuỗi hoặc node). Chuỗi được đánh
- *    dấu `aria-current="page"`.
+ *  - `breadcrumb`: phần sau gốc "Quản trị /" ("Giáo viên /", "Học viên /"),
+ *    chuỗi hoặc node. Chuỗi được đánh dấu `aria-current="page"`.
  *  - `notice`: dải vàng dưới tiêu đề (vd. "Thiết kế đề xuất — chức năng
  *    chưa triển khai"). Chỉ dùng cho trang chưa có chức năng thật.
  *  - `actions`: nút bên phải tiêu đề (desktop) / xếp dưới (mobile).
@@ -197,17 +140,18 @@ export function AdminPageHeader({
   showSite = false,
 }: {
   breadcrumb?: ReactNode;
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   notice?: ReactNode;
   showSite?: boolean;
 }) {
+  const config = useShellConfig();
   return (
     <header className="admin-v2__page-head">
       <div className="admin-v2__topbar">
         <nav className="admin-v2__breadcrumb" aria-label="Vị trí">
-          <Link href="/admin">Quản trị</Link>
+          <Link href={config.homeHref}>{config.rootLabel}</Link>
           <span aria-hidden="true">/</span>
           {breadcrumb ? (
             typeof breadcrumb === "string" ? (

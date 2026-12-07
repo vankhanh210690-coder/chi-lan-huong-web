@@ -1,6 +1,5 @@
+import { EmptyState, PanelHead } from "@/components/shell/v3-ui";
 import { Alert } from "@/components/ui/alert";
-import { Card, CardHeader } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import type {
   LessonActionState,
   LessonClassPermissionRow,
@@ -36,6 +35,19 @@ interface PermissionsPanelProps {
   classDirectoryError: string | null;
 }
 
+/** Hàng quyền đang hiệu lực: thẻ kem viền lavender + nút "Thu hồi" viền đỏ. */
+const permissionRowClass = "a-card-item flex flex-wrap items-center justify-between gap-3";
+
+/** Tiêu đề danh sách quyền — ngăn với form cấp quyền bằng vạch vàng. */
+const listTitleClass =
+  "border-t border-[color:var(--a-gold-line)] pt-5 text-[15px] font-semibold text-[color:var(--a-text-on-cream)]";
+
+/**
+ * Panel phân quyền bài giảng (admin · giáo viên) — skin V3: hai panel kem
+ * `a-panel` (Cấp cho lớp · Cấp riêng cho học viên), tiêu đề có icon + vạch
+ * vàng, danh sách quyền dạng thẻ `a-card-item`. Desktop (lg) hai cột,
+ * mobile xếp chồng.
+ */
 export function LessonPermissionsPanel({
   lessonId,
   classPermissions,
@@ -53,16 +65,16 @@ export function LessonPermissionsPanel({
   const userItems = userPermissions ?? [];
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <Card>
-        <CardHeader
-          title="Cấp cho lớp"
-          description="Tất cả học viên trong lớp active sẽ thấy bài giảng này."
-        />
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+      <section className="a-panel a-panel--pad flex flex-col">
+        <PanelHead icon="users">Cấp cho lớp</PanelHead>
+        <p className="a-muted -mt-2 mb-4 text-[14px]">
+          Tất cả học viên trong lớp active sẽ thấy bài giảng này.
+        </p>
         <GrantClassPermissionForm lessonId={lessonId} action={grantClassAction} />
 
         <div className="mt-6">
-          <h3 className="text-[14px] font-semibold text-[color:var(--color-text-primary)]">
+          <h3 className={listTitleClass}>
             {classPermissionsError
               ? "Lớp đang có quyền"
               : `Lớp đang có quyền (${classItems.length})`}
@@ -85,7 +97,7 @@ export function LessonPermissionsPanel({
               </p>
             </Alert>
           ) : classItems.length === 0 ? (
-            <EmptyState title="Chưa cấp cho lớp nào" />
+            <EmptyState illustration="clipboard" title="Chưa cấp cho lớp nào" compact />
           ) : (
             <ul className="mt-3 flex flex-col gap-2">
               {classItems.map((p) => {
@@ -94,27 +106,19 @@ export function LessonPermissionsPanel({
                   ? `${cls.code} · ${cls.name}`
                   : "Lớp không nằm trong danh sách quản lý";
                 return (
-                  <li
-                    key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[color:var(--color-border)] px-3 py-2"
-                  >
+                  <li key={p.id} className={permissionRowClass}>
                     <div className="min-w-0 flex-1">
                       <p
-                        className={
-                          cls
-                            ? "text-[14px] font-medium text-[color:var(--color-text-primary)]"
-                            : "text-[14px] italic text-[color:var(--color-text-muted)]"
-                        }
+                        className={cls ? "text-[15px] font-semibold" : "a-muted text-[14px] italic"}
                       >
                         {displayName}
                       </p>
-                      <p className="text-[12px] text-[color:var(--color-text-muted)]">
-                        Cấp lúc {formatDateTime(p.granted_at)}
-                      </p>
+                      <p className="a-muted text-[13px]">Cấp lúc {formatDateTime(p.granted_at)}</p>
                     </div>
                     <ConfirmActionButton
                       label="Thu hồi"
-                      buttonVariant="danger"
+                      buttonVariant="danger-outline"
+                      size="sm"
                       dialogTitle="Xác nhận thu hồi"
                       dialogDescription="Sau khi thu hồi, học viên thuộc lớp này sẽ không còn xem được bài giảng qua đường lớp. Có thể cấp lại sau."
                       confirmLabel="Thu hồi"
@@ -127,18 +131,18 @@ export function LessonPermissionsPanel({
             </ul>
           )}
         </div>
-      </Card>
+      </section>
 
-      <Card>
-        <CardHeader
-          title="Cấp riêng cho học viên"
-          description="Cấp quyền ngoài lớp cho từng học viên cụ thể."
-        />
+      <section className="a-panel a-panel--pad flex flex-col">
+        <PanelHead icon="user">Cấp riêng cho học viên</PanelHead>
+        <p className="a-muted -mt-2 mb-4 text-[14px]">
+          Cấp quyền ngoài lớp cho từng học viên cụ thể.
+        </p>
 
         <GrantStudentPermissionForm lessonId={lessonId} action={grantStudentAction} />
 
         <div className="mt-6">
-          <h3 className="text-[14px] font-semibold text-[color:var(--color-text-primary)]">
+          <h3 className={listTitleClass}>
             {userPermissionsError
               ? "Học viên đang có quyền riêng"
               : `Học viên đang có quyền riêng (${userItems.length})`}
@@ -148,7 +152,7 @@ export function LessonPermissionsPanel({
               <p>{userPermissionsError}</p>
             </Alert>
           ) : userItems.length === 0 ? (
-            <EmptyState title="Chưa cấp riêng cho học viên nào" />
+            <EmptyState illustration="inbox" title="Chưa cấp riêng cho học viên nào" compact />
           ) : (
             // Danh sách này chỉ hiển thị thời gian cấp + nút thu hồi — chưa
             // hiển thị tên học viên vì contract chưa có batch resolve
@@ -157,21 +161,15 @@ export function LessonPermissionsPanel({
             // không cần biết.
             <ul className="mt-3 flex flex-col gap-2">
               {userItems.map((p) => (
-                <li
-                  key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[color:var(--color-border)] px-3 py-2"
-                >
+                <li key={p.id} className={permissionRowClass}>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[14px] font-medium text-[color:var(--color-text-primary)]">
-                      Quyền cá nhân đang hiệu lực
-                    </p>
-                    <p className="text-[12px] text-[color:var(--color-text-muted)]">
-                      Cấp lúc {formatDateTime(p.granted_at)}
-                    </p>
+                    <p className="text-[15px] font-semibold">Quyền cá nhân đang hiệu lực</p>
+                    <p className="a-muted text-[13px]">Cấp lúc {formatDateTime(p.granted_at)}</p>
                   </div>
                   <ConfirmActionButton
                     label="Thu hồi"
-                    buttonVariant="danger"
+                    buttonVariant="danger-outline"
+                    size="sm"
                     dialogTitle="Xác nhận thu hồi"
                     dialogDescription="Sau khi thu hồi, học viên này sẽ không còn xem được bài giảng qua đường cá nhân. Có thể cấp lại sau."
                     confirmLabel="Thu hồi"
@@ -183,7 +181,7 @@ export function LessonPermissionsPanel({
             </ul>
           )}
         </div>
-      </Card>
+      </section>
     </div>
   );
 }

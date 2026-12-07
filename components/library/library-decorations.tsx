@@ -1,6 +1,10 @@
 /**
- * Decorative layers cho LibrarySidebarPane — tái hiện "silk uốn cong + lá
- * trong mờ + đốm sáng nhỏ" từ mockup cô Hương (image #4/#7/#8).
+ * Decorative layers (bản cũ của LibrarySidebarPane) — tái hiện "silk uốn
+ * cong + lá trong mờ + đốm sáng nhỏ" từ mockup cô Hương (image #4/#7/#8).
+ *
+ * Từ skin V3 (06/12/2026) không còn trang nào dùng: nền lụa tím do shell V3
+ * (`.admin-v2__main::before`, sidebar lụa) đảm nhận, thư viện chỉ còn panel
+ * kem. Giữ file cho trang thử nghiệm / tham khảo.
  *
  * Tất cả aria-hidden + pointer-events-none. Không raster asset ngoài — pure
  * SVG để scale sạch và style bằng CSS variables.

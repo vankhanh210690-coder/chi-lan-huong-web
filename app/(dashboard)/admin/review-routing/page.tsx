@@ -99,7 +99,7 @@ export default async function AdminReviewRoutingPage({ searchParams }: PageProps
                     className={
                       "inline-flex min-h-[40px] shrink-0 items-center rounded-[10px] px-2.5 text-[13px] whitespace-nowrap no-underline lg:min-h-[44px] lg:px-6 lg:text-[17px] " +
                       (selected
-                        ? "bg-[color:var(--a-lav-200)] font-bold text-[color:var(--a-plum-700)]"
+                        ? "bg-[color:var(--a-lav-200)] font-semibold text-[color:var(--a-plum-700)]"
                         : "font-medium text-[color:var(--a-text-on-plum)] hover:bg-white/10")
                     }
                   >
@@ -169,9 +169,7 @@ export default async function AdminReviewRoutingPage({ searchParams }: PageProps
               <span className="transition-transform group-open:rotate-180" aria-hidden="true">
                 <AdminIcon name="chevron-down" size={22} />
               </span>
-              <span className="font-[family-name:var(--font-serif)] text-[18px] font-bold">
-                Chuyển người duyệt
-              </span>
+              <span className="text-[18px] font-semibold">Chuyển người duyệt</span>
             </summary>
             <div className="px-4 pb-5">
               <ReassignForm idPrefix="rr-m" />

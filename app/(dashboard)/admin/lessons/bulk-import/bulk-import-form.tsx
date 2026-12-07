@@ -172,7 +172,7 @@ function PreviewBlock({
                     <StatusBadge tone="info">{v.parsed.pattern}</StatusBadge>
                   </td>
                   <td className="py-2 pr-3">{v.parsed.suggestions.title}</td>
-                  <td className="py-2 pr-3 font-mono text-[12px]">{v.parsed.suggestions.slug}</td>
+                  <td className="py-2 pr-3 text-[12px]">{v.parsed.suggestions.slug}</td>
                   <td className="py-2 pr-3">
                     {v.parsed.suggestions.skill ?? (
                       <span className="text-[color:var(--color-text-muted)]">(fallback)</span>
@@ -270,7 +270,7 @@ function ResultRow({ row }: { row: BulkCreateResult }) {
     <tr className="border-b border-[color:var(--color-border)] last:border-b-0">
       <td className="py-2 pr-3">{row.lineNumber}</td>
       <td className="py-2 pr-3">{row.title}</td>
-      <td className="py-2 pr-3 font-mono text-[12px]">
+      <td className="py-2 pr-3 text-[12px]">
         {row.lessonId ? (
           <Link
             href={`/admin/lessons/${row.lessonId}`}

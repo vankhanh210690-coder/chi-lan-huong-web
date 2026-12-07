@@ -140,7 +140,7 @@ export default async function AdminLessonsPage({ searchParams }: PageProps) {
               <div className="flex min-w-0 flex-col-reverse">
                 <dt className="truncate text-[11.5px] lg:text-[18px]">{s.label}</dt>
                 <dd
-                  className="font-[family-name:var(--font-serif)] text-[18px] leading-tight font-bold tabular-nums lg:text-[32px]"
+                  className="text-[18px] leading-tight font-semibold tabular-nums lg:text-[32px]"
                   title={s.aria}
                 >
                   {s.value.toLocaleString("vi-VN")}

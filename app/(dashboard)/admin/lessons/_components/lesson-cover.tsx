@@ -21,7 +21,7 @@ export function LessonCover({ title, skill }: { title: string; skill: LessonSkil
       <span className="pointer-events-none absolute inset-y-0 left-0 w-[7px] bg-gradient-to-r from-black/35 to-transparent" />
       <span className="pointer-events-none absolute inset-y-0 left-[7px] w-px bg-white/15" />
 
-      <span className="relative line-clamp-3 font-[family-name:var(--font-serif)] text-[12.5px] font-semibold leading-[1.2] text-[#f8ecdb] lg:text-[14px]">
+      <span className="relative line-clamp-3 text-[12.5px] font-semibold leading-[1.2] text-[#f8ecdb] lg:text-[14px]">
         {title}
       </span>
 

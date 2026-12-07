@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-import { Card } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { AdminIcon } from "@/components/shell/admin-icons";
+import { StatusPill } from "@/components/shell/v3-ui";
 import type { LessonForStudent, LessonListItem } from "@/lib/lessons/types";
 
-import { formatDate, labelLessonSkill, labelLessonStatus, toneForLessonStatus } from "./format";
+import { formatDate, labelLessonSkill, labelLessonStatus } from "./format";
 
 interface ManagementLessonCardProps {
   lesson: LessonListItem;
@@ -12,75 +12,84 @@ interface ManagementLessonCardProps {
 }
 
 /**
- * Thẻ bài giảng cho vai trò quản lý (admin/teacher). Hiển thị đủ metadata,
- * đếm quyền, trạng thái. KHÔNG hiển thị `source_url` — đường dẫn nguồn chỉ
- * hiện ở trang chi tiết management (chưa lộ ra list).
+ * Thẻ bài giảng cho vai trò quản lý (giáo viên; admin có biến thể riêng ở
+ * `admin/lessons/_components`). Skin V3: thẻ kem viền lavender, pill kỹ
+ * năng lavender, pill trạng thái, vạch kem ngăn phần đếm quyền + link
+ * "Chi tiết". Hiển thị đủ metadata, đếm quyền, trạng thái. KHÔNG hiển thị
+ * `source_url` — đường dẫn nguồn chỉ hiện ở trang chi tiết management.
  */
 export function ManagementLessonCard({ lesson, detailHref }: ManagementLessonCardProps) {
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <article className="flex h-full flex-col gap-3 rounded-[14px] border border-[color:var(--a-border-lav)] bg-[#fffdfa] p-4 text-[color:var(--a-text-on-cream)] shadow-[0_1px_2px_rgba(20,5,40,0.06)] transition-shadow hover:shadow-[0_6px_18px_rgba(20,5,40,0.12)]">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <Link
-            href={detailHref}
-            className="block text-[18px] font-semibold text-[color:var(--color-text-primary)] hover:text-[color:var(--color-primary)]"
-          >
-            {lesson.title}
-          </Link>
-          <p className="mt-1 text-[13px] text-[color:var(--color-text-muted)]">
-            Slug: {lesson.slug}
-          </p>
+          <h3 className="line-clamp-2 text-[16px] font-semibold leading-snug lg:text-[17px]">
+            <Link href={detailHref} className="hover:text-[color:var(--a-plum-500)]">
+              {lesson.title}
+            </Link>
+          </h3>
+          <p className="a-muted mt-1 truncate text-[13px]">Slug: {lesson.slug}</p>
         </div>
-        <StatusBadge tone={toneForLessonStatus(lesson.status)}>
+        <StatusPill tone={lesson.status === "active" ? "ok" : "muted"}>
           {labelLessonStatus(lesson.status)}
-        </StatusBadge>
+        </StatusPill>
       </div>
 
       {lesson.description && (
-        <p className="text-[14px] leading-relaxed text-[color:var(--color-text-primary)] line-clamp-2">
-          {lesson.description}
-        </p>
+        <p className="a-muted line-clamp-2 text-[14px] leading-relaxed">{lesson.description}</p>
       )}
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-4">
-        <div>
-          <dt className="text-[color:var(--color-text-muted)]">Kỹ năng</dt>
-          <dd className="font-medium">{labelLessonSkill(lesson.skill)}</dd>
+        <div className="min-w-0">
+          <dt className="a-muted">Kỹ năng</dt>
+          <dd className="mt-0.5">
+            <span className="a-pill a-pill--sm">{labelLessonSkill(lesson.skill)}</span>
+          </dd>
         </div>
-        <div>
-          <dt className="text-[color:var(--color-text-muted)]">Trình độ</dt>
-          <dd className="font-medium">{lesson.level ?? "—"}</dd>
+        <div className="min-w-0">
+          <dt className="a-muted">Trình độ</dt>
+          <dd className="mt-0.5 truncate font-semibold">{lesson.level ?? "—"}</dd>
         </div>
-        <div>
-          <dt className="text-[color:var(--color-text-muted)]">Giáo trình</dt>
-          <dd className="font-medium">{lesson.program ?? "—"}</dd>
+        <div className="min-w-0">
+          <dt className="a-muted">Giáo trình</dt>
+          <dd className="mt-0.5 truncate font-semibold">{lesson.program ?? "—"}</dd>
         </div>
-        <div>
-          <dt className="text-[color:var(--color-text-muted)]">Chủ đề</dt>
-          <dd className="font-medium">{lesson.topic ?? "—"}</dd>
+        <div className="min-w-0">
+          <dt className="a-muted">Chủ đề</dt>
+          <dd className="mt-0.5 truncate font-semibold">{lesson.topic ?? "—"}</dd>
         </div>
       </dl>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[color:var(--color-border)] pt-3 text-[13px]">
-        <div className="flex flex-wrap gap-4 text-[color:var(--color-text-muted)]">
-          <span>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[color:var(--a-border-cream)] pt-3 text-[13px]">
+        <div className="a-muted flex flex-wrap gap-x-4 gap-y-1">
+          <span className="inline-flex items-center gap-1.5">
+            <AdminIcon name="users" size={15} />
             Lớp được cấp:{" "}
-            <strong className="text-[color:var(--color-text-primary)]">
+            <strong className="font-semibold tabular-nums text-[color:var(--a-text-on-cream)]">
               {lesson.active_class_permission_count}
             </strong>
           </span>
-          <span>
+          <span className="inline-flex items-center gap-1.5">
+            <AdminIcon name="user" size={15} />
             Học viên cấp riêng:{" "}
-            <strong className="text-[color:var(--color-text-primary)]">
+            <strong className="font-semibold tabular-nums text-[color:var(--a-text-on-cream)]">
               {lesson.active_user_permission_count}
             </strong>
           </span>
         </div>
-        <span className="text-[color:var(--color-text-muted)]">
-          Tạo lúc {formatDate(lesson.created_at)}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="a-muted">Tạo lúc {formatDate(lesson.created_at)}</span>
+          <Link
+            href={detailHref}
+            className="a-link inline-flex items-center gap-1 text-[14px]"
+            aria-label={`Chi tiết bài giảng ${lesson.title}`}
+          >
+            Chi tiết
+            <AdminIcon name="arrow-right" size={16} />
+          </Link>
+        </div>
       </div>
-    </Card>
+    </article>
   );
 }
 
@@ -90,38 +99,37 @@ interface StudentLessonCardProps {
 }
 
 /**
- * Thẻ bài giảng cho học viên. KHÔNG có `source_url`, `slug`, `created_by`,
+ * Thẻ bài giảng cho học viên (bản cũ — thư viện hiện dùng
+ * `StudentLessonCardV2`). KHÔNG có `source_url`, `slug`, `created_by`,
  * `updated_at`, `archived_at`, `status` (RLS mặc định lọc active), permission
  * count, hay bất kỳ trường quản trị nào — chỉ dữ liệu học tập.
  */
 export function StudentLessonCard({ lesson, detailHref }: StudentLessonCardProps) {
   return (
-    <Card className="flex flex-col gap-3">
+    <article className="flex flex-col gap-3 rounded-[14px] border border-[color:var(--a-border-lav)] bg-[#fffdfa] p-4 text-[color:var(--a-text-on-cream)] shadow-[0_1px_2px_rgba(20,5,40,0.06)]">
       <Link
         href={detailHref}
-        className="text-[17px] font-semibold text-[color:var(--color-text-primary)] hover:text-[color:var(--color-primary)]"
+        className="text-[17px] font-semibold leading-snug hover:text-[color:var(--a-plum-500)]"
       >
         {lesson.title}
       </Link>
 
       {lesson.description && (
-        <p className="text-[14px] leading-relaxed text-[color:var(--color-text-primary)] line-clamp-3">
-          {lesson.description}
-        </p>
+        <p className="a-muted line-clamp-3 text-[14px] leading-relaxed">{lesson.description}</p>
       )}
 
       <div className="flex flex-wrap gap-2">
-        <StatusBadge tone="info">{labelLessonSkill(lesson.skill)}</StatusBadge>
-        {lesson.level && <StatusBadge tone="neutral">{lesson.level}</StatusBadge>}
-        {lesson.program && <StatusBadge tone="neutral">{lesson.program}</StatusBadge>}
-        {lesson.topic && <StatusBadge tone="neutral">{lesson.topic}</StatusBadge>}
+        <span className="a-pill a-pill--gold">{labelLessonSkill(lesson.skill)}</span>
+        {lesson.level && <span className="a-pill">{lesson.level}</span>}
+        {lesson.program && <span className="a-pill">{lesson.program}</span>}
+        {lesson.topic && <span className="a-pill">{lesson.topic}</span>}
       </div>
 
       {lesson.is_public_warning && (
-        <p className="rounded-md bg-[color:var(--color-primary-soft)] px-3 py-2 text-[12px] text-[color:var(--color-text-muted)]">
+        <p className="rounded-[10px] border border-[color:var(--a-gold-line)] bg-[color:var(--a-gold-soft)]/45 px-3 py-2 text-[12px] text-[color:var(--a-gold-ink)]">
           Bài giảng công khai — không chia sẻ đường dẫn ra ngoài lớp.
         </p>
       )}
-    </Card>
+    </article>
   );
 }

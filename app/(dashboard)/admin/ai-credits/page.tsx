@@ -213,7 +213,7 @@ function BalanceView({
           classes.map((c) => (
             <li key={c.id} className="a-card-item flex items-center justify-between gap-3">
               <div className="min-w-0 text-[14px]">
-                <div className="font-bold break-words">{c.name}</div>
+                <div className="font-semibold break-words">{c.name}</div>
                 <div className="a-muted text-[13px]">{CREDIT_TYPES.join(" · ")}</div>
                 <div className="a-muted text-[13px]">Số dư: —</div>
               </div>

@@ -192,7 +192,7 @@ async function RolesTab() {
           <li key={r.key} className="a-card-item">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="font-bold">{r.label}</div>
+                <div className="font-semibold">{r.label}</div>
                 <p className="m-0 mt-0.5 text-[13px]">{r.description}</p>
                 <div className="mt-1 text-[13px] tabular-nums">
                   Số tài khoản:{" "}
@@ -288,7 +288,7 @@ async function ProgramsTab() {
             <ul className="m-0 flex list-none flex-col gap-3 p-0 md:hidden">
               {programs.map((p) => (
                 <li key={p.code} className="a-card-item">
-                  <div className="font-bold">{p.display_name}</div>
+                  <div className="font-semibold">{p.display_name}</div>
                   <div className="text-[13px] tabular-nums">
                     {p.count.toLocaleString("vi-VN")} bài giảng ·{" "}
                     <span className="a-muted">Chưa có mô tả</span>
@@ -338,7 +338,7 @@ async function ProgramsTab() {
               <label htmlFor="program-active" className="flex items-start gap-3">
                 <input id="program-active" type="checkbox" className="a-check mt-0.5" />
                 <span>
-                  <span className="block text-[15px] font-bold">Đang hoạt động</span>
+                  <span className="block text-[15px] font-semibold">Đang hoạt động</span>
                   <span className="a-help block">
                     Cho phép sử dụng giáo trình này trong hệ thống.
                   </span>

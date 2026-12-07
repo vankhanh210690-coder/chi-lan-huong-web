@@ -65,7 +65,7 @@ export function CreateAccountDialog() {
               </div>
               <div className="mt-1">
                 <span className="text-[color:var(--color-text-muted)]">Mật khẩu: </span>
-                <span className="font-bold">{state.password}</span>
+                <span className="font-semibold">{state.password}</span>
               </div>
               <div className="mt-1">
                 <span className="text-[color:var(--color-text-muted)]">Vai trò: </span>

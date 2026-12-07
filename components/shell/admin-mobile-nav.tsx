@@ -1,27 +1,31 @@
 "use client";
 
 /**
- * Top bar + drawer cho admin trên màn hình < lg (mockup mobile 390):
- * nút menu bên trái · logo kem ở giữa · avatar tròn bên phải.
+ * Top bar + drawer trên màn hình < lg (mockup mobile 390), dùng chung cho
+ * admin · giáo viên · học viên: nút menu bên trái · logo ở giữa · avatar
+ * tròn bên phải. Drawer lặp lại khung logo + danh mục của sidebar desktop.
  */
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+
+import { BrandLockup } from "@/components/brand/brand-lockup";
 
 import type { NavItem } from "./nav-config";
-import { AdminIcon, NAV_ICON } from "./admin-icons";
+import { AdminIcon } from "./admin-icons";
 import { AdminSignOut } from "./admin-sign-out";
+import { initials, useShellConfig } from "./shell-config";
+import { ShellNavList } from "./sidebar";
 
 interface Props {
   items: NavItem[];
-  currentPath: string;
   displayName: string;
   email?: string;
 }
 
-export function AdminMobileNav({ items, currentPath, displayName, email }: Props) {
+export function ShellMobileNav({ items, displayName, email }: Props) {
   const [open, setOpen] = useState(false);
+  const config = useShellConfig();
 
   // Khoá scroll body + Esc để đóng khi drawer mở.
   useEffect(() => {
@@ -38,16 +42,13 @@ export function AdminMobileNav({ items, currentPath, displayName, email }: Props
     };
   }, [open]);
 
-  const avatar = initialsOf(displayName);
+  const avatar = initials(displayName);
 
   return (
     <div className="lg:hidden">
       <header
-        className="sticky top-0 z-30 grid grid-cols-[44px_1fr_44px] items-center gap-3 px-4 py-2.5"
-        style={{
-          background: "linear-gradient(180deg, var(--a-plum-900) 0%, var(--a-plum-800) 100%)",
-          color: "var(--a-text-on-plum)",
-        }}
+        className="admin-v2__mbar sticky top-0 z-30 grid grid-cols-[44px_1fr_44px] items-center gap-3 px-4 py-2"
+        style={{ color: "var(--a-text-on-plum)" }}
       >
         <button
           type="button"
@@ -59,18 +60,11 @@ export function AdminMobileNav({ items, currentPath, displayName, email }: Props
           <AdminIcon name="menu" size={26} />
         </button>
         <Link
-          href="/admin"
-          aria-label="Về trang tổng quan"
-          className="mx-auto inline-flex max-w-[230px] items-center rounded-xl bg-[color:var(--a-cream-50)] px-3 py-1.5 shadow-md"
+          href={config.homeHref}
+          aria-label={`Về trang tổng quan — ${config.spaceLabel}`}
+          className="mx-auto inline-flex items-center rounded-xl px-2 py-1"
         >
-          <Image
-            src="/brand/logo.png"
-            alt="levienlanhuong.com"
-            width={2172}
-            height={724}
-            priority
-            className="h-9 w-auto"
-          />
+          <BrandLockup variant="inline" priority />
         </Link>
         <span className="a-avatar a-avatar--sm justify-self-end" title={displayName}>
           {avatar}
@@ -82,66 +76,40 @@ export function AdminMobileNav({ items, currentPath, displayName, email }: Props
           className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label="Danh mục quản trị"
+          aria-label={`Danh mục — ${config.spaceLabel}`}
           onClick={(e) => {
             if (e.target === e.currentTarget) setOpen(false);
           }}
         >
           <nav
-            className="absolute left-0 top-0 flex h-full w-[290px] flex-col overflow-y-auto p-4 shadow-xl"
-            style={{
-              background: "linear-gradient(180deg, var(--a-plum-900) 0%, var(--a-plum-950) 100%)",
-              color: "var(--a-text-on-plum)",
-            }}
+            className="admin-v2__drawer absolute left-0 top-0 flex h-full w-[290px] flex-col overflow-y-auto p-4 shadow-xl"
+            style={{ color: "var(--a-text-on-plum)" }}
             onClick={(e) => {
               const target = e.target as HTMLElement;
               if (target.closest("a[href]")) setOpen(false);
             }}
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="rounded-xl bg-[color:var(--a-cream-50)] px-3 py-2">
-                <Image
-                  src="/brand/logo.png"
-                  alt="levienlanhuong.com"
-                  width={2172}
-                  height={724}
-                  priority
-                  className="h-9 w-auto"
-                />
-              </div>
+            {/* Khung logo giống sidebar desktop (quầng sáng · tên miền · vạch vàng) */}
+            <div className="relative">
+              <Link
+                href={config.homeHref}
+                aria-label={`Về trang tổng quan — ${config.spaceLabel}`}
+                className="admin-v2__brand admin-v2__brand--drawer"
+              >
+                <BrandLockup markWidth={136} />
+              </Link>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Đóng"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/10"
+                className="absolute right-0 top-0 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[rgba(37,10,61,0.35)] hover:bg-white/15"
               >
                 <AdminIcon name="x" size={22} />
               </button>
             </div>
 
-            <hr className="admin-v2__gold-rule" />
-
-            <div className="flex flex-col gap-1">
-              {items.map((item) => {
-                const active =
-                  item.href === "/admin"
-                    ? currentPath === "/admin"
-                    : currentPath === item.href || currentPath.startsWith(item.href + "/");
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className="admin-v2__nav-item"
-                  >
-                    <AdminIcon
-                      name={NAV_ICON[item.href] ?? "home"}
-                      className="admin-v2__nav-icon"
-                    />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
+            <div className="admin-v2__nav admin-v2__nav--drawer">
+              <ShellNavList items={items} />
             </div>
 
             <hr className="admin-v2__gold-rule" />
@@ -161,11 +129,4 @@ export function AdminMobileNav({ items, currentPath, displayName, email }: Props
       )}
     </div>
   );
-}
-
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }

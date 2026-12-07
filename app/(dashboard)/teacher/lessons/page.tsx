@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { ManagementLessonCard } from "@/components/lessons/lesson-card";
 import { LessonsFilterBar } from "@/components/lessons/lessons-filter-bar";
 import { LessonsPagination } from "@/components/lessons/pagination";
@@ -12,6 +10,7 @@ import { CategoryGroup } from "@/components/library/category-group";
 import { LibraryHero } from "@/components/library/library-hero";
 import { LibraryShell } from "@/components/library/library-shell";
 import { StatsBar } from "@/components/library/stats-bar";
+import { EmptyState } from "@/components/shell/v3-ui";
 import {
   getLessonListForManagement,
   LessonQueryError,
@@ -37,7 +36,11 @@ interface PageProps {
 }
 
 /**
- * Teacher Lessons — Shared Library UI (Codex S2C3.10 vòng 2).
+ * Teacher Lessons — Shared Library UI (Codex S2C3.10 vòng 2), skin V3 (06/12/2026).
+ *
+ * Bố cục giống `/admin/lessons`: header trên nền tím (breadcrumb · h1 · nút
+ * "+ Tạo bài giảng") → panel kem thống kê → panel kem danh mục (nhóm + thẻ)
+ * → panel kem quản lý (bộ lọc · lưới thẻ bài · phân trang).
  *
  * Hero + category group + stats bar lấy data qua RLS teacher scope (chỉ lesson
  * teacher tạo). Giữ nguyên tool quản lý: tìm kiếm, lọc trạng thái, phân trang,
@@ -88,10 +91,27 @@ export default async function TeacherLessonsPage({ searchParams }: PageProps) {
   let runningIndex = 0;
 
   return (
-    <>
-      <LibraryShell
-        hero={<LibraryHero />}
-        categories={
+    <LibraryShell
+      hero={
+        <LibraryHero
+          title="Thư viện bài giảng"
+          description="Học liệu theo lớp và kỳ thi — quản lý bài giảng do em tạo."
+          actions={
+            <Link href="/teacher/lessons/new" className="a-btn a-btn--primary w-full lg:w-auto">
+              + Tạo bài giảng
+            </Link>
+          }
+        />
+      }
+      stats={
+        <StatsBar
+          totalResources={library.stats.total_resources}
+          teacherOnly={library.stats.teacher_only}
+          totalLinks={library.stats.total_links}
+        />
+      }
+      categories={
+        library.categories.length > 0 ? (
           <>
             {(["lop-hoc", "on-thi", "giao-vien", "khac"] as LibraryGroup[]).map((g) => {
               const items = categoriesByGroup.get(g);
@@ -120,79 +140,76 @@ export default async function TeacherLessonsPage({ searchParams }: PageProps) {
               );
             })}
           </>
-        }
-        stats={
-          <StatsBar
-            totalResources={library.stats.total_resources}
-            teacherOnly={library.stats.teacher_only}
-            totalLinks={library.stats.total_links}
+        ) : null
+      }
+      content={
+        <section className="flex flex-col" aria-label="Quản lý bài giảng">
+          <h2 className="a-panel__title">Bài giảng do em tạo</h2>
+          <p className="a-panel__subtitle">
+            Tìm theo tên, lọc trạng thái và kỹ năng; bấm thẻ để xem hoặc sửa.
+          </p>
+
+          <LessonsFilterBar
+            basePath="/teacher/lessons"
+            variant="management"
+            defaultStatus={filter.status}
+            defaultSkill={filter.skill}
+            defaultSearch={filter.search}
           />
-        }
-      />
 
-      <section className="mt-6 flex flex-col gap-4" aria-label="Quản lý bài giảng">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[18px] font-semibold text-[color:var(--color-text-primary)]">
-            Bài giảng do em tạo
-          </h2>
-          <Link href="/teacher/lessons/new">
-            <Button variant="primary" size="md">
-              + Tạo bài giảng
-            </Button>
-          </Link>
-        </div>
+          {loadError && (
+            <div className="mt-4">
+              <Alert
+                tone={loadError.kind === "denied" ? "warning" : "danger"}
+                title="Không tải được danh sách"
+              >
+                <p>{loadError.message}</p>
+              </Alert>
+            </div>
+          )}
 
-        <LessonsFilterBar
-          basePath="/teacher/lessons"
-          variant="management"
-          defaultStatus={filter.status}
-          defaultSkill={filter.skill}
-          defaultSearch={filter.search}
-        />
-
-        {loadError && (
-          <Alert
-            tone={loadError.kind === "denied" ? "warning" : "danger"}
-            title="Không tải được danh sách"
-          >
-            <p>{loadError.message}</p>
-          </Alert>
-        )}
-
-        {!loadError && page.items.length === 0 && (
-          <EmptyState
-            title="Chưa có bài giảng nào"
-            description='Bấm nút "+ Tạo bài giảng" để thêm bài đầu tiên.'
-          />
-        )}
-
-        {!loadError && page.items.length > 0 && (
-          <>
-            <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {page.items.map((lesson) => (
-                <li key={lesson.id} className="list-none">
-                  <ManagementLessonCard
-                    lesson={lesson}
-                    detailHref={`/teacher/lessons/${lesson.id}`}
-                  />
-                </li>
-              ))}
-            </ul>
-
-            <div className="flex items-center justify-between text-[14px] text-[color:var(--color-text-muted)]">
-              <span>
-                Tổng:{" "}
-                <strong className="text-[color:var(--color-text-primary)]">{page.total}</strong> bài
-              </span>
-              <LessonsPagination
-                page={page.page}
-                totalPages={page.totalPages}
-                basePath="/teacher/lessons"
+          {!loadError && page.items.length === 0 && (
+            <div className="mt-4">
+              <EmptyState
+                illustration="book"
+                compact
+                title="Chưa có bài giảng nào"
+                description='Bấm nút "+ Tạo bài giảng" để thêm bài đầu tiên.'
               />
             </div>
-          </>
-        )}
-      </section>
-    </>
+          )}
+
+          {!loadError && page.items.length > 0 && (
+            <>
+              <ul className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
+                {page.items.map((lesson) => (
+                  <li key={lesson.id} className="list-none">
+                    <ManagementLessonCard
+                      lesson={lesson}
+                      detailHref={`/teacher/lessons/${lesson.id}`}
+                    />
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-5 flex flex-col items-center gap-3 border-t border-[color:var(--a-gold-line)] pt-4 text-[14px] text-[color:var(--a-text-on-cream-muted)] sm:flex-row sm:justify-between">
+                <span>
+                  Tổng:{" "}
+                  <strong className="font-semibold text-[color:var(--a-text-on-cream)]">
+                    {page.total}
+                  </strong>{" "}
+                  bài
+                </span>
+                <LessonsPagination
+                  page={page.page}
+                  totalPages={page.totalPages}
+                  basePath="/teacher/lessons"
+                />
+              </div>
+            </>
+          )}
+        </section>
+      }
+    />
   );
 }

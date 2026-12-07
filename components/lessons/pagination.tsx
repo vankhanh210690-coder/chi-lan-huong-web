@@ -3,12 +3,19 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
+import { AdminIcon } from "@/components/shell/admin-icons";
+
 interface PaginationProps {
   page: number;
   totalPages: number;
   basePath: string;
 }
 
+/**
+ * Phân trang thư viện (học viên · giáo viên) — skin V3: nút "‹ Trước" /
+ * "Tiếp ›" viền lavender (`a-btn--secondary`), số trang ở giữa.
+ * Href giữ nguyên mọi query hiện tại, chỉ thay `page` (trang 1 → bỏ param).
+ */
 export function LessonsPagination({ page, totalPages, basePath }: PaginationProps) {
   const searchParams = useSearchParams();
 
@@ -24,30 +31,37 @@ export function LessonsPagination({ page, totalPages, basePath }: PaginationProp
   const canPrev = page > 1;
   const canNext = page < totalPages;
 
-  const btn =
-    "inline-flex items-center px-3 min-h-[40px] rounded-[8px] border border-[color:var(--color-border)] text-[14px] font-medium hover:bg-[color:var(--color-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-focus-ring)]";
+  const btn = "a-btn a-btn--secondary a-btn--sm px-3!";
 
   return (
-    <nav aria-label="Phân trang" className="flex items-center gap-2">
+    <nav aria-label="Phân trang" className="flex flex-wrap items-center justify-center gap-2">
       {canPrev ? (
-        <Link href={hrefFor(page - 1)} className={btn}>
-          ← Trước
+        <Link href={hrefFor(page - 1)} className={btn} rel="prev">
+          <AdminIcon name="chevron-left" size={16} />
+          Trước
         </Link>
       ) : (
-        <span aria-disabled="true" className={`${btn} opacity-50 cursor-not-allowed`}>
-          ← Trước
+        <span aria-disabled="true" className={btn}>
+          <AdminIcon name="chevron-left" size={16} />
+          Trước
         </span>
       )}
-      <span className="text-[14px] tabular-nums" aria-live="polite">
-        Trang <span className="font-medium">{page}</span> / <span>{totalPages}</span>
+      <span
+        className="min-w-[96px] px-2 text-center text-[14px] tabular-nums text-[color:var(--a-text-on-cream-muted)]"
+        aria-live="polite"
+      >
+        Trang <span className="font-semibold text-[color:var(--a-text-on-cream)]">{page}</span> /{" "}
+        <span>{totalPages}</span>
       </span>
       {canNext ? (
-        <Link href={hrefFor(page + 1)} className={btn}>
-          Sau →
+        <Link href={hrefFor(page + 1)} className={btn} rel="next">
+          Tiếp
+          <AdminIcon name="chevron-right" size={16} />
         </Link>
       ) : (
-        <span aria-disabled="true" className={`${btn} opacity-50 cursor-not-allowed`}>
-          Sau →
+        <span aria-disabled="true" className={btn}>
+          Tiếp
+          <AdminIcon name="chevron-right" size={16} />
         </span>
       )}
     </nav>
